@@ -228,9 +228,10 @@ function AppContent() {
       >
         <AppHeader onNotify={addToast} />
         <main id="main-content" className="app-main flex-1 space-y-6">
-          {currentUser && currentUser.role !== "PROVINCIAL_DIRECTOR" && (
-            <WorkspaceBar role={currentUser.role} onNotify={addToast} />
-          )}
+          {currentUser &&
+            !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(
+              currentUser.role,
+            ) && <WorkspaceBar role={currentUser.role} onNotify={addToast} />}
           <Outlet />
         </main>
         <footer className="app-footer border-t px-4 py-5 text-center text-xs text-[var(--muted)]">
@@ -251,6 +252,8 @@ const paths = [
   "/projects/:caseId/stages/:stageType",
   "/projects/:caseId/resources/:resourceId",
   "/supervision/users",
+  "/supervision/dashboard",
+  "/supervision/people",
   "/supervision/users/:userId",
   "/supervision/reviews",
   "/supervision/evaluations",

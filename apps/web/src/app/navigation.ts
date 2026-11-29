@@ -27,12 +27,11 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: userItems,
   INTERN: [{ to: "/projects", label: "پژوهش‌های من" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
-    { to: "/supervision/users", label: "پژوهشگران" },
+    { to: "/supervision/dashboard", label: "داشبورد" },
+    { to: "/supervision/people", label: "افراد" },
     { to: "/supervision/reviews", label: "داوری پژوهش" },
-    { to: "/supervision/evaluations", label: "ارزیابی کارآموزان" },
     { to: "/library", label: "کتابخانه" },
     { to: "/messages", label: "گفت‌وگو" },
-    { to: "/admissions", label: "پذیرش علمی" },
   ],
   PROVINCIAL_DIRECTOR: [
     { to: "/province/metrics", label: "داشبورد" },
@@ -85,7 +84,8 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: researchers,
   },
   {
-    pattern: /^\/supervision\/(?:users(?:\/[^/]+)?|reviews|evaluations)\/?$/,
+    pattern:
+      /^\/supervision\/(?:dashboard|people|users(?:\/[^/]+)?|reviews|evaluations)\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR"],
   },
   {
@@ -110,7 +110,14 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern: /^\/messages(?:\/[^/]+)?\/?$/,
-    roles: ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR"],
+    roles: [
+      "APPRENTICE",
+      "INTERN",
+      "SCIENTIFIC_SUPERVISOR",
+      "PROVINCIAL_DIRECTOR",
+      "TRACKING_DIRECTOR",
+      "SUPPORT_DIRECTOR",
+    ],
   },
   { pattern: /^\/province\/metrics\/?$/, roles: ["PROVINCIAL_DIRECTOR"] },
   {

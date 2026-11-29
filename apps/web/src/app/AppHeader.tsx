@@ -37,6 +37,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
 
   if (!currentUser) return null;
   const provincial = currentUser.role === "PROVINCIAL_DIRECTOR";
+  const compactNavigation =
+    provincial || currentUser.role === "SCIENTIFIC_SUPERVISOR";
   const items = getNavigation(currentUser.role);
   const roles = currentUser.roles?.length
     ? currentUser.roles
@@ -77,8 +79,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
         <nav
           aria-label="منوی اصلی"
           className={
-            provincial
-              ? "order-last grid w-full grid-cols-4 gap-1 lg:order-none lg:flex lg:flex-1 lg:justify-center"
+            compactNavigation
+              ? "order-last grid w-full grid-cols-5 gap-1 lg:order-none lg:flex lg:flex-1 lg:justify-center"
               : "hidden flex-1 flex-wrap items-center justify-center gap-1 lg:flex"
           }
         >
@@ -87,7 +89,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `rounded-xl px-3 py-2 text-xs font-medium transition ${provincial ? "justify-center max-sm:px-1 max-sm:text-[11px]" : ""} ${
+                `rounded-xl px-3 py-2 text-xs font-medium transition ${compactNavigation ? "justify-center max-sm:px-1 max-sm:text-[11px]" : ""} ${
                   isActive
                     ? "bg-white/12 text-white font-semibold shadow-sm"
                     : "text-[#F3EBDD]/90 hover:bg-white/10 hover:text-[#FFFCF5]"

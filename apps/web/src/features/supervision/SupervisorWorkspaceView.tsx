@@ -67,9 +67,10 @@ function currentStageSummary(user: SupervisorWorkspaceUser): string {
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { ActionList } from "../../shared/ui/ActionList.js";
 
-export const SupervisorWorkspaceView: React.FC<{ onNotify: Notice }> = ({
-  onNotify,
-}) => {
+export const SupervisorWorkspaceView: React.FC<{
+  onNotify: Notice;
+  stageFilter?: "INTERN" | "APPRENTICE";
+}> = ({ onNotify, stageFilter }) => {
   const [users, setUsers] = useState<SupervisorWorkspaceUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -116,13 +117,14 @@ export const SupervisorWorkspaceView: React.FC<{ onNotify: Notice }> = ({
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return users.filter((user) => {
+      if (stageFilter && user.stage !== stageFilter) return false;
       if (pendingOnly && user.pendingCount === 0) return false;
       if (!needle) return true;
       const haystack =
         `${user.fullName} ${user.phoneNumber} ${user.cases.map((c) => `${c.title} ${c.code}`).join(" ")}`.toLowerCase();
       return haystack.includes(needle);
     });
-  }, [users, q, pendingOnly]);
+  }, [users, q, pendingOnly, stageFilter]);
 
   const totalPendingUsers = useMemo(
     () => users.filter((u) => u.pendingCount > 0).length,
