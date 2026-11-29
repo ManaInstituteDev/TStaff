@@ -19,15 +19,20 @@ import {
   type SystemSetting,
   type UserStage,
 } from "@tstaff/contracts";
-import type { ApplicantItem, CurrentUser, ResearchCaseItem, ResourceItem } from "../../shared/types.js";
+import type {
+  ApplicantItem,
+  CurrentUser,
+  ResearchCaseItem,
+  ResourceItem,
+} from "../../shared/types.js";
 
 const createdAt = "2026-11-01T09:00:00.000Z";
 const publishedAt = "2026-10-25T09:00:00.000Z";
 const markaziProvinceId = IRAN_PROVINCES[27]!.id; // مرکزی
 const tehranProvinceId = IRAN_PROVINCES[7]!.id; // تهران
 export const DEMO_SUPERVISOR_ID = "10000000-0000-4000-8000-000000000001";
-export const DEMO_COLLAB_SUPERVISOR_ID = "10000000-0000-4000-8000-000000000002";
 export const DEMO_PROVINCIAL_ID = "20000000-0000-4000-8000-000000000005";
+export type DemoApplicant = ApplicantItem & { createdById?: string; submittedForReviewAt?: string };
 
 export interface DemoPersona {
   id: string;
@@ -63,56 +68,110 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     label: "نیلوفر احمدی",
     status: "کارآموز · مطالعه منابع",
     summary: "یک سند الزامی را خوانده و برای تکمیل منابع به کتابخانه می‌رود.",
-    user: makeUser("20000000-0000-4000-8000-000000000001", "نیلوفر احمدی", "09000000001", "APPRENTICE", "APPRENTICE", markaziProvinceId),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000001",
+      "نیلوفر احمدی",
+      "09000000001",
+      "APPRENTICE",
+      "APPRENTICE",
+      markaziProvinceId,
+    ),
   },
   {
     id: "apprentice-pending",
     label: "آرمان رضایی",
     status: "کارآموز · در انتظار ارزیابی",
     summary: "نسخه‌های الزامی را خوانده؛ درخواستش در کارتابل مدیر علمی است.",
-    user: makeUser("20000000-0000-4000-8000-000000000002", "آرمان رضایی", "09000000002", "APPRENTICE", "APPRENTICE", markaziProvinceId),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000002",
+      "آرمان رضایی",
+      "09000000002",
+      "APPRENTICE",
+      "APPRENTICE",
+      markaziProvinceId,
+    ),
   },
   {
     id: "intern-active",
     label: "سارا کریمی",
     status: "کارورز · فعال",
     summary: "پس از تأیید مدیر علمی ارتقا گرفته و پرونده پژوهشی فعال دارد.",
-    user: makeUser("20000000-0000-4000-8000-000000000003", "سارا کریمی", "09000000003", "INTERN", "INTERN", markaziProvinceId),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000003",
+      "سارا کریمی",
+      "09000000003",
+      "INTERN",
+      "INTERN",
+      markaziProvinceId,
+    ),
   },
   {
     id: "scientific-supervisor",
     label: "دکتر مریم موسوی",
     status: "مدیر علمی · کارتابل پژوهشگران",
-    summary: "می‌تواند درخواست‌های ارزیابی، مراحل پژوهش و سناریوها را بررسی کند.",
-    user: makeUser(DEMO_SUPERVISOR_ID, "دکتر مریم موسوی", "09000000004", "SCIENTIFIC_SUPERVISOR", "INTERN", tehranProvinceId),
+    summary:
+      "می‌تواند درخواست‌های ارزیابی، مراحل پژوهش و سناریوها را بررسی کند.",
+    user: makeUser(
+      DEMO_SUPERVISOR_ID,
+      "دکتر مریم موسوی",
+      "09000000004",
+      "SCIENTIFIC_SUPERVISOR",
+      "INTERN",
+      tehranProvinceId,
+    ),
   },
   {
     id: "provincial-director",
     label: "دکتر علی رضایی",
     status: "مدیر استانی · پذیرش و بانک منابع",
     summary: "پرونده‌های پذیرش و منابع استان مرکزی را مدیریت می‌کند.",
-    user: makeUser(DEMO_PROVINCIAL_ID, "دکتر علی رضایی", "09000000005", "PROVINCIAL_DIRECTOR", "INTERN", markaziProvinceId),
+    user: makeUser(
+      DEMO_PROVINCIAL_ID,
+      "دکتر علی رضایی",
+      "09000000005",
+      "PROVINCIAL_DIRECTOR",
+      "INTERN",
+      markaziProvinceId,
+    ),
   },
   {
     id: "tracking-director",
     label: "مهندس محمد علوی",
     status: "مدیر پیگیری · نظارت و انتساب",
     summary: "پایش شبکه، بانک منابع کشوری، انتساب‌ها و قلمرو استان‌ها.",
-    user: makeUser("20000000-0000-4000-8000-000000000006", "مهندس محمد علوی", "09000000006", "TRACKING_DIRECTOR", "INTERN"),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000006",
+      "مهندس محمد علوی",
+      "09000000006",
+      "TRACKING_DIRECTOR",
+      "INTERN",
+    ),
   },
   {
     id: "support-director",
     label: "مهسا نوری",
     status: "مدیر پشتیبانی · تیکت و کاربران",
     summary: "رسیدگی به تیکت‌ها و وضعیت فعال/تعلیق حساب کاربران.",
-    user: makeUser("20000000-0000-4000-8000-000000000007", "مهسا نوری", "09000000007", "SUPPORT_DIRECTOR", "INTERN"),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000007",
+      "مهسا نوری",
+      "09000000007",
+      "SUPPORT_DIRECTOR",
+      "INTERN",
+    ),
   },
   {
     id: "system-admin",
     label: "دکتر علیرضا راد",
     status: "مدیر سامانه · تنظیمات و سلامت",
     summary: "مهلت مراحل، بایگانی، مدیران و وضعیت سرویس.",
-    user: makeUser("20000000-0000-4000-8000-000000000008", "دکتر علیرضا راد", "09000000008", "SYSTEM_ADMIN", "INTERN"),
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000008",
+      "دکتر علیرضا راد",
+      "09000000008",
+      "SYSTEM_ADMIN",
+      "INTERN",
+    ),
   },
 ];
 
@@ -122,7 +181,8 @@ const versionRows = [
     versionId: "41000000-0000-4000-8000-000000000001",
     storedObjectId: "42000000-0000-4000-8000-000000000001",
     title: "راهنمای مطالعه و انتخاب موضوع پژوهش",
-    description: "گام‌های مطالعه منابع، محدودکردن مسئله و ثبت پرسش اولیه پژوهش.",
+    description:
+      "گام‌های مطالعه منابع، محدودکردن مسئله و ثبت پرسش اولیه پژوهش.",
     category: "راهنمای پژوهش",
     fileName: "research-topic-guide.md",
     assetPath: "/demo-documents/research-topic-guide.md",
@@ -155,43 +215,55 @@ const versionRows = [
 export type DemoDocumentSeed = (typeof versionRows)[number];
 export const DEMO_DOCUMENT_SEEDS: readonly DemoDocumentSeed[] = versionRows;
 
-export const DEMO_PUBLISHED_DOCUMENTS: PublishedLibraryDocumentDto[] = versionRows.map((item) => ({
-  id: item.documentId,
-  currentVersion: {
-    id: item.versionId,
-    version: 1,
-    title: item.title,
-    description: item.description,
-    category: item.category,
-    isRequired: item.isRequired,
-    status: "PUBLISHED",
-    publishedAt,
-    isRead: false,
-    fileName: item.fileName,
-    scanStatus: "AVAILABLE",
+export const DEMO_PUBLISHED_DOCUMENTS: PublishedLibraryDocumentDto[] =
+  versionRows.map((item) => ({
+    id: item.documentId,
+    currentVersion: {
+      id: item.versionId,
+      version: 1,
+      title: item.title,
+      description: item.description,
+      category: item.category,
+      isRequired: item.isRequired,
+      status: "PUBLISHED",
+      publishedAt,
+      isRead: false,
+      fileName: item.fileName,
+      scanStatus: "AVAILABLE",
+    },
+  }));
+
+export const DEMO_MANAGED_DOCUMENTS: LibraryDocumentDto[] = versionRows.map(
+  (item) => {
+    const currentVersion = {
+      id: item.versionId,
+      version: 1,
+      title: item.title,
+      description: item.description,
+      category: item.category,
+      isRequired: item.isRequired,
+      status: "PUBLISHED" as const,
+      publishedAt,
+      isRead: false,
+      fileName: item.fileName,
+      scanStatus: "AVAILABLE" as const,
+      uploadedById: DEMO_SUPERVISOR_ID,
+      storedObjectId: item.storedObjectId,
+    };
+    return {
+      id: item.documentId,
+      archivedAt: null,
+      createdAt,
+      currentVersion,
+      versions: [currentVersion],
+    };
   },
-}));
+);
 
-export const DEMO_MANAGED_DOCUMENTS: LibraryDocumentDto[] = versionRows.map((item) => {
-  const currentVersion = {
-    id: item.versionId,
-    version: 1,
-    title: item.title,
-    description: item.description,
-    category: item.category,
-    isRequired: item.isRequired,
-    status: "PUBLISHED" as const,
-    publishedAt,
-    isRead: false,
-    fileName: item.fileName,
-    scanStatus: "AVAILABLE" as const,
-    uploadedById: DEMO_SUPERVISOR_ID,
-    storedObjectId: item.storedObjectId,
-  };
-  return { id: item.documentId, archivedAt: null, createdAt, currentVersion, versions: [currentVersion] };
-});
-
-function snapshotFor(seed: DemoDocumentSeed, readAt = createdAt): StudyDocumentSnapshot {
+function snapshotFor(
+  seed: DemoDocumentSeed,
+  readAt = createdAt,
+): StudyDocumentSnapshot {
   return {
     documentId: seed.documentId,
     versionId: seed.versionId,
@@ -220,8 +292,8 @@ function applicant(
   status: ApplicantStatus,
   nationalId: string,
   notes: string,
-  overrides: Partial<ApplicantItem> = {},
-): ApplicantItem {
+  overrides: Partial<DemoApplicant> = {},
+): DemoApplicant {
   return {
     id,
     fullName,
@@ -236,15 +308,54 @@ function applicant(
     notes,
     createdAt,
     updatedAt: createdAt,
+    createdById: DEMO_PROVINCIAL_ID,
+    ...(status !== "PENDING" ? { submittedForReviewAt: createdAt } : {}),
     ...overrides,
   };
 }
 
-export const DEMO_APPLICANTS: ApplicantItem[] = [
-  applicant("60000000-0000-4000-8000-000000000001", "نیلوفر احمدی", "09000000001", "APPROVED", "0000000001", "حساب نمونه کارآموز پس از تأیید علمی فعال شده است."),
-  applicant("60000000-0000-4000-8000-000000000002", "پارسا محمدی", "09000000016", "IN_REVIEW", "0000000002", "پرونده در انتظار تصمیم علمی است."),
-  applicant("60000000-0000-4000-8000-000000000003", "هستی مرادی", "09000000017", "PENDING", "0000000003", "پیش‌نویس نمونه مدیر استانی."),
-  applicant("60000000-0000-4000-8000-000000000004", "کیان رستگار", "09000000018", "REJECTED", "0000000004", "پرونده ردشده حساب کاربری ندارد.", { rejectionReason: "تکمیل پیش‌نیازهای علمی توصیه می‌شود." }),
+export const DEMO_APPLICANTS: DemoApplicant[] = [
+  applicant(
+    "60000000-0000-4000-8000-000000000001",
+    "نیلوفر احمدی",
+    "09000000001",
+    "APPROVED",
+    "0000000001",
+    "حساب نمونه کارآموز پس از تأیید علمی فعال شده است.",
+  ),
+  applicant(
+    "60000000-0000-4000-8000-000000000002",
+    "پارسا محمدی",
+    "09000000016",
+    "IN_REVIEW",
+    "0000000002",
+    "پرونده در انتظار تصمیم علمی است.",
+  ),
+  applicant(
+    "60000000-0000-4000-8000-000000000003",
+    "هستی مرادی",
+    "09000000017",
+    "PENDING",
+    "0000000003",
+    "پیش‌نویس نمونه مدیر استانی.",
+  ),
+  applicant(
+    "60000000-0000-4000-8000-000000000004",
+    "کیان رستگار",
+    "09000000018",
+    "REJECTED",
+    "0000000004",
+    "پرونده ردشده حساب کاربری ندارد.",
+    { rejectionReason: "تکمیل پیش‌نیازهای علمی توصیه می‌شود." },
+  ),
+  applicant(
+    "60000000-0000-4000-8000-000000000005",
+    "سارا کریمی",
+    "09000000003",
+    "APPROVED",
+    "0000000005",
+    "حساب نمونه کارورز فعال.",
+  ),
 ];
 
 const demoCaseId = "80000000-0000-4000-8000-000000000001";
@@ -253,77 +364,127 @@ const explanationStageId = "81000000-0000-4000-8000-000000000002";
 const prescriptionStageId = "81000000-0000-4000-8000-000000000003";
 const scenarioStageId = "81000000-0000-4000-8000-000000000004";
 
-export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [{
-  id: demoCaseId,
-  code: "TS-DEMO-001",
-  title: "تقویت مشارکت دانش‌آموزان در فعالیت‌های مدرسه",
-  subject: "شناسایی راهکارهای افزایش مشارکت دانش‌آموزان در برنامه‌های داوطلبانه",
-  researcherId: "20000000-0000-4000-8000-000000000003",
-  status: "SCENARIO_STAGE",
-  version: 4,
-  canReview: true,
-  stages: [
-    { id: sourcesStageId, stageType: "SOURCES", status: "APPROVED", version: 1 },
-    { id: explanationStageId, stageType: "EXPLANATION", status: "APPROVED", version: 1 },
-    { id: prescriptionStageId, stageType: "PRESCRIPTION", status: "APPROVED", version: 1 },
-    { id: scenarioStageId, stageType: "SCENARIO", status: "SUBMITTED", version: 1 },
-  ],
-  supervisors: [{ id: "83000000-0000-4000-8000-000000000001", userId: DEMO_SUPERVISOR_ID, role: "MAIN_SUPERVISOR", isActive: true }],
-  createdAt,
-  updatedAt: "2026-11-07T11:30:00.000Z",
-}];
-
-export const DEMO_CASE_RESOURCES: ResourceItem[] = [{
-  id: "84000000-0000-4000-8000-000000000001",
-  researchCaseId: demoCaseId,
-  type: "INDIVIDUAL",
-  title: "آموزگار پایه ششم (نمونه)",
-  description: "گفت‌وگوی نمونه درباره تجربه دانش‌آموزان در برنامه‌های گروهی مدرسه.",
-  personAge: 38,
-  position: "آموزگار",
-  contactInfo: "09180001122",
-  provinceId: markaziProvinceId,
-  province: "مرکزی",
-  county: "اراک",
-  organization: { name: "دبستان شهید بهشتی", educationLevel: "دوره دوم ابتدایی", organizationType: "دولتی" },
-  hasInterview: true,
-  interview: {
-    id: "85000000-0000-4000-8000-000000000001",
-    resourceId: "84000000-0000-4000-8000-000000000001",
-    intervieweeName: "آموزگار نمونه",
-    intervieweeAge: 38,
-    conductedAt: "2026-11-02T08:30:00.000Z",
-    hasReport: true,
-    reportsCount: 1,
-    durationMinutes: 45,
-    mode: "حضوری",
-    location: "اراک",
-    notes: "داده ساختگی برای نمایش پرونده در دمو.",
-    latestReport: { id: "86000000-0000-4000-8000-000000000001", title: "گزارش گفت‌وگوی نمونه", version: 1 },
+export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
+  {
+    id: demoCaseId,
+    code: "TS-DEMO-001",
+    title: "تقویت مشارکت دانش‌آموزان در فعالیت‌های مدرسه",
+    subject:
+      "شناسایی راهکارهای افزایش مشارکت دانش‌آموزان در برنامه‌های داوطلبانه",
+    researcherId: "20000000-0000-4000-8000-000000000003",
+    status: "SCENARIO_STAGE",
+    version: 4,
+    canReview: true,
+    stages: [
+      {
+        id: sourcesStageId,
+        stageType: "SOURCES",
+        status: "APPROVED",
+        version: 1,
+      },
+      {
+        id: explanationStageId,
+        stageType: "EXPLANATION",
+        status: "APPROVED",
+        version: 1,
+      },
+      {
+        id: prescriptionStageId,
+        stageType: "PRESCRIPTION",
+        status: "APPROVED",
+        version: 1,
+      },
+      {
+        id: scenarioStageId,
+        stageType: "SCENARIO",
+        status: "SUBMITTED",
+        version: 1,
+      },
+    ],
+    supervisors: [
+      {
+        id: "83000000-0000-4000-8000-000000000001",
+        userId: DEMO_SUPERVISOR_ID,
+        role: "MAIN_SUPERVISOR",
+        isActive: true,
+      },
+    ],
+    createdAt,
+    updatedAt: "2026-11-07T11:30:00.000Z",
   },
-}];
+];
 
-export const DEMO_STAGE_SUBMISSIONS: Record<string, Array<{
-  id: string;
-  version: number;
-  content: string;
-  status: string;
-  submittedAt: string;
-}>> = {
-  [explanationStageId]: [{
-    id: "87000000-0000-4000-8000-000000000001",
-    version: 1,
-    content: "پرسش پژوهش بر تجربه دانش‌آموزان از مشارکت داوطلبانه و عوامل تقویت‌کننده آن متمرکز است.",
-    status: "APPROVED",
-    submittedAt: "2026-11-04T10:00:00.000Z",
-  }],
-  [prescriptionStageId]: [{
-    id: "87000000-0000-4000-8000-000000000002",
-    version: 1,
-    content: "پیشنهاد نمونه: فعالیت‌های کوتاه و دانش‌آموزمحور طراحی شود و بازخورد شرکت‌کنندگان پس از هر نوبت ثبت گردد.",
-    status: "APPROVED",
-    submittedAt: "2026-11-06T12:00:00.000Z",
-  }],
+export const DEMO_CASE_RESOURCES: ResourceItem[] = [
+  {
+    id: "84000000-0000-4000-8000-000000000001",
+    researchCaseId: demoCaseId,
+    type: "INDIVIDUAL",
+    title: "آموزگار پایه ششم (نمونه)",
+    description:
+      "گفت‌وگوی نمونه درباره تجربه دانش‌آموزان در برنامه‌های گروهی مدرسه.",
+    personAge: 38,
+    position: "آموزگار",
+    contactInfo: "09180001122",
+    provinceId: markaziProvinceId,
+    province: "مرکزی",
+    county: "اراک",
+    organization: {
+      name: "دبستان شهید بهشتی",
+      educationLevel: "دوره دوم ابتدایی",
+      organizationType: "دولتی",
+    },
+    hasInterview: true,
+    interview: {
+      id: "85000000-0000-4000-8000-000000000001",
+      resourceId: "84000000-0000-4000-8000-000000000001",
+      intervieweeName: "آموزگار نمونه",
+      intervieweeAge: 38,
+      conductedAt: "2026-11-02T08:30:00.000Z",
+      hasReport: true,
+      reportsCount: 1,
+      durationMinutes: 45,
+      mode: "حضوری",
+      location: "اراک",
+      notes: "داده ساختگی برای نمایش پرونده در دمو.",
+      latestReport: {
+        id: "86000000-0000-4000-8000-000000000001",
+        title: "گزارش گفت‌وگوی نمونه",
+        version: 1,
+      },
+    },
+  },
+];
+
+export const DEMO_STAGE_SUBMISSIONS: Record<
+  string,
+  Array<{
+    id: string;
+    version: number;
+    content: string;
+    status: string;
+    submittedAt: string;
+  }>
+> = {
+  [explanationStageId]: [
+    {
+      id: "87000000-0000-4000-8000-000000000001",
+      version: 1,
+      content:
+        "پرسش پژوهش بر تجربه دانش‌آموزان از مشارکت داوطلبانه و عوامل تقویت‌کننده آن متمرکز است.",
+      status: "APPROVED",
+      submittedAt: "2026-11-04T10:00:00.000Z",
+    },
+  ],
+  [prescriptionStageId]: [
+    {
+      id: "87000000-0000-4000-8000-000000000002",
+      version: 1,
+      content:
+        "پیشنهاد نمونه: فعالیت‌های کوتاه و دانش‌آموزمحور طراحی شود و بازخورد شرکت‌کنندگان پس از هر نوبت ثبت گردد.",
+      status: "APPROVED",
+      submittedAt: "2026-11-06T12:00:00.000Z",
+    },
+  ],
 };
 
 const demoScenarioContent = JSON.stringify({
@@ -331,7 +492,12 @@ const demoScenarioContent = JSON.stringify({
   province: "مرکزی",
   category: "مشارکت مدرسه‌ای",
   keywords: ["مشارکت", "فعالیت گروهی", "بازخورد"],
-  implementationSteps: ["جمع‌آوری ایده‌ها", "تشکیل گروه‌های کوچک", "اجرای فعالیت", "ثبت بازخورد"],
+  implementationSteps: [
+    "جمع‌آوری ایده‌ها",
+    "تشکیل گروه‌های کوچک",
+    "اجرای فعالیت",
+    "ثبت بازخورد",
+  ],
 });
 
 export const DEMO_CASE_SCENARIOS: Array<{
@@ -345,26 +511,32 @@ export const DEMO_CASE_SCENARIOS: Array<{
   createdById: string;
   versions: ScenarioVersionDto[];
   decisions: ScenarioDecisionDto[];
-}> = [{
-  id: "88000000-0000-4000-8000-000000000001",
-  researchCaseId: demoCaseId,
-  version: 1,
-  title: "باشگاه ایده‌های دانش‌آموزی",
-  summary: "یک مدرسه برای هر ماه یک نشست کوتاه برگزار می‌کند تا دانش‌آموزان فعالیت داوطلبانه پیشنهاد دهند و نتیجه را گزارش کنند.",
-  content: demoScenarioContent,
-  status: "UNDER_REVIEW",
-  createdById: "20000000-0000-4000-8000-000000000003",
-  versions: [{
+}> = [
+  {
+    id: "88000000-0000-4000-8000-000000000001",
+    researchCaseId: demoCaseId,
     version: 1,
     title: "باشگاه ایده‌های دانش‌آموزی",
-    summary: "یک مدرسه برای هر ماه یک نشست کوتاه برگزار می‌کند تا دانش‌آموزان فعالیت داوطلبانه پیشنهاد دهند.",
+    summary:
+      "یک مدرسه برای هر ماه یک نشست کوتاه برگزار می‌کند تا دانش‌آموزان فعالیت داوطلبانه پیشنهاد دهند و نتیجه را گزارش کنند.",
     content: demoScenarioContent,
     status: "UNDER_REVIEW",
     createdById: "20000000-0000-4000-8000-000000000003",
-    createdAt: "2026-11-07T11:30:00.000Z",
-  }],
-  decisions: [],
-}];
+    versions: [
+      {
+        version: 1,
+        title: "باشگاه ایده‌های دانش‌آموزی",
+        summary:
+          "یک مدرسه برای هر ماه یک نشست کوتاه برگزار می‌کند تا دانش‌آموزان فعالیت داوطلبانه پیشنهاد دهند.",
+        content: demoScenarioContent,
+        status: "UNDER_REVIEW",
+        createdById: "20000000-0000-4000-8000-000000000003",
+        createdAt: "2026-11-07T11:30:00.000Z",
+      },
+    ],
+    decisions: [],
+  },
+];
 
 export const DEMO_CHANGE_REQUESTS: ResearchChangeRequestDto[] = [];
 
@@ -378,7 +550,11 @@ export const DEMO_RESOURCE_BANK: ResourceBankItem[] = [
     provinceId: markaziProvinceId,
     province: "مرکزی",
     county: "اراک",
-    organization: { name: "دبستان شهید بهشتی", educationLevel: "ابتدایی", organizationType: "دولتی" },
+    organization: {
+      name: "دبستان شهید بهشتی",
+      educationLevel: "ابتدایی",
+      organizationType: "دولتی",
+    },
     referrals: [],
     createdAt,
   },
@@ -391,36 +567,45 @@ export const DEMO_RESOURCE_BANK: ResourceBankItem[] = [
     provinceId: tehranProvinceId,
     province: "تهران",
     county: "تهران",
-    organization: { name: "دبیرستان فرزانگان", educationLevel: "متوسطه", organizationType: "استعدادهای درخشان" },
-    referrals: [{
-      id: "89000000-0000-4000-8000-000000000001",
-      recipientId: DEMO_PROVINCIAL_ID,
-      status: "REFERRED",
-      applicantId: null,
-      createdAt: "2026-11-06T09:00:00.000Z",
-    }],
+    organization: {
+      name: "دبیرستان فرزانگان",
+      educationLevel: "متوسطه",
+      organizationType: "استعدادهای درخشان",
+    },
+    referrals: [
+      {
+        id: "89000000-0000-4000-8000-000000000001",
+        recipientId: DEMO_PROVINCIAL_ID,
+        status: "REFERRED",
+        applicantId: null,
+        createdAt: "2026-11-06T09:00:00.000Z",
+      },
+    ],
     createdAt: "2026-11-03T10:00:00.000Z",
   },
 ];
 
-export const DEMO_DIRECTORY_USERS: DirectoryUserDto[] = DEMO_PERSONAS.map((p) => ({
-  id: p.user.id,
-  fullName: p.user.fullName,
-  phoneNumber: p.user.phoneNumber,
-  stage: p.user.stage,
-  role: p.user.role,
-  roles: p.user.roles ?? [p.user.role],
-  isActive: !p.user.isSuspended,
-  provinceId: p.user.provinceId ?? null,
-  createdAt,
-}));
+export const DEMO_DIRECTORY_USERS: DirectoryUserDto[] = DEMO_PERSONAS.map(
+  (p) => ({
+    id: p.user.id,
+    fullName: p.user.fullName,
+    phoneNumber: p.user.phoneNumber,
+    stage: p.user.stage,
+    role: p.user.role,
+    roles: p.user.roles ?? [p.user.role],
+    isActive: !p.user.isSuspended,
+    provinceId: p.user.provinceId ?? null,
+    createdAt,
+  }),
+);
 
 export const DEMO_SUPPORT_TICKETS = [
   {
     id: "71000000-0000-4000-8000-000000000001",
     userId: "20000000-0000-4000-8000-000000000001",
     subject: "سؤال درباره تکمیل مطالعه منابع",
-    description: "پس از خواندن دومین سند، چه زمانی دکمه درخواست ارزیابی فعال می‌شود؟",
+    description:
+      "پس از خواندن دومین سند، چه زمانی دکمه درخواست ارزیابی فعال می‌شود؟",
     status: "OPEN" as const,
     createdAt: "2026-11-05T10:00:00.000Z",
     updatedAt: "2026-11-05T10:00:00.000Z",
@@ -435,7 +620,10 @@ export const DEMO_CONVERSATIONS = [
     type: "DIRECT_SUPERVISOR_TRAINEE",
     researchCaseId: demoCaseId,
     updatedAt: "2026-11-07T10:00:00.000Z",
-    participantIds: [DEMO_SUPERVISOR_ID, "20000000-0000-4000-8000-000000000003"],
+    participantIds: [
+      DEMO_SUPERVISOR_ID,
+      "20000000-0000-4000-8000-000000000003",
+    ],
   },
 ];
 
@@ -444,27 +632,49 @@ export const DEMO_MESSAGES: MessageDto[] = [
     id: "73000000-0000-4000-8000-000000000001",
     conversationId: "72000000-0000-4000-8000-000000000001",
     senderId: DEMO_SUPERVISOR_ID,
-    content: "سلام سارا جان، نسخه پیش‌نویس سناریو را بررسی می‌کنم و تا عصر نتیجه را اعلام می‌کنم.",
+    content:
+      "سلام سارا جان، نسخه پیش‌نویس سناریو را بررسی می‌کنم و تا عصر نتیجه را اعلام می‌کنم.",
     attachmentId: null,
     createdAt: "2026-11-07T10:00:00.000Z",
   },
 ];
 
-export const DEMO_CONTACTS: ConversationContactDto[] = DEMO_PERSONAS
-  .filter((p) => ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR"].includes(p.user.role))
-  .map((p) => ({
-    id: p.user.id,
-    fullName: p.user.fullName,
-    phoneNumber: p.user.phoneNumber,
-    stage: p.user.stage,
-    role: p.user.role,
-  }));
+export const DEMO_CONTACTS: ConversationContactDto[] = DEMO_PERSONAS.filter(
+  (p) =>
+    ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR"].includes(p.user.role),
+).map((p) => ({
+  id: p.user.id,
+  fullName: p.user.fullName,
+  phoneNumber: p.user.phoneNumber,
+  stage: p.user.stage,
+  role: p.user.role,
+}));
 
 export const DEMO_SETTINGS: SystemSetting[] = [
-  { key: "deadline_days.SOURCES", value: "14", description: "مهلت مرحله ۱: منابع و مصاحبه‌ها (روز)", updatedAt: createdAt },
-  { key: "deadline_days.EXPLANATION", value: "21", description: "مهلت مرحله ۲: تبیین مسئله (روز)", updatedAt: createdAt },
-  { key: "deadline_days.PRESCRIPTION", value: "21", description: "مهلت مرحله ۳: تجویز راهکار (روز)", updatedAt: createdAt },
-  { key: "deadline_days.SCENARIO", value: "14", description: "مهلت مرحله ۴: سناریونویسی (روز)", updatedAt: createdAt },
+  {
+    key: "deadline_days.SOURCES",
+    value: "14",
+    description: "مهلت مرحله ۱: منابع و مصاحبه‌ها (روز)",
+    updatedAt: createdAt,
+  },
+  {
+    key: "deadline_days.EXPLANATION",
+    value: "21",
+    description: "مهلت مرحله ۲: تبیین مسئله (روز)",
+    updatedAt: createdAt,
+  },
+  {
+    key: "deadline_days.PRESCRIPTION",
+    value: "21",
+    description: "مهلت مرحله ۳: تجویز راهکار (روز)",
+    updatedAt: createdAt,
+  },
+  {
+    key: "deadline_days.SCENARIO",
+    value: "14",
+    description: "مهلت مرحله ۴: سناریونویسی (روز)",
+    updatedAt: createdAt,
+  },
 ];
 
 export const DEMO_ARCHIVE_JOBS: ArchiveJobDto[] = [];
@@ -494,5 +704,10 @@ export const DEMO_SUPERVISOR_HISTORY: SupervisorHistoryEvent[] = [
 ];
 
 export const DEMO_SCOPES = [
-  { managerId: DEMO_PROVINCIAL_ID, provinceId: markaziProvinceId, assignedAt: createdAt, revokedAt: null as string | null },
+  {
+    managerId: DEMO_PROVINCIAL_ID,
+    provinceId: markaziProvinceId,
+    assignedAt: createdAt,
+    revokedAt: null as string | null,
+  },
 ];

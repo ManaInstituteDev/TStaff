@@ -2,36 +2,92 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: Vazirmatn;
+  src: url("/fonts/Vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --oat: #F3EBDD;
-  --oat-card: #FFFCF5;
-  --forest: #214E3A;
-  --forest-deep: #183B2D;
-  --tomato: #D94F3D;
-  --ink: #214031;
+  --page: #f3f4ef;
+  --surface: #fffefa;
+  --surface-muted: #f8f7f1;
+  --forest: #24503b;
+  --forest-deep: #183a2b;
+  --ink: #1d3429;
+  --muted: #596b60;
+  --line: rgba(29, 52, 41, 0.13);
+  --accent: #b85c47;
+  --oat: var(--page);
+  --oat-card: var(--surface);
+  --tomato: var(--accent);
+}
+
+html {
+  min-width: 320px;
+  background: var(--page);
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   padding: 0;
-  font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
-  background-color: var(--oat);
+  min-width: 320px;
+  min-height: 100vh;
+  font-family:
+    "Vazirmatn",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Tahoma,
+    sans-serif;
+  background:
+    radial-gradient(
+      ellipse at 92% 0%,
+      rgba(204, 215, 197, 0.25),
+      transparent 34rem
+    ),
+    var(--page);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   direction: rtl;
   overflow-x: hidden;
-  line-height: 1.7;
+  line-height: 1.75;
+}
+
+#root {
+  min-height: 100vh;
 }
 
 ::selection {
   background: var(--forest);
-  color: #ffffff;
+  color: #fff;
 }
 
 .site-header {
-  background: var(--forest);
-  color: #ffffff;
+  color: #fffefa;
+  background: rgba(30, 68, 49, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.app-shell {
+  min-height: 100vh;
+  background: transparent;
+  color: var(--ink);
+}
+
+.app-main {
+  width: min(100% - 2rem, 1320px);
+  margin-inline: auto;
+  padding-block: 1.75rem 3rem;
+}
+
+.app-footer {
+  border-color: var(--line);
+  background: rgba(255, 254, 250, 0.62);
 }
 
 .apple-btn {
@@ -39,46 +95,165 @@ body {
 }
 
 .apple-btn:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
 }
 
 .apple-glass {
-  background: rgba(255, 252, 245, 0.94);
+  background: rgba(255, 254, 250, 0.92);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(33, 78, 58, 0.14);
+  border: 1px solid var(--line);
 }
 
 .apple-glass-card {
-  background: var(--oat-card);
-  border: 1px solid rgba(33, 78, 58, 0.13);
-  box-shadow: 0 6px 22px rgba(33, 78, 58, 0.05);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 2px 8px rgba(25, 54, 39, 0.035),
+    0 14px 36px rgba(25, 54, 39, 0.025);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
 .apple-glass-card:hover {
-  border-color: rgba(33, 78, 58, 0.24);
+  border-color: rgba(36, 80, 59, 0.21);
 }
 
 .apple-squircle {
   border-radius: 18px;
 }
 
+.page-header {
+  position: relative;
+  padding: 0.1rem 1.1rem 1.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-header::before {
+  position: absolute;
+  inset-block: 0.35rem 1.4rem;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--forest), rgba(184, 92, 71, 0.56));
+  content: "";
+}
+
+.page-header h1 {
+  letter-spacing: -0.035em;
+}
+
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  overflow: hidden;
+  border-block: 1px solid var(--line);
+  background: rgba(255, 254, 250, 0.5);
+}
+
+.metric-strip__item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.14rem;
+  padding: 0.95rem 1rem;
+  border-inline-start: 1px solid var(--line);
+}
+
+.metric-strip__item--link {
+  transition: background-color 150ms ease;
+}
+
+.metric-strip__item--link:hover {
+  background: rgba(36, 80, 59, 0.06);
+}
+
+.metric-strip__label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.metric-strip__value {
+  color: var(--ink);
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.metric-strip__value--warning {
+  color: var(--accent);
+}
+
+.metric-strip__value--success {
+  color: var(--forest);
+}
+
+.metric-strip__detail {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+
 main [class*="border-white/"] {
-  border-color: rgba(33, 78, 58, 0.14);
+  border-color: var(--line);
 }
 
 input,
 textarea,
 select {
   color: var(--ink);
+  border-color: var(--line);
+  background-color: var(--surface);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #6E7A6E;
+  color: #78857c;
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  background-color: #efefe9;
+  color: #66736a;
+}
+
+main table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+main table thead th {
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+main table th,
+main table td {
+  padding: 0.75rem 0.9rem;
+  text-align: right;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+
+main table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+main table tbody tr:hover {
+  background: rgba(36, 80, 59, 0.035);
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--tomato);
+  outline: 2.5px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -104,16 +279,35 @@ button:disabled {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #A9B2A3;
+  background: #aeb9ad;
   border-radius: 9999px;
 }
 
+@media (max-width: 640px) {
+  .app-main {
+    width: min(100% - 1.25rem, 1320px);
+    padding-block: 1.25rem 2rem;
+  }
+
+  .page-header {
+    padding-bottom: 1rem;
+  }
+
+  main table th,
+  main table td {
+    padding: 0.65rem 0.7rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

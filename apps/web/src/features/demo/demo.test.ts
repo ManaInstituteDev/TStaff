@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { IRAN_PROVINCES, type ResourceBankPage, type SupervisorWorkspaceUser } from "@tstaff/contracts";
+import { IRAN_PROVINCES, type ConversationContactDto, type ProvincialCoverage, type ResourceBankPage, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { requestDemo } from "./demo-api.js";
 import { DEMO_PERSONAS, DEMO_RESEARCH_CASES } from "./demo-seed.js";
 
@@ -130,5 +130,44 @@ describe("Demo Mode Store & Contract Parity", () => {
 
     const health = await requestDemo<{ status: string }>("/health");
     expect(health.status).toBe("ok");
+  });
+
+  it("supports provincial coverage, applicant creation and private chat with the approved contacts (FR-001, FR-026, AT-01, AT-09, AT-10)", async () => {
+    await requestDemo("/demo/login", {
+      method: "POST",
+      body: JSON.stringify({ personaId: "provincial-director" }),
+    });
+    const before = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
+    expect(before).toEqual({ registeredPeople: 5, submittedPeople: 4, reviewingPeople: 1, activeResearchCases: 1 });
+    const [person] = await requestDemo<Array<{ provinceId: string }>>("/reporting/provincial-people");
+    const created = await requestDemo<{ id: string; status: string }>("/applicants", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: "متقاضی آزمایشی", nationalId: "1234567890", phoneNumber: "09000000091",
+        age: 25, provinceId: person!.provinceId, education: "کارشناسی", fieldOfStudy: "تاریخ",
+      }),
+    });
+    expect(created.status).toBe("PENDING");
+    const after = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
+    expect(after).toEqual({ ...before, registeredPeople: before.registeredPeople + 1 });
+    const details = await requestDemo<{ activity: { account: unknown } }>(`/reporting/provincial-people/${created.id}`);
+    expect(details.activity.account).toBeNull();
+
+    const contacts = await requestDemo<ConversationContactDto[]>("/conversations/contacts");
+    expect(contacts.map(({ role }) => role).sort()).toEqual(["APPRENTICE", "INTERN", "SUPPORT_DIRECTOR", "TRACKING_DIRECTOR"]);
+    const support = contacts.find(({ role }) => role === "SUPPORT_DIRECTOR")!;
+    const thread = await requestDemo<{ id: string }>("/conversations", {
+      method: "POST", body: JSON.stringify({ participantId: support.id }),
+    });
+    const post = (content: string) => requestDemo(`/conversations/${thread.id}/messages`, {
+      method: "POST", body: JSON.stringify({ content }),
+    });
+    await post("پیام آزمایشی مدیر استانی");
+    await requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId: "support-director" }),
+    });
+    await post("پاسخ آزمایشی پشتیبانی");
+    const history = await requestDemo<Array<{ content: string }>>(`/conversations/${thread.id}/messages`);
+    expect(history.map(({ content }) => content)).toEqual(["پیام آزمایشی مدیر استانی", "پاسخ آزمایشی پشتیبانی"]);
   });
 });

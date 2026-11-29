@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Query,
+  Param,
   Headers,
   UseGuards,
   HttpCode,
@@ -20,6 +21,7 @@ import {
   RequireRoles,
 } from "../../../platform/security/stage.guard.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { ProvincialPeopleService } from "../application/provincial-people.service.js";
 
 @ApiTags("Reporting (داشبوردهای گزارش‌گیری و نظارت مدیریتی)")
 @Controller("reporting")
@@ -34,9 +36,32 @@ export class ReportingController {
   constructor(
     @Inject(ReportingService)
     private readonly reportingService: ReportingService,
-    @Optional() @Inject(OrganizationService)
+    @Optional()
+    @Inject(OrganizationService)
     private readonly organization?: OrganizationService,
+    @Optional()
+    @Inject(ProvincialPeopleService)
+    private readonly provincialPeople?: ProvincialPeopleService,
   ) {}
+
+  @Get("provincial-coverage")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialCoverage(@Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.coverage(request.user.id);
+  }
+
+  @Get("provincial-people")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  async getProvincialPeople(@Req() request: { user: { id: string } }) {
+    const people = await this.provincialPeople!.list(request.user.id);
+    return people.map((applicant) => applicant.toJSON());
+  }
+
+  @Get("provincial-people/:id")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialPerson(@Param("id") id: string, @Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.person(request.user.id, id);
+  }
 
   @Get("provincial-director")
   @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN")
@@ -49,23 +74,38 @@ export class ReportingController {
     status: 200,
     description: "شاخص‌های مدیر استانی با موفقیت بازگردانده شد",
   })
-  async getProvincialDirectorMetrics(@Query("provinceId") provinceId: string | undefined, @Req() request: any) {
-    const roles: string[] = request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
-    if (roles.includes("PROVINCIAL_DIRECTOR") && !roles.includes("TRACKING_DIRECTOR") && !roles.includes("SYSTEM_ADMIN") && this.organization) {
+  async getProvincialDirectorMetrics(
+    @Query("provinceId") provinceId: string | undefined,
+    @Req() request: any,
+  ) {
+    const roles: string[] =
+      request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
+    if (
+      roles.includes("PROVINCIAL_DIRECTOR") &&
+      !roles.includes("TRACKING_DIRECTOR") &&
+      !roles.includes("SYSTEM_ADMIN") &&
+      this.organization
+    ) {
       const allowed = await this.organization.provinceIds(request.user.id);
       if (provinceId && !allowed.includes(provinceId)) {
-        throw new ForbiddenException("دسترسی به آمار استان انتخاب‌شده مجاز نیست");
+        throw new ForbiddenException(
+          "دسترسی به آمار استان انتخاب‌شده مجاز نیست",
+        );
       }
       if (!provinceId && allowed.length === 0) {
         return {
           totalApplicants: 0,
+          applicantsByStatus: {},
+          pendingSupervisorAllocation: 0,
           approvedApplicants: 0,
           totalApprentices: 0,
           totalInterns: 0,
           activeResearchCases: 0,
         };
       }
-      return this.reportingService.getProvincialDirectorMetrics(provinceId ?? allowed[0]);
+      return this.reportingService.getProvincialDirectorMetrics(
+        provinceId ?? allowed[0],
+      );
     }
     return this.reportingService.getProvincialDirectorMetrics(provinceId);
   }
@@ -86,7 +126,8 @@ export class ReportingController {
     @Query("supervisorId") querySupervisorId: string | undefined,
     @Req() request: any,
   ) {
-    const roles: string[] = request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
+    const roles: string[] =
+      request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
     if (
       roles.includes("SCIENTIFIC_SUPERVISOR") &&
       !roles.includes("TRACKING_DIRECTOR") &&
@@ -145,5 +186,16 @@ export class ReportingController {
   })
   async getWorkflowMetrics() {
     return this.reportingService.getWorkflowMetrics();
+  }
+
+  @Get("supervisor-health")
+  @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "هشدارهای زنده درباره مدیر غیرفعال، همکار قدیمی و ناسازگاری پرونده (D-09, AT-39)",
+  })
+  async getSupervisorHealth() {
+    return this.reportingService.getSupervisorHealth();
   }
 }

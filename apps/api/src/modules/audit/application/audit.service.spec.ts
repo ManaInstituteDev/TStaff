@@ -16,6 +16,12 @@ class InMemoryAuditRepository implements AuditRepositoryPort {
     return this.events.find((e) => e.id === id) || null;
   }
 
+  async findAggregateIdsByAction(aggregateType: string, action: string, aggregateIds: string[]): Promise<string[]> {
+    return [...new Set(this.events.filter((event) =>
+      event.aggregateType === aggregateType && event.action === action && aggregateIds.includes(event.aggregateId),
+    ).map((event) => event.aggregateId))];
+  }
+
   async findMany(filter: AuditQueryFilter): Promise<AuditEvent[]> {
     let result = [...this.events];
     if (filter.aggregateType) {

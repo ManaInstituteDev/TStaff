@@ -1,5 +1,9 @@
-import type { ApplicantStatus } from "@tstaff/contracts";
+import { CreateApplicantDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
+import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
 import {
+  demoAllocationQueue,
+  assignDemoSupervisor,
+  demoSupervisorHealth,
   createDemoConversation,
   createDemoSupportTicket,
   getDemoArchiveJobs,
@@ -24,6 +28,7 @@ import {
   updateDemoSetting,
 } from "./demo-admin-store.js";
 import {
+  createDemoApplicant,
   decideDemoEvaluation,
   getDemoApplicant,
   getDemoApplicants,
@@ -58,20 +63,27 @@ function pathname(endpoint: string): string {
 
 function queryOf(endpoint: string): URLSearchParams {
   const idx = endpoint.indexOf("?");
-  return idx >= 0 ? new URLSearchParams(endpoint.slice(idx + 1)) : new URLSearchParams();
+  return idx >= 0
+    ? new URLSearchParams(endpoint.slice(idx + 1))
+    : new URLSearchParams();
 }
 
 function bodyOf(options: RequestInit): Record<string, unknown> {
   if (typeof options.body !== "string") return {};
   try {
     const value: unknown = JSON.parse(options.body);
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+    return value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
 }
 
-export async function requestDemo<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export async function requestDemo<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const path = pathname(endpoint);
   const query = queryOf(endpoint);
@@ -89,28 +101,73 @@ export async function requestDemo<T>(endpoint: string, options: RequestInit = {}
     result = getDemoPublishedDocuments();
   } else if (method === "GET" && path === "/documents/management") {
     result = getDemoManagedDocuments();
-  } else if (method === "GET" && path === "/users/study-evaluations/my-status") {
+  } else if (
+    method === "GET" &&
+    path === "/users/study-evaluations/my-status"
+  ) {
     result = getDemoStudyEvaluation();
   } else if (method === "POST" && path === "/users/study-evaluations/request") {
-    result = requestDemoStudyEvaluation(typeof body.notes === "string" ? body.notes : undefined);
+    result = requestDemoStudyEvaluation(
+      typeof body.notes === "string" ? body.notes : undefined,
+    );
   } else if (method === "GET" && path === "/users/study-evaluations/pending") {
     result = getDemoPendingEvaluations();
-  } else if (method === "GET" && path === "/scientific-supervisors/me/workspace") {
+  } else if (
+    method === "GET" &&
+    path === "/scientific-supervisors/me/workspace"
+  ) {
     result = getDemoSupervisorWorkspace();
-  } else if (method === "GET" && path === "/scientific-supervisors/me/trainees") {
+  } else if (
+    method === "GET" &&
+    path === "/scientific-supervisors/me/trainees"
+  ) {
     result = getDemoTrainees();
-  } else if (method === "GET" && path === "/scientific-supervisors/me/reviews") {
+  } else if (
+    method === "GET" &&
+    path === "/scientific-supervisors/me/reviews"
+  ) {
     result = getDemoSupervisorReviews();
-  } else if (method === "GET" && path === "/scientific-supervisors/me/scenarios") {
+  } else if (
+    method === "GET" &&
+    path === "/scientific-supervisors/me/scenarios"
+  ) {
     result = getDemoSupervisorScenarios();
+  } else if (method === "GET" && path === "/reporting/supervisor-health") {
+    result = demoSupervisorHealth();
+  } else if (
+    method === "GET" &&
+    path === "/applicants/pending-supervisor-allocation"
+  ) {
+    result = demoAllocationQueue();
+  } else if (
+    method === "POST" &&
+    /^\/applicants\/[^/]+\/assign-supervisor$/.test(path)
+  ) {
+    result = assignDemoSupervisor(
+      path.split("/")[2]!,
+      String(body.supervisorId ?? ""),
+    );
   } else if (method === "GET" && path === "/applicants") {
     result = getDemoApplicants();
+  } else if (method === "POST" && path === "/applicants") {
+    result = createDemoApplicant(CreateApplicantDtoSchema.parse(body));
+  } else if (method === "GET" && path === "/reporting/provincial-coverage") {
+    result = getDemoProvincialCoverage();
+  } else if (method === "GET" && path === "/reporting/provincial-people") {
+    result = getDemoProvincialPeople();
+  } else if (method === "GET" && /^\/reporting\/provincial-people\/[^/]+$/.test(path)) {
+    result = getDemoProvincialPerson(decodeURIComponent(path.split("/").at(-1)!));
   } else if (method === "GET" && path === "/research-cases") {
     result = getDemoResearchCases(query.get("researcherId"));
   } else if (method === "GET" && path === "/research-cases/directory") {
     result = getDemoResearchCases(null);
   } else if (method === "GET" && path === "/resource-bank") {
-    result = getDemoResourceBankPage(query.get("q"), query.get("provinceId"), Number(query.get("page") || 1), Number(query.get("limit") || 12));
+    result = getDemoResourceBankPage(
+      query.get("q"),
+      query.get("provinceId"),
+      Number(query.get("page") || 1),
+      Number(query.get("limit") || 12),
+    );
   } else if (method === "GET" && path === "/organization/provinces") {
     result = IRAN_PROVINCES;
   } else if (method === "GET" && path === "/organization/scopes") {
@@ -124,18 +181,30 @@ export async function requestDemo<T>(endpoint: string, options: RequestInit = {}
   } else if (method === "GET" && path === "/users/support-tickets") {
     result = getDemoSupportTickets();
   } else if (method === "POST" && path === "/users/support-tickets") {
-    result = createDemoSupportTicket(String(body.subject ?? ""), String(body.description ?? ""));
+    result = createDemoSupportTicket(
+      String(body.subject ?? ""),
+      String(body.description ?? ""),
+    );
   } else if (method === "GET" && path === "/conversations") {
     result = getDemoConversations();
   } else if (method === "GET" && path === "/conversations/contacts") {
     result = getDemoConversationContacts();
   } else if (method === "POST" && path === "/conversations") {
-    result = createDemoConversation(String(body.participantId ?? ""), String(body.type ?? "DIRECT_SUPERVISOR_TRAINEE"));
+    result = createDemoConversation(
+      String(body.participantId ?? ""),
+      String(body.type ?? "DIRECT_SUPERVISOR_TRAINEE"),
+    );
   } else if (method === "GET" && path === "/reporting/provincial-director") {
     result = getDemoProvincialMetrics(query.get("provinceId"));
-  } else if (method === "GET" && path === "/reporting/general-director-summary") {
+  } else if (
+    method === "GET" &&
+    path === "/reporting/general-director-summary"
+  ) {
     result = getDemoGeneralSummary();
-  } else if (method === "GET" && path === "/reporting/tracking-director-backlog") {
+  } else if (
+    method === "GET" &&
+    path === "/reporting/tracking-director-backlog"
+  ) {
     result = getDemoTrackingBacklog();
   } else if (method === "GET" && path === "/reporting/workflow-metrics") {
     result = getDemoWorkflowMetrics();
@@ -149,21 +218,39 @@ export async function requestDemo<T>(endpoint: string, options: RequestInit = {}
     result = getDemoHealth();
   } else {
     const docDetailMatch = path.match(/^\/documents\/([^/]+)$/);
-    const readMatch = path.match(/^\/documents\/([^/]+)\/versions\/([^/]+)\/read$/);
-    const traineeProfileMatch = path.match(/^\/scientific-supervisors\/me\/trainees\/([^/]+)$/);
-    const decisionMatch = path.match(/^\/users\/study-evaluations\/([^/]+)\/decide$/);
-    const ticketResolveMatch = path.match(/^\/users\/support-tickets\/([^/]+)\/resolve$/);
+    const readMatch = path.match(
+      /^\/documents\/([^/]+)\/versions\/([^/]+)\/read$/,
+    );
+    const traineeProfileMatch = path.match(
+      /^\/scientific-supervisors\/me\/trainees\/([^/]+)$/,
+    );
+    const decisionMatch = path.match(
+      /^\/users\/study-evaluations\/([^/]+)\/decide$/,
+    );
+    const ticketResolveMatch = path.match(
+      /^\/users\/support-tickets\/([^/]+)\/resolve$/,
+    );
     const applicantDetailMatch = path.match(/^\/applicants\/([^/]+)$/);
     const applicantSubmitMatch = path.match(/^\/applicants\/([^/]+)\/submit$/);
-    const applicantDecisionMatch = path.match(/^\/applicants\/([^/]+)\/decisions$/);
+    const applicantDecisionMatch = path.match(
+      /^\/applicants\/([^/]+)\/decisions$/,
+    );
     const applicantReopenMatch = path.match(/^\/applicants\/([^/]+)\/reopen$/);
     const resourceBankItemMatch = path.match(/^\/resource-bank\/([^/]+)$/);
     const caseDetailMatch = path.match(/^\/research-cases\/([^/]+)$/);
     const resourcesMatch = path.match(/^\/research-cases\/([^/]+)\/resources$/);
-    const stageSubmissionsMatch = path.match(/^\/stages\/([^/]+)\/submissions$/);
-    const caseScenariosMatch = path.match(/^\/research-cases\/([^/]+)\/scenarios$/);
-    const caseChangeReqsMatch = path.match(/^\/research-cases\/([^/]+)\/change-requests$/);
-    const convMessagesMatch = path.match(/^\/conversations\/([^/]+)\/messages$/);
+    const stageSubmissionsMatch = path.match(
+      /^\/stages\/([^/]+)\/submissions$/,
+    );
+    const caseScenariosMatch = path.match(
+      /^\/research-cases\/([^/]+)\/scenarios$/,
+    );
+    const caseChangeReqsMatch = path.match(
+      /^\/research-cases\/([^/]+)\/change-requests$/,
+    );
+    const convMessagesMatch = path.match(
+      /^\/conversations\/([^/]+)\/messages$/,
+    );
     const settingPutMatch = path.match(/^\/settings\/([^/]+)$/);
 
     if (method === "GET" && docDetailMatch) {
@@ -187,36 +274,63 @@ export async function requestDemo<T>(endpoint: string, options: RequestInit = {}
     } else if (method === "GET" && convMessagesMatch) {
       result = getDemoConversationMessages(convMessagesMatch[1]!);
     } else if (method === "POST" && convMessagesMatch) {
-      result = sendDemoMessage(convMessagesMatch[1]!, String(body.content ?? ""));
+      result = sendDemoMessage(
+        convMessagesMatch[1]!,
+        String(body.content ?? ""),
+      );
     } else if (method === "POST" && readMatch) {
       markDemoDocumentRead(readMatch[1]!, readMatch[2]!);
       result = {};
     } else if (method === "POST" && decisionMatch) {
-      if ((body.decision !== "APPROVED" && body.decision !== "REVISION_REQUIRED") || typeof body.feedback !== "string" || body.feedback.trim().length < 5) {
+      if (
+        (body.decision !== "APPROVED" &&
+          body.decision !== "REVISION_REQUIRED") ||
+        typeof body.feedback !== "string" ||
+        body.feedback.trim().length < 5
+      ) {
         throw new Error("تصمیم ارزیابی نمونه معتبر نیست.");
       }
-      decideDemoEvaluation(decisionMatch[1]!, body.decision, body.feedback.trim());
+      decideDemoEvaluation(
+        decisionMatch[1]!,
+        body.decision,
+        body.feedback.trim(),
+      );
       result = {};
     } else if (method === "POST" && ticketResolveMatch) {
       const status = body.status === "CLOSED" ? "CLOSED" : "RESOLVED";
-      result = resolveDemoSupportTicket(ticketResolveMatch[1]!, status, String(body.response ?? ""));
+      result = resolveDemoSupportTicket(
+        ticketResolveMatch[1]!,
+        status,
+        String(body.response ?? ""),
+      );
     } else if (method === "POST" && applicantSubmitMatch) {
       updateDemoApplicantStatus(applicantSubmitMatch[1]!, "IN_REVIEW");
       result = {};
     } else if (method === "POST" && applicantDecisionMatch) {
-      const status: ApplicantStatus | null = body.decision === "APPROVED" || body.decision === "REJECTED" ? body.decision : null;
+      const status: ApplicantStatus | null =
+        body.decision === "APPROVED" || body.decision === "REJECTED"
+          ? body.decision
+          : null;
       if (!status) throw new Error("تصمیم پذیرش نمونه معتبر نیست.");
       updateDemoApplicantStatus(
         applicantDecisionMatch[1]!,
         status,
-        typeof body.reviewerNotes === "string" ? body.reviewerNotes : typeof body.reason === "string" ? body.reason : undefined,
+        typeof body.reviewerNotes === "string"
+          ? body.reviewerNotes
+          : typeof body.reason === "string"
+            ? body.reason
+            : undefined,
       );
       result = {};
     } else if (method === "POST" && applicantReopenMatch) {
       updateDemoApplicantStatus(applicantReopenMatch[1]!, "REOPEN_REQUESTED");
       result = {};
     } else if (method === "PUT" && settingPutMatch) {
-      result = updateDemoSetting(decodeURIComponent(settingPutMatch[1]!), String(body.value ?? ""), typeof body.description === "string" ? body.description : undefined);
+      result = updateDemoSetting(
+        decodeURIComponent(settingPutMatch[1]!),
+        String(body.value ?? ""),
+        typeof body.description === "string" ? body.description : undefined,
+      );
     } else {
       throw new Error("این عملیات در نسخه نمایشی بدون API فعال نیست.");
     }
@@ -225,7 +339,10 @@ export async function requestDemo<T>(endpoint: string, options: RequestInit = {}
   return result as T;
 }
 
-export async function downloadDemo(endpoint: string, filename: string): Promise<void> {
+export async function downloadDemo(
+  endpoint: string,
+  filename: string,
+): Promise<void> {
   const match = pathname(endpoint).match(/^\/documents\/([^/]+)\/download$/);
   if (!match) throw new Error("این فایل در نسخه نمایشی در دسترس نیست.");
   const assetPath = getDemoAssetPath(match[1]!);
