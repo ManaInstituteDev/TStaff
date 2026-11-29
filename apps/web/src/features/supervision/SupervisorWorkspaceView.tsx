@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   FolderGit2,
-  RefreshCw,
   Search,
   UserCheck,
 } from "lucide-react";
@@ -17,7 +16,6 @@ import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { PageHeader } from "../../shared/ui/PageHeader.js";
 import {
   EmptyState,
   ErrorState,
@@ -132,26 +130,7 @@ export const SupervisorWorkspaceView: React.FC<{
   );
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        roleLabel="مدیر علمی"
-        title="کارتابل پژوهشگران و کارآموزان"
-        subtitle="فهرست یکتای افراد تحت هدایت شما؛ موارد نیازمند اقدام بر اساس قدیمی‌ترین درخواست در صدر فهرست قرار دارند."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={loading}
-              icon={<RefreshCw className="h-4 w-4" />}
-              onClick={() => void load()}
-            >
-              به‌روزرسانی
-            </Button>
-          </div>
-        }
-      />
-
+    <div className="space-y-3">
       {!loading && !loadError && (
         <div className="atlas-grid">
           <ActionList
@@ -218,142 +197,137 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
           </div>
         </div>
-      </Card>
-
-      {loading ? (
-        <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
-      ) : loadError ? (
-        <ErrorState message={loadError} onRetry={() => void load()} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="کاربری با این مشخصات یافت نشد"
-          description={
-            users.length === 0
-              ? "هنوز کارآموز یا پژوهشگری به شما منتسب نشده است."
-              : "فیلتر جست‌وجو یا وضعیت را تغییر دهید."
-          }
-          action={
-            q || pendingOnly ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setFilterQuery("", false)}
-              >
-                پاک‌کردن فیلترها
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((user) => {
-            const hasPending = user.pendingCount > 0;
-            return (
-              <Card
-                key={user.id}
-                variant="default"
-                className={
-                  hasPending ? "border-[#B43A31]/45 shadow-sm" : undefined
-                }
-              >
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#087674]/10 text-[#087674]">
-                        <UserCheck className="h-4 w-4" />
-                      </span>
-                      <h2 className="text-base font-bold text-[#162F48]">
-                        {user.fullName}
-                      </h2>
-                      <Badge
-                        variant={user.stage === "INTERN" ? "info" : "neutral"}
-                        size="sm"
-                      >
-                        {user.stage === "INTERN"
-                          ? "کارورز (پژوهشگر)"
-                          : "کارآموز"}
-                      </Badge>
-                      {!user.canCreateResearch && (
-                        <Badge variant="neutral" size="sm">
-                          فقط انتساب پژوهش
-                        </Badge>
-                      )}
-                      {hasPending ? (
-                        <Badge variant="danger" dot size="sm">
-                          <AlertCircle className="h-3 w-3" />
-                          نیازمند اقدام ({user.pendingCount})
-                        </Badge>
-                      ) : (
-                        <Badge variant="success" size="sm">
-                          به‌روز
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#496479]">
-                      <span dir="ltr" className="font-mono">
-                        {user.phoneNumber}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        پژوهش‌های مجاز:{" "}
-                        <strong className="text-[#162F48]">
-                          {user.cases.length}
-                        </strong>
-                      </span>
-                      <span>·</span>
-                      <span>
-                        وضعیت جاری:{" "}
-                        <strong className="text-[#162F48]">
-                          {currentStageSummary(user)}
-                        </strong>
-                      </span>
-                    </div>
-
-                    {hasPending && user.oldestPendingAt && (
-                      <p className="text-xs font-medium text-[#B83B2B]">
-                        قدیمی‌ترین مورد منتظر بررسی:{" "}
-                        {new Date(user.oldestPendingAt).toLocaleString("fa-IR")}
-                      </p>
-                    )}
-
-                    {user.cases.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {user.cases.map((c) => (
-                          <Link
-                            key={c.id}
-                            to={`/projects/${encodeURIComponent(c.id)}?researcherId=${encodeURIComponent(user.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#087674]/20 bg-[#EAF3FA]/65 px-2.5 py-1 text-[11px] font-medium text-[#087674] transition hover:bg-[#087674]/15"
+        <div className="mt-3 border-t border-[var(--line)] pt-1">
+          {loading ? (
+            <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
+          ) : loadError ? (
+            <ErrorState message={loadError} onRetry={() => void load()} />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              title="کاربری با این مشخصات یافت نشد"
+              description={
+                users.length === 0
+                  ? "هنوز کارآموز یا پژوهشگری به شما منتسب نشده است."
+                  : "فیلتر جست‌وجو یا وضعیت را تغییر دهید."
+              }
+              action={
+                q || pendingOnly ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setFilterQuery("", false)}
+                  >
+                    پاک‌کردن فیلترها
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="divide-y divide-[var(--line)]">
+              {filtered.map((user) => {
+                const hasPending = user.pendingCount > 0;
+                return (
+                  <article key={user.id} className="py-3">
+                    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#087674]/10 text-[#087674]">
+                            <UserCheck className="h-4 w-4" />
+                          </span>
+                          <h2 className="text-base font-bold text-[#162F48]">
+                            {user.fullName}
+                          </h2>
+                          <Badge
+                            variant={user.stage === "INTERN" ? "info" : "neutral"}
+                            size="sm"
                           >
-                            <FolderGit2 className="h-3 w-3" />
-                            <span>
-                              {c.code} · {c.title}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                            {user.stage === "INTERN"
+                              ? "کارورز (پژوهشگر)"
+                              : "کارآموز"}
+                          </Badge>
+                          {!user.canCreateResearch && (
+                            <Badge variant="neutral" size="sm">
+                              فقط انتساب پژوهش
+                            </Badge>
+                          )}
+                          {hasPending ? (
+                            <Badge variant="danger" dot size="sm">
+                              <AlertCircle className="h-3 w-3" />
+                              نیازمند اقدام ({user.pendingCount})
+                            </Badge>
+                          ) : (
+                            <Badge variant="success" size="sm">
+                              به‌روز
+                            </Badge>
+                          )}
+                        </div>
 
-                  <div className="flex shrink-0 items-center justify-end gap-2">
-                    <Link
-                      to={`/supervision/users/${encodeURIComponent(user.id)}`}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                        hasPending
-                          ? "bg-[#B43A31] text-[#FFFFFF] hover:bg-[#C04130]"
-                          : "bg-[#087674] text-[#FFFFFF] hover:bg-[#07595E]"
-                      }`}
-                    >
-                      <span>مشاهده پروفایل و اقدام</span>
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#496479]">
+                          <span dir="ltr" className="font-mono">
+                            {user.phoneNumber}
+                          </span>
+                          <span>·</span>
+                          <span>
+                            پژوهش‌های مجاز:{" "}
+                            <strong className="text-[#162F48]">
+                              {user.cases.length}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            وضعیت جاری:{" "}
+                            <strong className="text-[#162F48]">
+                              {currentStageSummary(user)}
+                            </strong>
+                          </span>
+                        </div>
+
+                        {hasPending && user.oldestPendingAt && (
+                          <p className="text-xs font-medium text-[#B83B2B]">
+                            قدیمی‌ترین مورد منتظر بررسی:{" "}
+                            {new Date(user.oldestPendingAt).toLocaleString("fa-IR")}
+                          </p>
+                        )}
+
+                        {user.cases.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {user.cases.map((c) => (
+                              <Link
+                                key={c.id}
+                                to={`/projects/${encodeURIComponent(c.id)}?researcherId=${encodeURIComponent(user.id)}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#087674]/20 bg-[#EAF3FA]/65 px-2.5 py-1 text-[11px] font-medium text-[#087674] transition hover:bg-[#087674]/15"
+                              >
+                                <FolderGit2 className="h-3 w-3" />
+                                <span>
+                                  {c.code} · {c.title}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center justify-end gap-2">
+                        <Link
+                          to={`/supervision/users/${encodeURIComponent(user.id)}`}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                            hasPending
+                              ? "bg-[#B43A31] text-[#FFFFFF] hover:bg-[#C04130]"
+                              : "bg-[#087674] text-[#FFFFFF] hover:bg-[#07595E]"
+                          }`}
+                        >
+                          <span>مشاهده پروفایل و اقدام</span>
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+      </Card>
     </div>
   );
 };

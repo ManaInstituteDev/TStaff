@@ -31,10 +31,10 @@ export function SupervisorPeopleView({ onNotify }: { onNotify: Notice }) {
     );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <nav
         aria-label="گروه افراد"
-        className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3"
+        className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-2"
       >
         {tabs.map(({ id, label }) => (
           <Link

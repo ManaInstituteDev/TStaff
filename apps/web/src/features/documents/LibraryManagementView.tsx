@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Archive, Download, FileText, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import { Archive, Download, Plus, RefreshCw, Search, Upload } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { LibraryDocumentDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
-import { Card } from "../../shared/ui/Card.js";
-import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 
@@ -138,30 +136,10 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   });
 
   return (
-    <section className="space-y-5" aria-labelledby="library-management-title">
-      <PageHeader
-        title={
-          <span id="library-management-title" className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-[#087674]" />
-            مدیریت کتابخانه منابع
-          </span>
-        }
-        subtitle="بارگذاری PDF/DOCX، اسکن امنیتی، انتشار نسخه پاک و بایگانی اسناد آموزشی"
-        actions={
-          <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={isLoading} onClick={() => void loadDocuments()}>
-            به‌روزرسانی
-          </Button>
-        }
-      />
-
-      {demoMode && (
-        <Card variant="outlined" className="border-[#087674]/30 bg-[#EAF3FA]/70 p-4 text-xs leading-relaxed text-[#162F48]">
-          اسناد زیر محتوای نمونه در نسخه نمایشی هستند. بارگذاری فایل تازه و بایگانی در نسخه متصل به سرور فعال است.
-        </Card>
-      )}
-
+    <section className="space-y-3" aria-label="کتابخانه منابع">
       {!demoMode && (
-        <Card variant="default" title="بارگذاری سند جدید">
+        <div className="space-y-3 border-b border-[var(--line)] pb-3">
+          <h2 className="text-sm font-bold">بارگذاری سند جدید</h2>
           <form onSubmit={(event) => void handleCreate(event)} className="grid gap-3 md:grid-cols-2">
             <MetadataFields metadata={metadata} onChange={setMetadata} />
             <FileField file={file} onChange={setFile} />
@@ -171,11 +149,11 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
               </Button>
             </div>
           </form>
-        </Card>
+        </div>
       )}
 
-      <Card variant="default" padding="sm">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
           <input
             type="search"
@@ -190,7 +168,10 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
             className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
           />
         </div>
-      </Card>
+        <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={isLoading} onClick={() => void loadDocuments()}>
+          به‌روزرسانی
+        </Button>
+      </div>
 
       {isLoading ? (
         <LoadingState message="در حال دریافت اسناد..." />
@@ -199,9 +180,9 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
       ) : filteredDocuments.length === 0 ? (
         <EmptyState title="سندی در کتابخانه یافت نشد" description="سند تازه‌ای بارگذاری کنید یا جست‌وجو را تغییر دهید." />
       ) : (
-        <div className="space-y-4">
+        <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
           {filteredDocuments.map((document) => (
-            <Card key={document.id} variant="default" className="space-y-4">
+            <article key={document.id} className="space-y-2 px-1 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -256,9 +237,9 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                 </form>
               )}
 
-              <div className="space-y-2 border-t border-[#087674]/10 pt-3">
+              <div className="divide-y divide-[var(--line)]">
                 {document.versions.map((version) => (
-                  <div key={version.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#087674]/10 bg-[#EAF3FA]/40 p-3">
+                  <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-sm text-[#162F48]">
                         <span className="font-semibold">نسخه {version.version}</span>
@@ -300,7 +281,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                   </div>
                 ))}
               </div>
-            </Card>
+            </article>
           ))}
         </div>
       )}

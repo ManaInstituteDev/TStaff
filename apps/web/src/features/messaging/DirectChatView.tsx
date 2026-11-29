@@ -32,6 +32,7 @@ interface ConversationSummary {
 
 export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const { currentUser } = useAuth();
+  const scientific = currentUser?.role === "SCIENTIFIC_SUPERVISOR";
   const { conversationId } = useParams();
   const navigate = useNavigate();
 
@@ -179,9 +180,29 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const existingParticipantIds = new Set(conversations.map((c) => c.otherParticipant?.id).filter(Boolean));
   const freshContacts = contacts.filter((c) => !existingParticipantIds.has(c.id));
 
+  const contactRows = freshContacts.map((contact) => (
+                  <div
+                    key={contact.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/40 p-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-[#162F48]">{contact.fullName}</div>
+                      <div className="text-[11px] text-[#496479]">{getRoleLabel(contact.role)}</div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={startingWithId === contact.id}
+                      onClick={() => void openOrStartConversation(contact.id)}
+                    >
+                      گفت‌وگو
+                    </Button>
+                  </div>
+                ));
+
   return (
     <div className="space-y-5">
-      <PageHeader
+      {!scientific && <PageHeader
         title={
           <span className="flex items-center gap-2">
             <MessageSquare className="h-5 w-5 text-[#087674]" />
@@ -209,7 +230,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
             به‌روزرسانی
           </Button>
         }
-      />
+      />}
 
       {listError && <ErrorState message={listError} onRetry={() => void loadInbox()} />}
 
@@ -219,9 +240,9 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
           <Card variant="default" title="گفت‌وگوهای فعال">
             {loadingList ? (
               <LoadingState message="در حال بارگذاری گفت‌وگوها..." />
-            ) : conversations.length === 0 ? (
+            ) : conversations.length === 0 && (!scientific || freshContacts.length === 0) ? (
               <p className="text-xs leading-relaxed text-[#496479]">
-                هنوز گفت‌وگویی آغاز نشده است. از فهرست مخاطبین مجاز زیر یک فرد را انتخاب کنید.
+                {scientific ? "گفت‌وگو یا مخاطبی برای نمایش وجود ندارد." : "هنوز گفت‌وگویی آغاز نشده است. از فهرست مخاطبین مجاز زیر یک فرد را انتخاب کنید."}
               </p>
             ) : (
               <div className="space-y-2">
@@ -253,11 +274,12 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                     </Link>
                   );
                 })}
+                {scientific && contactRows}
               </div>
             )}
           </Card>
 
-          <Card variant="default" title="مخاطبین مجاز برای شروع گفت‌وگو">
+          {!scientific && <Card variant="default" title="مخاطبین مجاز برای شروع گفت‌وگو">
             {loadingList ? (
               <p className="text-xs text-[#496479]">در حال دریافت مخاطبین...</p>
             ) : freshContacts.length === 0 && conversations.length === 0 ? (
@@ -266,28 +288,10 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
               <p className="text-xs text-[#496479]">با همه مخاطبین مجاز گفت‌وگوی فعال دارید.</p>
             ) : (
               <div className="space-y-2">
-                {freshContacts.map((contact) => (
-                  <div
-                    key={contact.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/40 p-2.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-[#162F48]">{contact.fullName}</div>
-                      <div className="text-[11px] text-[#496479]">{getRoleLabel(contact.role)}</div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      loading={startingWithId === contact.id}
-                      onClick={() => void openOrStartConversation(contact.id)}
-                    >
-                      گفت‌وگو
-                    </Button>
-                  </div>
-                ))}
+                {contactRows}
               </div>
             )}
-          </Card>
+          </Card>}
         </div>
 
         {/* Thread Pane */}

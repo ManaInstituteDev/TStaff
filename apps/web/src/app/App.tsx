@@ -234,9 +234,6 @@ function AppContent() {
             ) && <WorkspaceBar role={currentUser.role} onNotify={addToast} />}
           <Outlet />
         </main>
-        <footer className="app-footer border-t px-4 py-5 text-center text-xs text-[var(--muted)]">
-          TStaff · سامانه مدیریت و هدایت پژوهش
-        </footer>
         {notices}
       </div>
     </NoticeContext.Provider>
