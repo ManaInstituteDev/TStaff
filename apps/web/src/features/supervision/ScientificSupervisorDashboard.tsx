@@ -5,7 +5,7 @@ import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
 import { ActionList } from "../../shared/ui/ActionList.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
-import { PageHeader } from "../../shared/ui/PageHeader.js";
+import { Card } from "../../shared/ui/Card.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 
 type Notice = (
@@ -57,33 +57,35 @@ export function ScientificSupervisorDashboard({
   const apprentices = users.filter((user) => user.stage === "APPRENTICE");
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="داشبورد مدیر علمی"
-        subtitle="آمار افراد تحت هدایت و موارد نیازمند رسیدگی"
-      />
       {loading ? (
         <LoadingState message="در حال دریافت آمار و کارهای نیازمند اقدام..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : (
         <>
-          <MetricStrip
-            label="خلاصه کارتابل"
-            items={[
-              { label: "پژوهشگران", value: interns.length },
-              { label: "کارآموزان", value: apprentices.length },
-              {
-                label: "افراد نیازمند اقدام",
-                value: users.filter((user) => user.pendingCount > 0).length,
-                tone: "warning",
-              },
-              {
-                label: "پذیرش نیازمند اقدام",
-                value: admissions.length,
-                tone: admissions.length ? "warning" : "default",
-              },
-            ]}
-          />
+          <Card
+            variant="default"
+            padding="none"
+            className="supervisor-dashboard-metrics"
+          >
+            <MetricStrip
+              label="آمار مدیر علمی"
+              items={[
+                { label: "پژوهشگران", value: interns.length },
+                { label: "کارآموزان", value: apprentices.length },
+                {
+                  label: "افراد نیازمند اقدام",
+                  value: users.filter((user) => user.pendingCount > 0).length,
+                  tone: "warning",
+                },
+                {
+                  label: "پذیرش نیازمند اقدام",
+                  value: admissions.length,
+                  tone: admissions.length ? "warning" : "default",
+                },
+              ]}
+            />
+          </Card>
           <ActionList
             title="کارهای نیازمند اقدام"
             empty="موردی برای رسیدگی وجود ندارد."

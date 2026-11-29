@@ -165,7 +165,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={profile.fullName}
         subtitle={`${profile.stage === "INTERN" ? "کارورز پژوهشگر" : "کارآموز"} · ${profile.phoneNumber}`}
@@ -188,11 +188,11 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
       />
 
       {/* 1. Personal Profile Section */}
-      <Card variant="default">
+      <Card variant="default" className="order-last">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
             <UserRound className="h-5 w-5 text-[#087674]" />
-            مشخصات فردی
+            اطلاعات کاربری
           </h2>
           <div className="flex items-center gap-2">
             <Badge variant={profile.stage === "INTERN" ? "info" : "neutral"} size="sm">
@@ -245,7 +245,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
 
       {/* 2. Pending Actions Section */}
       {(profile.pendingStudyEvaluationId || pendingReviews.length > 0 || profile.changeRequests.length > 0) && (
-        <section className="space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
+        <section className="order-first space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#B83B2B]">
             <AlertCircle className="h-5 w-5 text-[#B43A31]" />
             درخواست‌های منتظر بررسی و تصمیم‌گیری
@@ -306,12 +306,6 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                   className="rounded-xl border border-[#087674]/25 px-3 py-2 text-xs font-semibold text-[#087674] hover:bg-[#087674]/10"
                 >
                   مشاهده محتوا
-                </Link>
-                <Link
-                  to="/supervision/reviews"
-                  className="rounded-xl bg-[#B43A31] px-3 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#C04130]"
-                >
-                  رفتن به کارتابل داوری
                 </Link>
               </div>
             </Card>
@@ -387,7 +381,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
       )}
 
       {/* 3. Authorized Research Cases */}
-      <section className="space-y-3" aria-label="پژوهش‌های مجاز">
+      <section className="order-2 space-y-3" aria-label="پژوهش‌های مجاز">
         <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
           <FolderGit2 className="h-5 w-5 text-[#087674]" />
           پژوهش‌های مجاز ({profile.cases.length})
@@ -452,7 +446,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
       </section>
 
       {/* 4. Combined Chronological History */}
-      <section className="space-y-3" aria-label="تاریخچه مرتبط">
+      <section className="order-3 space-y-3" aria-label="تاریخچه مرتبط">
         <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
           <History className="h-5 w-5 text-[#087674]" />
           تاریخچه رخدادهای مرتبط ({profile.history?.length ?? 0})

@@ -255,7 +255,6 @@ const paths = [
   "/supervision/dashboard",
   "/supervision/people",
   "/supervision/users/:userId",
-  "/supervision/reviews",
   "/supervision/evaluations",
   "/admissions/new",
   "/admissions/people/:applicantId",

@@ -139,9 +139,6 @@ export const SupervisorWorkspaceView: React.FC<{
         subtitle="فهرست یکتای افراد تحت هدایت شما؛ موارد نیازمند اقدام بر اساس قدیمی‌ترین درخواست در صدر فهرست قرار دارند."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link className="atlas-cta" to="/supervision/reviews">
-              داوری پژوهش
-            </Link>
             <Button
               variant="secondary"
               size="sm"

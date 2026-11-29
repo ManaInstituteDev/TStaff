@@ -1,6 +1,5 @@
 import React from "react";
 import { useLocation } from "react-router-dom";
-import { ScientificReviewsView } from "../../features/reviews/ScientificReviewsView.js";
 import { DirectChatView } from "../../features/messaging/DirectChatView.js";
 import { LibraryManagementView } from "../../features/documents/LibraryManagementView.js";
 import { SupervisorWorkspaceView } from "../../features/supervision/SupervisorWorkspaceView.js";
@@ -24,9 +23,6 @@ export const ScientificSupervisorPortal: React.FC<
 
   if (/^\/supervision\/users\/[^/]+\/?$/.test(pathname)) {
     return <SupervisorUserProfileView onNotify={onNotify} />;
-  }
-  if (pathname.startsWith("/supervision/reviews")) {
-    return <ScientificReviewsView onNotify={onNotify} />;
   }
   if (pathname.startsWith("/supervision/dashboard")) {
     return <ScientificSupervisorDashboard onNotify={onNotify} />;

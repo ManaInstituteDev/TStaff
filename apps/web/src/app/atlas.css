@@ -181,6 +181,12 @@
   background: white;
   min-height: 5.5rem;
 }
+.atlas .supervisor-dashboard-metrics .metric-strip__item {
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
 .atlas .metric-strip__value {
   font-size: 1.85rem;
 }

@@ -29,7 +29,6 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
     { to: "/supervision/people", label: "افراد" },
-    { to: "/supervision/reviews", label: "داوری پژوهش" },
     { to: "/library", label: "کتابخانه" },
     { to: "/messages", label: "گفت‌وگو" },
   ],
@@ -85,7 +84,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern:
-      /^\/supervision\/(?:dashboard|people|users(?:\/[^/]+)?|reviews|evaluations)\/?$/,
+      /^\/supervision\/(?:dashboard|people|users(?:\/[^/]+)?|evaluations)\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR"],
   },
   {
