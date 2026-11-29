@@ -8,6 +8,7 @@ import { useAuth } from "../features/auth/AuthContext.js";
 import { isDemoMode } from "../features/demo/demo-mode.js";
 import { resetDemoData } from "../features/demo/demo-store.js";
 import { getHomePath, getNavigation, getRoleLabel } from "./navigation.js";
+import { Modal } from "../shared/ui/Modal.js";
 
 export interface AppHeaderProps {
   onNotify: (type: "info", title: string, message?: string) => void;
@@ -15,6 +16,7 @@ export interface AppHeaderProps {
 export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
   const { currentUser, logout, chooseRole } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { pathname } = useLocation();
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
@@ -37,8 +39,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
 
   if (!currentUser) return null;
   const provincial = currentUser.role === "PROVINCIAL_DIRECTOR";
-  const compactNavigation =
-    provincial || currentUser.role === "SCIENTIFIC_SUPERVISOR";
+  const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
   const items = getNavigation(currentUser.role);
   const roles = currentUser.roles?.length
     ? currentUser.roles
@@ -50,13 +51,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
     navigate(getHomePath(nextRole));
   };
 
-  return (
+  const header = (
     <header className="site-header sticky top-0 z-40 border-b border-white/10 shadow-md">
-      {isDemoMode() && (
-        <div className="border-b border-white/15 bg-black/15 px-4 py-1 text-center text-[11px] text-[#F3EBDD]">
-          نسخه نمایشی · اطلاعات نمونه است
-        </div>
-      )}
       <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center gap-3 px-4 py-3 md:px-6">
         <Link
           to={getHomePath(currentUser.role)}
@@ -79,7 +75,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
         <nav
           aria-label="منوی اصلی"
           className={
-            compactNavigation
+            provincial
               ? "order-last grid w-full grid-cols-5 gap-1 lg:order-none lg:flex lg:flex-1 lg:justify-center"
               : "hidden flex-1 flex-wrap items-center justify-center gap-1 lg:flex"
           }
@@ -89,7 +85,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `rounded-xl px-3 py-2 text-xs font-medium transition ${compactNavigation ? "justify-center max-sm:px-1 max-sm:text-[11px]" : ""} ${
+                `rounded-xl px-3 py-2 text-xs font-medium transition ${provincial ? "justify-center max-sm:px-1 max-sm:text-[11px]" : ""} ${
                   isActive
                     ? "bg-white/12 text-white font-semibold shadow-sm"
                     : "text-[#F3EBDD]/90 hover:bg-white/10 hover:text-[#FFFCF5]"
@@ -120,15 +116,28 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
                 </option>
               ))}
             </select>
-          ) : (
+          ) : !scientific ? (
             <span className="hidden rounded-xl bg-white/12 px-2.5 py-1 text-[11px] font-medium text-[#F3EBDD] sm:block">
               {getRoleLabel(currentUser.role)}
             </span>
+          ) : null}
+          {scientific && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label="پروفایل مدیر علمی"
+              onClick={() => setProfileOpen(true)}
+              className="max-w-32 truncate rounded-xl bg-white/12 px-2.5 py-2 text-xs font-medium hover:bg-white/20 sm:max-w-48"
+            >
+              {currentUser.fullName || "پروفایل من"}
+            </button>
           )}
 
-          <span className="hidden max-w-36 truncate text-xs font-medium md:block">
-            {currentUser.fullName || currentUser.phoneNumber}
-          </span>
+          {!scientific && (
+            <span className="hidden max-w-36 truncate text-xs font-medium md:block">
+              {currentUser.fullName || currentUser.phoneNumber}
+            </span>
+          )}
 
           {isDemoMode() && (
             <button
@@ -178,9 +187,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
             className="w-full space-y-3 border-t border-white/15 pt-3 lg:hidden"
           >
             <div className="flex items-center justify-between gap-2 text-xs text-[#F3EBDD]">
-              <span className="truncate font-medium">
-                {currentUser.fullName || currentUser.phoneNumber}
-              </span>
+              {!scientific && (
+                <span className="truncate font-medium">
+                  {currentUser.fullName || currentUser.phoneNumber}
+                </span>
+              )}
               {roles.length > 1 ? (
                 <select
                   aria-label="تغییر نقش کاری موبایل"
@@ -234,5 +245,34 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNotify }) => {
         )}
       </div>
     </header>
+  );
+
+  return (
+    <>
+      {header}
+      {scientific && (
+        <Modal
+          title="پروفایل من"
+          maxWidth="sm"
+          isOpen={profileOpen}
+          onClose={() => setProfileOpen(false)}
+        >
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt>نام و نام خانوادگی</dt>
+              <dd className="font-bold">{currentUser.fullName || "ثبت نشده"}</dd>
+            </div>
+            <div>
+              <dt>شماره همراه</dt>
+              <dd className="font-bold"><bdi>{currentUser.phoneNumber}</bdi></dd>
+            </div>
+            <div>
+              <dt>نقش فعال</dt>
+              <dd className="font-bold">{getRoleLabel(currentUser.role)}</dd>
+            </div>
+          </dl>
+        </Modal>
+      )}
+    </>
   );
 };
