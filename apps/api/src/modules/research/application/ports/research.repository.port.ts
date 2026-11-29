@@ -17,6 +17,6 @@ export interface ResearchRepositoryPort {
     researchCase: ResearchCase,
     expectedVersion: number,
   ): Promise<void>;
-  findAll(): Promise<ResearchCase[]>;
+  findAll(researcherIds?: string[]): Promise<ResearchCase[]>;
   findStageInstanceById(stageId: string): Promise<StageInstanceDto | null>;
 }

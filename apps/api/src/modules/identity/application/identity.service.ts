@@ -42,6 +42,13 @@ export class IdentityService {
     return (await this.userRepo.findApplicantDetailsByUserId?.(userId)) ?? null;
   }
 
+  async getUsersByApplicantIds(applicantIds: string[]): Promise<User[]> {
+    if (!applicantIds.length) return [];
+    if (this.userRepo.findByApplicantIds) return this.userRepo.findByApplicantIds(applicantIds);
+    const users = await Promise.all(applicantIds.map((id) => this.userRepo.findByApplicantId(id)));
+    return users.filter((user): user is User => user !== null);
+  }
+
   async getDirectoryUsers(): Promise<DirectoryUserDto[]> {
     if (this.userRepo.findAllDirectoryUsers) {
       return this.userRepo.findAllDirectoryUsers();

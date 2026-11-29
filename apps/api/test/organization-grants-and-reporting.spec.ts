@@ -12,6 +12,8 @@ import { REPORTING_REPOSITORY } from "../src/modules/reporting/application/repor
 import { TRANSACTION_RUNNER } from "../src/platform/transactions/transaction-runner.js";
 import { User } from "../src/modules/identity/domain/user.entity.js";
 import type { AuditEvent } from "../src/modules/audit/domain/audit-event.entity.js";
+import { APPLICANT_REPOSITORY } from "../src/modules/applicants/application/applicants.service.js";
+import { Applicant } from "../src/modules/applicants/domain/applicant.entity.js";
 
 const trackingId = "e0000000-0000-4000-8000-000000000001";
 const adminId = "e0000000-0000-4000-8000-000000000002";
@@ -27,6 +29,10 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
   let app: INestApplication;
   const users = new Map<string, User>();
   const auditEvents: AuditEvent[] = [];
+  const applicants = [provId, provEmptyId].map((createdById, index) => Applicant.create({
+    id: `applicant-${index}`, createdById, provinceId: tehranProvinceId,
+    fullName: "متقاضی آزمایشی", nationalId: "", phoneNumber: `0912000200${index}`, age: 24,
+  }));
   let scopeRows: Array<{
     id: string;
     managerId: string;
@@ -121,6 +127,13 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
         },
         findById: async () => null,
         findMany: async () => auditEvents,
+        findAggregateIdsByAction: async () => [],
+      })
+      .overrideProvider(APPLICANT_REPOSITORY)
+      .useValue({
+        findAll: async ({ createdById }: { createdById: string }) =>
+          applicants.filter((applicant) => applicant.createdById === createdById),
+        findById: async (id: string) => applicants.find((applicant) => applicant.id === id) ?? null,
       })
       .overrideProvider(ORGANIZATION_REPOSITORY)
       .useValue({
@@ -373,5 +386,25 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       .set("x-user-stage", "INTERN")
       .set("x-user-role", "SCIENTIFIC_SUPERVISOR");
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it("only exposes owned people and coverage to the provincial workspace (FR-026, AT-09, AT-15)", async () => {
+    const get = (path: string, id = provId, role = "PROVINCIAL_DIRECTOR") =>
+      request(app.getHttpServer()).get(path)
+        .set("x-user-id", id).set("x-user-stage", "INTERN").set("x-user-role", role);
+
+    const list = await get("/reporting/provincial-people");
+    expect(list.status).toBe(HttpStatus.OK);
+    expect(list.body.map((item: { id: string }) => item.id)).toEqual(["applicant-0"]);
+    const coverage = await get("/reporting/provincial-coverage");
+    expect(coverage.status).toBe(HttpStatus.OK);
+    expect(coverage.body).toEqual({ registeredPeople: 1, submittedPeople: 0, reviewingPeople: 0, activeResearchCases: 0 });
+    const own = await get("/reporting/provincial-people/applicant-0");
+    expect(own.status).toBe(HttpStatus.OK);
+    expect(own.body.activity).toEqual({ admission: [], account: null, research: [] });
+    const other = await get("/reporting/provincial-people/applicant-1");
+    expect(other.status).toBe(HttpStatus.FORBIDDEN);
+    const otherRole = await get("/reporting/provincial-coverage", trackingId, "TRACKING_DIRECTOR");
+    expect(otherRole.status).toBe(HttpStatus.FORBIDDEN);
   });
 });

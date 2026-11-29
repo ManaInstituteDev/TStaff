@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Query,
+  Param,
   Headers,
   UseGuards,
   HttpCode,
@@ -20,6 +21,7 @@ import {
   RequireRoles,
 } from "../../../platform/security/stage.guard.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { ProvincialPeopleService } from "../application/provincial-people.service.js";
 
 @ApiTags("Reporting (داشبوردهای گزارش‌گیری و نظارت مدیریتی)")
 @Controller("reporting")
@@ -37,7 +39,29 @@ export class ReportingController {
     @Optional()
     @Inject(OrganizationService)
     private readonly organization?: OrganizationService,
+    @Optional()
+    @Inject(ProvincialPeopleService)
+    private readonly provincialPeople?: ProvincialPeopleService,
   ) {}
+
+  @Get("provincial-coverage")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialCoverage(@Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.coverage(request.user.id);
+  }
+
+  @Get("provincial-people")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  async getProvincialPeople(@Req() request: { user: { id: string } }) {
+    const people = await this.provincialPeople!.list(request.user.id);
+    return people.map((applicant) => applicant.toJSON());
+  }
+
+  @Get("provincial-people/:id")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialPerson(@Param("id") id: string, @Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.person(request.user.id, id);
+  }
 
   @Get("provincial-director")
   @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN")

@@ -162,6 +162,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
     return this.toDomain(raw);
   }
 
+  async findByApplicantIds(applicantIds: string[]): Promise<User[]> {
+    const users = await this.prisma.user.findMany({
+      where: { applicantId: { in: applicantIds } },
+      include: { profile: true, userRoles: { include: { role: true } } },
+    });
+    return users.map((user) => this.toDomain(user));
+  }
+
   async findAllManagers(): Promise<User[]> {
     const rawUsers = await this.prisma.user.findMany({
       where: {

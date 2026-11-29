@@ -12,6 +12,7 @@ import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { OrganizationModule } from "../organization/organization.module.js";
 import { ResourcesModule } from "../resources/resources.module.js";
 import { AuditModule } from "../audit/audit.module.js";
+import { ProvincialApplicantScope } from "./application/provincial-applicant-scope.js";
 
 class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
   constructor(private readonly identityService: IdentityService) {}
@@ -37,6 +38,7 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
   controllers: [ApplicantsController],
   providers: [
     ApplicantsService,
+    ProvincialApplicantScope,
     {
       provide: APPLICANT_REPOSITORY,
       useClass: PrismaApplicantRepository,
@@ -48,6 +50,6 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
       inject: [IdentityService],
     },
   ],
-  exports: [ApplicantsService],
+  exports: [ApplicantsService, ProvincialApplicantScope],
 })
 export class ApplicantsModule {}

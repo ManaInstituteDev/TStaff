@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PrismaService } from "@tstaff/database";
 import { Applicant, ApplicantStatusType } from "../domain/applicant.entity.js";
-import type { ApplicantRepositoryPort } from "../application/ports/applicant.repository.port.js";
+import type { ApplicantFilter, ApplicantRepositoryPort } from "../application/ports/applicant.repository.port.js";
 
 @Injectable()
 export class PrismaApplicantRepository implements ApplicantRepositoryPort {
@@ -87,13 +87,13 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
     return rows.map((row) => this.toDomain(row));
   }
 
-  async findAll(filter?: {
-    provinceId?: string | undefined;
-    status?: string | undefined;
-  }): Promise<Applicant[]> {
+  async findAll(filter?: ApplicantFilter): Promise<Applicant[]> {
     const where: any = {};
     if (filter?.provinceId) {
       where.provinceId = filter.provinceId;
+    }
+    if (filter?.createdById) {
+      where.createdById = filter.createdById;
     }
     if (filter?.status) {
       where.status = filter.status;

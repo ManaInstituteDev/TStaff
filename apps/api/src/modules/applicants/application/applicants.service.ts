@@ -11,7 +11,7 @@ import {
   InvalidInitialSupervisorError,
   ApplicantAllocationConflictError,
 } from "../domain/applicant-errors.js";
-import type { ApplicantRepositoryPort } from "./ports/applicant.repository.port.js";
+import type { ApplicantFilter, ApplicantRepositoryPort } from "./ports/applicant.repository.port.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import {
@@ -275,10 +275,7 @@ export class ApplicantsService {
   }
 
   async list(
-    filter?: {
-      provinceId?: string | undefined;
-      status?: string | undefined;
-    },
+    filter?: ApplicantFilter,
     assignedSupervisorId?: string,
   ): Promise<Applicant[]> {
     const applicants = await this.applicantRepo.findAll(filter);

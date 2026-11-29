@@ -13,6 +13,7 @@ import {
   requireDemoSession,
   updateDemoState,
 } from "./demo-store.js";
+import { canDemoUsersChat } from "./demo-provincial.js";
 
 export function getDemoResourceBankPage(
   q: string | null,
@@ -138,39 +139,44 @@ export function getDemoConversations() {
   const state = readDemoState();
   const me = requireDemoSession(state);
   return state.conversations
-    .filter((c) => c.participantIds.includes(me.id))
-    .map((c) => {
-      const otherId = c.participantIds.find((pid) => pid !== me.id) ?? me.id;
+    .flatMap((c) => {
+      if (!c.participantIds.includes(me.id)) return [];
+      const otherId = c.participantIds.find((pid) => pid !== me.id);
       const other = state.users.find((u) => u.id === otherId);
+      if (!other || !canDemoUsersChat(state, me, other)) return [];
       const msgs = state.messages.filter((m) => m.conversationId === c.id);
-      return {
+      return [{
         id: c.id,
         type: c.type,
         researchCaseId: c.researchCaseId ?? null,
         updatedAt: c.updatedAt,
-        otherParticipant: other
-          ? {
-              id: other.id,
-              fullName: other.fullName,
-              phoneNumber: other.phoneNumber,
-              role: other.role,
-              stage: other.stage,
-            }
-          : null,
+        otherParticipant: {
+          id: other.id,
+          fullName: other.fullName,
+          phoneNumber: other.phoneNumber,
+          role: other.role,
+          stage: other.stage,
+        },
         lastMessage: msgs.at(-1) ?? null,
-      };
-    });
+      }];
+    }).sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
 }
 
 export function getDemoConversationContacts() {
   const state = readDemoState();
   const me = requireDemoSession(state);
-  return DEMO_CONTACTS.filter((c) => c.id !== me.id);
+  return state.users
+    .filter((user) => canDemoUsersChat(state, me, user)
+      && (me.role === "PROVINCIAL_DIRECTOR" || user.role === "PROVINCIAL_DIRECTOR"
+        || DEMO_CONTACTS.some(({ id }) => id === user.id)))
+    .map(({ id, fullName, phoneNumber, role, stage }) => ({ id, fullName, phoneNumber, role, stage }));
 }
 
 export function createDemoConversation(participantId: string, type: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
+    const peer = state.users.find(({ id }) => id === participantId);
+    if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("این مخاطب در دسترس نیست.");
     const existing = state.conversations.find(
       (c) =>
         c.participantIds.includes(me.id) &&
@@ -199,13 +205,19 @@ export function getDemoConversationMessages(conversationId: string) {
   const conv = state.conversations.find(
     (c) => c.id === conversationId && c.participantIds.includes(me.id),
   );
-  if (!conv) throw new Error("گفت‌وگو در دسترس نیست.");
-  return state.messages.filter((m) => m.conversationId === conversationId);
+  const otherId = conv?.participantIds.find((id) => id !== me.id);
+  const peer = state.users.find(({ id }) => id === otherId);
+  if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("گفت‌وگو در دسترس نیست.");
+  return state.messages.filter((m) => m.conversationId === conversationId).slice(-100);
 }
 
 export function sendDemoMessage(conversationId: string, content: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
+    const conversation = state.conversations.find((c) => c.id === conversationId && c.participantIds.includes(me.id));
+    const otherId = conversation?.participantIds.find((id) => id !== me.id);
+    const peer = state.users.find(({ id }) => id === otherId);
+    if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("گفت‌وگو در دسترس نیست.");
     const now = new Date().toISOString();
     const message = {
       id:
@@ -353,6 +365,110 @@ export function getDemoArchiveJobs() {
   return readDemoState().archiveJobs.map((j) => ({ ...j }));
 }
 
+function allocationState() {
+  const state = readDemoState();
+  const actor = requireDemoSession(state);
+  if (!["TRACKING_DIRECTOR", "SYSTEM_ADMIN"].includes(actor.role))
+    throw new Error("دسترسی به انتساب مجاز نیست.");
+  return state;
+}
+
+export function demoAllocationQueue() {
+  return allocationState()
+    .applicants.filter((a) => a.status === "PENDING" && !a.initialSupervisorId)
+    .map((a) => ({
+      ...a,
+      waitingDays: a.createdAt
+        ? Math.max(
+            0,
+            Math.floor((Date.now() - Date.parse(a.createdAt)) / 86400000),
+          )
+        : 0,
+    }));
+}
+
+export function assignDemoSupervisor(id: string, supervisorId: string) {
+  const state = allocationState();
+  if (
+    !demoAllocationQueue().some((a) => a.id === id) ||
+    !state.users.some(
+      (u) =>
+        u.id === supervisorId &&
+        !u.isSuspended &&
+        (u.roles ?? [u.role]).includes("SCIENTIFIC_SUPERVISOR"),
+    )
+  )
+    throw new Error("این تخصیص امکان‌پذیر نیست.");
+  return updateDemoState((current) => ({
+    state: {
+      ...current,
+      applicants: current.applicants.map((a) =>
+        a.id === id ? { ...a, initialSupervisorId: supervisorId } : a,
+      ),
+    },
+    result: {},
+  }));
+}
+
+export function demoSupervisorHealth() {
+  const state = allocationState();
+  const issues: import("@tstaff/contracts").SupervisorHealthIssue[] = [];
+  for (const c of state.researchCases) {
+    const assigned = c.supervisors ?? [];
+    const main = assigned.filter(
+      (s) => s.role === "MAIN_SUPERVISOR" && s.isActive,
+    );
+    if (!c.researcherId)
+      issues.push({
+        type: "CASE_OWNER_MISSING",
+        entityId: c.id,
+        caseCode: c.code,
+      });
+    if (!main.length || main.length > 1)
+      issues.push({
+        type: main.length
+          ? "CASE_MULTIPLE_MAIN_SUPERVISORS"
+          : "CASE_SUPERVISOR_MISSING",
+        entityId: c.id,
+        caseCode: c.code,
+      });
+    if (assigned.some((s) => String(s.role) === "COLLABORATOR_SUPERVISOR"))
+      issues.push({
+        type: "LEGACY_COLLABORATOR_ASSIGNMENT",
+        entityId: c.id,
+        caseCode: c.code,
+      });
+    if (
+      main.some(
+        (s) =>
+          !state.users.some(
+            (u) =>
+              u.id === s.userId &&
+              !u.isSuspended &&
+              (u.roles ?? [u.role]).includes("SCIENTIFIC_SUPERVISOR"),
+          ),
+      ) &&
+      c.researcherId
+    )
+      issues.push({
+        type: "SUPERVISOR_INACTIVE_OR_ROLE_REMOVED",
+        entityId: c.researcherId,
+      });
+  }
+  return {
+    issues,
+    inactiveSupervisorAssignmentsCount: issues.filter(
+      (i) => i.type === "SUPERVISOR_INACTIVE_OR_ROLE_REMOVED",
+    ).length,
+    revokedSupervisorAssignmentsCount: 0,
+    legacyCollaboratorAssignmentsCount: issues.filter(
+      (i) => i.type === "LEGACY_COLLABORATOR_ASSIGNMENT",
+    ).length,
+    caseSupervisorMismatchCount: issues.filter((i) =>
+      i.type.startsWith("CASE_"),
+    ).length,
+  };
+}
 export function getDemoHealth() {
   return {
     status: "ok",

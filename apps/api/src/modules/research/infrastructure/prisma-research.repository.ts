@@ -109,8 +109,9 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
     });
   }
 
-  async findAll(): Promise<ResearchCase[]> {
+  async findAll(researcherIds?: string[]): Promise<ResearchCase[]> {
     const rawList = await this.prisma.researchCase.findMany({
+      ...(researcherIds ? { where: { researcherId: { in: researcherIds } } } : {}),
       include: { stages: true },
     });
 

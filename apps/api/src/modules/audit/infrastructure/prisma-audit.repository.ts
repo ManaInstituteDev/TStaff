@@ -61,6 +61,15 @@ export class PrismaAuditRepository implements AuditRepositoryPort {
     return rows.map((r) => this.mapToDomain(r));
   }
 
+  async findAggregateIdsByAction(aggregateType: string, action: string, aggregateIds: string[]): Promise<string[]> {
+    const rows = await this.prisma.auditEvent.findMany({
+      where: { aggregateType, action, aggregateId: { in: aggregateIds } },
+      distinct: ["aggregateId"],
+      select: { aggregateId: true },
+    });
+    return rows.map((row) => row.aggregateId);
+  }
+
   private mapToDomain(row: {
     id: string;
     aggregateType: string;

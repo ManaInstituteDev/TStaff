@@ -188,6 +188,10 @@ export class ResearchService {
     return this.researchRepo.findAll();
   }
 
+  async listCasesForResearchers(researcherIds: string[]): Promise<ResearchCase[]> {
+    return researcherIds.length ? this.researchRepo.findAll(researcherIds) : [];
+  }
+
   async isSupervisorAssignedToUser(userId: string, supervisorId: string): Promise<boolean> {
     return this.assignmentsService.isSupervisorAssignedToUser(userId, supervisorId);
   }

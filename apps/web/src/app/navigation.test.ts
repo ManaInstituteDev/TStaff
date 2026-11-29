@@ -8,6 +8,15 @@ import {
 } from "./navigation.js";
 
 describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => {
+  it("orders the provincial workspace and lets tracking and support reply (FR-026, AT-09, FR-024, AT-10)", () => {
+    expect(getNavigation("PROVINCIAL_DIRECTOR").map((item) => item.label)).toEqual([
+      "داشبورد", "افراد", "چت آنلاین", "بانک منابع",
+    ]);
+    for (const role of ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR"] as const) {
+      expect(routeAccess(role, "/messages/conversation-1")).toBe("allowed");
+    }
+    expect(routeAccess("SYSTEM_ADMIN", "/messages/conversation-1")).toBe("forbidden");
+  });
   it("keeps apprentice research and bank routes inaccessible", () => {
     expect(getHomePath("APPRENTICE")).toBe("/library");
     expect(routeAccess("APPRENTICE", "/projects/123")).toBe("forbidden");

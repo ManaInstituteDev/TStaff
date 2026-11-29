@@ -48,6 +48,7 @@ export interface UserRepositoryPort {
   findById(id: string): Promise<User | null>;
   findByPhoneNumber(phoneNumber: string): Promise<User | null>;
   findByApplicantId(applicantId: string): Promise<User | null>;
+  findByApplicantIds?(applicantIds: string[]): Promise<User[]>;
   findAllManagers(): Promise<User[]>;
   findAllInterns?(): Promise<User[]>;
   findAllDirectoryUsers?(): Promise<DirectoryUserDto[]>;

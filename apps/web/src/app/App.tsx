@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext.js";
 import { LoginForm } from "../features/auth/LoginForm.js";
+import { WorkspaceBar } from "./WorkspaceBar.js";
 import { AppHeader } from "./AppHeader.js";
 import { AppPortalDispatcher } from "../portals/AppPortalDispatcher.js";
 import { ResearchCasesView } from "../features/research/ResearchCasesView.js";
@@ -18,6 +19,7 @@ import { ApplicantsView } from "../features/applicants/ApplicantsView.js";
 import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.js";
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
+import { DirectChatView } from "../features/messaging/DirectChatView.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
 import type { ToastMessage } from "../shared/types.js";
@@ -89,6 +91,8 @@ function RouteContent() {
     );
   }
 
+  if (pathname.startsWith("/messages"))
+    return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
     return <ResourceBankView onNotify={notify} />;
   if (/^\/projects\/new\/?$/.test(pathname))
@@ -104,6 +108,8 @@ function RouteContent() {
   }
   if (/^\/admissions\/new\/?$/.test(pathname))
     return <ApplicantCreatePage onNotify={notify} />;
+  if (pathname.startsWith("/admissions/people/"))
+    return <ApplicantDetailPage onNotify={notify} provincialPerson />;
   if (/^\/admissions\/[^/]+\/?$/.test(pathname))
     return <ApplicantDetailPage onNotify={notify} />;
   if (pathname.startsWith("/admissions"))
@@ -211,11 +217,20 @@ function AppContent() {
     );
   }
 
+  const home =
+    currentUser &&
+    location.pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
   return (
     <NoticeContext.Provider value={addToast}>
-      <div className="app-shell flex flex-col">
+      <div
+        data-workspace-role={currentUser?.role}
+        className={`app-shell flex flex-col atlas ${home ? "atlas-home" : ""}`}
+      >
         <AppHeader onNotify={addToast} />
         <main id="main-content" className="app-main flex-1 space-y-6">
+          {currentUser && currentUser.role !== "PROVINCIAL_DIRECTOR" && (
+            <WorkspaceBar role={currentUser.role} onNotify={addToast} />
+          )}
           <Outlet />
         </main>
         <footer className="app-footer border-t px-4 py-5 text-center text-xs text-[var(--muted)]">
@@ -240,6 +255,7 @@ const paths = [
   "/supervision/reviews",
   "/supervision/evaluations",
   "/admissions/new",
+  "/admissions/people/:applicantId",
   "/admissions",
   "/admissions/:applicantId",
   "/resource-bank",

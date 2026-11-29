@@ -35,8 +35,9 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/admissions", label: "پذیرش علمی" },
   ],
   PROVINCIAL_DIRECTOR: [
-    { to: "/province/metrics", label: "نمای کلی استان" },
-    { to: "/admissions", label: "پذیرش متقاضیان" },
+    { to: "/province/metrics", label: "داشبورد" },
+    { to: "/admissions", label: "افراد" },
+    { to: "/messages", label: "چت آنلاین" },
     { to: "/resource-bank", label: "بانک منابع" },
   ],
   TRACKING_DIRECTOR: [
@@ -45,10 +46,12 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/tracking/assignments", label: "انتساب‌ها" },
     { to: "/resource-bank", label: "بانک منابع" },
     { to: "/tracking/audit", label: "تاریخچه نظارت" },
+    { to: "/messages", label: "گفت‌وگو" },
   ],
   SUPPORT_DIRECTOR: [
     { to: "/support/tickets", label: "درخواست‌های پشتیبانی" },
     { to: "/support/users", label: "کاربران" },
+    { to: "/messages", label: "گفت‌وگو" },
   ],
   SYSTEM_ADMIN: [
     { to: "/management/overview", label: "نمای کلی" },
@@ -90,6 +93,10 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN"],
   },
   {
+    pattern: /^\/admissions\/people\/[^/]+\/?$/,
+    roles: ["PROVINCIAL_DIRECTOR"],
+  },
+  {
     pattern: /^\/admissions(?:\/[^/]+)?\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN"],
   },
@@ -103,7 +110,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern: /^\/messages(?:\/[^/]+)?\/?$/,
-    roles: ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR"],
+    roles: ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR"],
   },
   { pattern: /^\/province\/metrics\/?$/, roles: ["PROVINCIAL_DIRECTOR"] },
   {
