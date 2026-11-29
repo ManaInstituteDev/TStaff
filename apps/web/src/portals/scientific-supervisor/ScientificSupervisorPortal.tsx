@@ -6,6 +6,8 @@ import { LibraryManagementView } from "../../features/documents/LibraryManagemen
 import { SupervisorWorkspaceView } from "../../features/supervision/SupervisorWorkspaceView.js";
 import { SupervisorUserProfileView } from "../../features/supervision/SupervisorUserProfileView.js";
 import { StudyEvaluationsView } from "../../features/supervision/StudyEvaluationsView.js";
+import { ScientificSupervisorDashboard } from "../../features/supervision/ScientificSupervisorDashboard.js";
+import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
 
 interface ScientificSupervisorPortalProps {
   onNotify: (
@@ -15,7 +17,9 @@ interface ScientificSupervisorPortalProps {
   ) => void;
 }
 
-export const ScientificSupervisorPortal: React.FC<ScientificSupervisorPortalProps> = ({ onNotify }) => {
+export const ScientificSupervisorPortal: React.FC<
+  ScientificSupervisorPortalProps
+> = ({ onNotify }) => {
   const { pathname } = useLocation();
 
   if (/^\/supervision\/users\/[^/]+\/?$/.test(pathname)) {
@@ -23,6 +27,12 @@ export const ScientificSupervisorPortal: React.FC<ScientificSupervisorPortalProp
   }
   if (pathname.startsWith("/supervision/reviews")) {
     return <ScientificReviewsView onNotify={onNotify} />;
+  }
+  if (pathname.startsWith("/supervision/dashboard")) {
+    return <ScientificSupervisorDashboard onNotify={onNotify} />;
+  }
+  if (pathname.startsWith("/supervision/people")) {
+    return <SupervisorPeopleView onNotify={onNotify} />;
   }
   if (pathname.startsWith("/supervision/evaluations")) {
     return <StudyEvaluationsView onNotify={onNotify} />;

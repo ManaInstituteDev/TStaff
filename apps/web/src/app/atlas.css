@@ -231,17 +231,17 @@
   overflow-wrap: anywhere;
 }
 @media (min-width: 1024px) {
-  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]):not([data-workspace-role="SCIENTIFIC_SUPERVISOR"]) {
     padding-inline-start: 218px;
   }
-  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]):not([data-workspace-role="SCIENTIFIC_SUPERVISOR"]) .site-header {
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
     width: 218px;
     overflow-y: auto;
   }
-  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header > div:has(nav) {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]):not([data-workspace-role="SCIENTIFIC_SUPERVISOR"]) .site-header > div:has(nav) {
     height: calc(100% - 2rem);
     flex-direction: column;
     align-items: stretch;
@@ -249,7 +249,7 @@
     padding: 1.5rem 1rem;
     gap: 2rem;
   }
-  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header nav {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]):not([data-workspace-role="SCIENTIFIC_SUPERVISOR"]) .site-header nav {
     flex-direction: column;
     align-items: stretch;
     justify-content: start;
@@ -259,7 +259,7 @@
     min-height: 44px;
     font-size: 0.83rem;
   }
-  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header .ms-auto {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]):not([data-workspace-role="SCIENTIFIC_SUPERVISOR"]) .site-header .ms-auto {
     margin: 0;
     flex-wrap: wrap;
     border-top: 1px solid #ffffff25;

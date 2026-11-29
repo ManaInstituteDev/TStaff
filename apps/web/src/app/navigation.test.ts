@@ -9,13 +9,19 @@ import {
 
 describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => {
   it("orders the provincial workspace and lets tracking and support reply (FR-026, AT-09, FR-024, AT-10)", () => {
-    expect(getNavigation("PROVINCIAL_DIRECTOR").map((item) => item.label)).toEqual([
-      "داشبورد", "افراد", "چت آنلاین", "بانک منابع",
-    ]);
-    for (const role of ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR"] as const) {
+    expect(
+      getNavigation("PROVINCIAL_DIRECTOR").map((item) => item.label),
+    ).toEqual(["داشبورد", "افراد", "چت آنلاین", "بانک منابع"]);
+    for (const role of [
+      "PROVINCIAL_DIRECTOR",
+      "TRACKING_DIRECTOR",
+      "SUPPORT_DIRECTOR",
+    ] as const) {
       expect(routeAccess(role, "/messages/conversation-1")).toBe("allowed");
     }
-    expect(routeAccess("SYSTEM_ADMIN", "/messages/conversation-1")).toBe("forbidden");
+    expect(routeAccess("SYSTEM_ADMIN", "/messages/conversation-1")).toBe(
+      "forbidden",
+    );
   });
   it("keeps apprentice research and bank routes inaccessible", () => {
     expect(getHomePath("APPRENTICE")).toBe("/library");
@@ -53,6 +59,18 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "not-found",
     );
     expect(routeAccess("INTERN", "/missing")).toBe("not-found");
+  });
+  it("groups scientific people and keeps apprentice evaluations within their tab", () => {
+    expect(
+      getNavigation("SCIENTIFIC_SUPERVISOR").map(({ label }) => label),
+    ).toEqual(["داشبورد", "افراد", "داوری پژوهش", "کتابخانه", "گفت‌وگو"]);
+    expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/dashboard")).toBe(
+      "allowed",
+    );
+    expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/users")).toBe(
+      "allowed",
+    );
+    expect(routeAccess("INTERN", "/supervision/dashboard")).toBe("forbidden");
   });
   it("restricts management routes to their role and has no scenario bank", () => {
     expect(routeAccess("PROVINCIAL_DIRECTOR", "/management/settings")).toBe(
