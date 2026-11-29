@@ -19,6 +19,7 @@ import { ApplicantsView } from "../features/applicants/ApplicantsView.js";
 import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.js";
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
+import { DirectChatView } from "../features/messaging/DirectChatView.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
 import type { ToastMessage } from "../shared/types.js";
@@ -90,6 +91,8 @@ function RouteContent() {
     );
   }
 
+  if (pathname.startsWith("/messages"))
+    return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
     return <ResourceBankView onNotify={notify} />;
   if (/^\/projects\/new\/?$/.test(pathname))
@@ -105,6 +108,8 @@ function RouteContent() {
   }
   if (/^\/admissions\/new\/?$/.test(pathname))
     return <ApplicantCreatePage onNotify={notify} />;
+  if (pathname.startsWith("/admissions/people/"))
+    return <ApplicantDetailPage onNotify={notify} provincialPerson />;
   if (/^\/admissions\/[^/]+\/?$/.test(pathname))
     return <ApplicantDetailPage onNotify={notify} />;
   if (pathname.startsWith("/admissions"))
@@ -223,7 +228,7 @@ function AppContent() {
       >
         <AppHeader onNotify={addToast} />
         <main id="main-content" className="app-main flex-1 space-y-6">
-          {currentUser && (
+          {currentUser && currentUser.role !== "PROVINCIAL_DIRECTOR" && (
             <WorkspaceBar role={currentUser.role} onNotify={addToast} />
           )}
           <Outlet />
@@ -250,6 +255,7 @@ const paths = [
   "/supervision/reviews",
   "/supervision/evaluations",
   "/admissions/new",
+  "/admissions/people/:applicantId",
   "/admissions",
   "/admissions/:applicantId",
   "/resource-bank",

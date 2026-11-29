@@ -1,5 +1,11 @@
 import { Applicant } from "../../domain/applicant.entity.js";
 
+export interface ApplicantFilter {
+  provinceId?: string | undefined;
+  status?: string | undefined;
+  createdById?: string;
+}
+
 export interface ApplicantRepositoryPort {
   findById(id: string): Promise<Applicant | null>;
   findByPhoneNumber(phoneNumber: string): Promise<Applicant | null>;
@@ -12,8 +18,5 @@ export interface ApplicantRepositoryPort {
     assignedAt: Date,
   ): Promise<boolean>;
   findPendingAllocationQueue?(): Promise<Applicant[]>;
-  findAll(filter?: {
-    provinceId?: string | undefined;
-    status?: string | undefined;
-  }): Promise<Applicant[]>;
+  findAll(filter?: ApplicantFilter): Promise<Applicant[]>;
 }

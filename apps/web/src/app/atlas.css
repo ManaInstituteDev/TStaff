@@ -231,17 +231,17 @@
   overflow-wrap: anywhere;
 }
 @media (min-width: 1024px) {
-  .atlas {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) {
     padding-inline-start: 218px;
   }
-  .atlas .site-header {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header {
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
     width: 218px;
     overflow-y: auto;
   }
-  .atlas .site-header > div:has(nav) {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header > div:has(nav) {
     height: calc(100% - 2rem);
     flex-direction: column;
     align-items: stretch;
@@ -249,7 +249,7 @@
     padding: 1.5rem 1rem;
     gap: 2rem;
   }
-  .atlas .site-header nav {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header nav {
     flex-direction: column;
     align-items: stretch;
     justify-content: start;
@@ -259,7 +259,7 @@
     min-height: 44px;
     font-size: 0.83rem;
   }
-  .atlas .site-header .ms-auto {
+  .atlas:not([data-workspace-role="PROVINCIAL_DIRECTOR"]) .site-header .ms-auto {
     margin: 0;
     flex-wrap: wrap;
     border-top: 1px solid #ffffff25;
@@ -278,6 +278,13 @@
 @media (max-width: 420px) {
   .atlas .app-main {
     width: calc(100% - 1.25rem);
+  }
+  .atlas[data-workspace-role="PROVINCIAL_DIRECTOR"] .site-header nav a {
+    gap: 0.25rem;
+  }
+  .atlas[data-workspace-role="PROVINCIAL_DIRECTOR"] .site-header nav .atlas-nav-icon {
+    width: 0.85rem;
+    height: 0.85rem;
   }
 }
 @media (max-width: 350px) {

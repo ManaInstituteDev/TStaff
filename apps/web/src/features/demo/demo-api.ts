@@ -1,4 +1,5 @@
-import type { ApplicantStatus } from "@tstaff/contracts";
+import { CreateApplicantDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
+import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
   assignDemoSupervisor,
@@ -27,6 +28,7 @@ import {
   updateDemoSetting,
 } from "./demo-admin-store.js";
 import {
+  createDemoApplicant,
   decideDemoEvaluation,
   getDemoApplicant,
   getDemoApplicants,
@@ -147,6 +149,14 @@ export async function requestDemo<T>(
     );
   } else if (method === "GET" && path === "/applicants") {
     result = getDemoApplicants();
+  } else if (method === "POST" && path === "/applicants") {
+    result = createDemoApplicant(CreateApplicantDtoSchema.parse(body));
+  } else if (method === "GET" && path === "/reporting/provincial-coverage") {
+    result = getDemoProvincialCoverage();
+  } else if (method === "GET" && path === "/reporting/provincial-people") {
+    result = getDemoProvincialPeople();
+  } else if (method === "GET" && /^\/reporting\/provincial-people\/[^/]+$/.test(path)) {
+    result = getDemoProvincialPerson(decodeURIComponent(path.split("/").at(-1)!));
   } else if (method === "GET" && path === "/research-cases") {
     result = getDemoResearchCases(query.get("researcherId"));
   } else if (method === "GET" && path === "/research-cases/directory") {

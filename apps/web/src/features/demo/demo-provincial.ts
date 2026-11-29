@@ -1,0 +1,119 @@
+import type {
+  ProvincialCoverage,
+  ProvincialPersonActivity,
+} from "@tstaff/contracts";
+import type { CurrentUser } from "../../shared/types.js";
+import {
+  readDemoState,
+  requireDemoSession,
+  type DemoState,
+} from "./demo-store.js";
+
+function registeredPeople(state: DemoState, managerId: string) {
+  const provinces = new Set(
+    state.scopes
+      .filter(({ managerId: id, revokedAt }) => id === managerId && !revokedAt)
+      .map(({ provinceId }) => provinceId),
+  );
+  return state.applicants.filter(
+    ({ createdById, provinceId }) =>
+      createdById === managerId && provinces.has(provinceId),
+  );
+}
+
+function currentProvincial(state: DemoState) {
+  const current = requireDemoSession(state);
+  if (current.role !== "PROVINCIAL_DIRECTOR")
+    throw new Error("این صفحه برای مدیر استانی در دسترس است.");
+  return current;
+}
+
+export function getDemoProvincialPeople() {
+  const state = readDemoState();
+  return registeredPeople(state, currentProvincial(state).id);
+}
+
+export function getDemoProvincialCoverage(): ProvincialCoverage {
+  const state = readDemoState();
+  const people = registeredPeople(state, currentProvincial(state).id);
+  const approvedPhones = new Set(
+    people
+      .filter(({ status }) => status === "APPROVED")
+      .map(({ phoneNumber }) => phoneNumber),
+  );
+  const memberIds = new Set(
+    state.users
+      .filter(({ phoneNumber }) => approvedPhones.has(phoneNumber))
+      .map(({ id }) => id),
+  );
+  return {
+    registeredPeople: people.length,
+    submittedPeople: people.filter(
+      ({ submittedForReviewAt }) => submittedForReviewAt,
+    ).length,
+    reviewingPeople: people.filter(({ status }) => status === "IN_REVIEW")
+      .length,
+    activeResearchCases: state.researchCases.filter(
+      ({ researcherId, status }) =>
+        researcherId &&
+        memberIds.has(researcherId) &&
+        status !== "COMPLETED" &&
+        status !== "ARCHIVED",
+    ).length,
+  };
+}
+
+export function getDemoProvincialPerson(id: string) {
+  const state = readDemoState();
+  const applicant = registeredPeople(state, currentProvincial(state).id).find(
+    (item) => item.id === id,
+  );
+  if (!applicant) throw new Error("پرونده در دسترس نیست.");
+  const user =
+    applicant.status === "APPROVED"
+      ? state.users.find(
+          ({ phoneNumber }) => phoneNumber === applicant.phoneNumber,
+        )
+      : undefined;
+  const admission = applicant.submittedForReviewAt
+    ? [
+        {
+          action: "APPLICANT_SUBMITTED_FOR_REVIEW",
+          occurredAt: applicant.submittedForReviewAt,
+        },
+      ]
+    : [];
+  const activity: ProvincialPersonActivity = {
+    admission,
+    account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
+    research: user
+      ? state.researchCases
+          .filter(({ researcherId }) => researcherId === user.id)
+          .map(({ id, title, status, updatedAt, createdAt }) => ({
+            id,
+            title,
+            status,
+            updatedAt: updatedAt ?? createdAt ?? applicant.updatedAt!,
+          }))
+      : [],
+  };
+  return { applicant, activity };
+}
+
+export function canDemoUsersChat(
+  state: DemoState,
+  first: CurrentUser,
+  second: CurrentUser,
+) {
+  if (first.id === second.id || first.isSuspended || second.isSuspended)
+    return false;
+  const [director, peer] =
+    first.role === "PROVINCIAL_DIRECTOR" ? [first, second] : [second, first];
+  if (director.role !== "PROVINCIAL_DIRECTOR") return true;
+  if (peer.role === "SUPPORT_DIRECTOR" || peer.role === "TRACKING_DIRECTOR")
+    return true;
+  return registeredPeople(state, director.id).some(
+    ({ phoneNumber, status }) =>
+      status === "APPROVED" && phoneNumber === peer.phoneNumber,
+  );
+}

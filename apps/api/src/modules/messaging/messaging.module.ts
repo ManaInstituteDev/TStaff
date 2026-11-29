@@ -9,12 +9,15 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { ResearchModule } from "../research/research.module.js";
 import { OrganizationModule } from "../organization/organization.module.js";
+import { ApplicantsModule } from "../applicants/applicants.module.js";
+import { ProvincialMessagingPolicy } from "./application/provincial-messaging.policy.js";
 
 @Module({
-  imports: [IdentityModule, AssignmentsModule, ResearchModule, OrganizationModule],
+  imports: [IdentityModule, AssignmentsModule, ResearchModule, OrganizationModule, ApplicantsModule],
   controllers: [MessagingController],
   providers: [
     MessagingService,
+    ProvincialMessagingPolicy,
     {
       provide: MESSAGING_REPOSITORY,
       useClass: PrismaMessagingRepository,

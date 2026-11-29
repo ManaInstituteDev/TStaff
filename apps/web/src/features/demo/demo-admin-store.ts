@@ -13,6 +13,7 @@ import {
   requireDemoSession,
   updateDemoState,
 } from "./demo-store.js";
+import { canDemoUsersChat } from "./demo-provincial.js";
 
 export function getDemoResourceBankPage(
   q: string | null,
@@ -138,39 +139,44 @@ export function getDemoConversations() {
   const state = readDemoState();
   const me = requireDemoSession(state);
   return state.conversations
-    .filter((c) => c.participantIds.includes(me.id))
-    .map((c) => {
-      const otherId = c.participantIds.find((pid) => pid !== me.id) ?? me.id;
+    .flatMap((c) => {
+      if (!c.participantIds.includes(me.id)) return [];
+      const otherId = c.participantIds.find((pid) => pid !== me.id);
       const other = state.users.find((u) => u.id === otherId);
+      if (!other || !canDemoUsersChat(state, me, other)) return [];
       const msgs = state.messages.filter((m) => m.conversationId === c.id);
-      return {
+      return [{
         id: c.id,
         type: c.type,
         researchCaseId: c.researchCaseId ?? null,
         updatedAt: c.updatedAt,
-        otherParticipant: other
-          ? {
-              id: other.id,
-              fullName: other.fullName,
-              phoneNumber: other.phoneNumber,
-              role: other.role,
-              stage: other.stage,
-            }
-          : null,
+        otherParticipant: {
+          id: other.id,
+          fullName: other.fullName,
+          phoneNumber: other.phoneNumber,
+          role: other.role,
+          stage: other.stage,
+        },
         lastMessage: msgs.at(-1) ?? null,
-      };
-    });
+      }];
+    }).sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
 }
 
 export function getDemoConversationContacts() {
   const state = readDemoState();
   const me = requireDemoSession(state);
-  return DEMO_CONTACTS.filter((c) => c.id !== me.id);
+  return state.users
+    .filter((user) => canDemoUsersChat(state, me, user)
+      && (me.role === "PROVINCIAL_DIRECTOR" || user.role === "PROVINCIAL_DIRECTOR"
+        || DEMO_CONTACTS.some(({ id }) => id === user.id)))
+    .map(({ id, fullName, phoneNumber, role, stage }) => ({ id, fullName, phoneNumber, role, stage }));
 }
 
 export function createDemoConversation(participantId: string, type: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
+    const peer = state.users.find(({ id }) => id === participantId);
+    if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("این مخاطب در دسترس نیست.");
     const existing = state.conversations.find(
       (c) =>
         c.participantIds.includes(me.id) &&
@@ -199,13 +205,19 @@ export function getDemoConversationMessages(conversationId: string) {
   const conv = state.conversations.find(
     (c) => c.id === conversationId && c.participantIds.includes(me.id),
   );
-  if (!conv) throw new Error("گفت‌وگو در دسترس نیست.");
-  return state.messages.filter((m) => m.conversationId === conversationId);
+  const otherId = conv?.participantIds.find((id) => id !== me.id);
+  const peer = state.users.find(({ id }) => id === otherId);
+  if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("گفت‌وگو در دسترس نیست.");
+  return state.messages.filter((m) => m.conversationId === conversationId).slice(-100);
 }
 
 export function sendDemoMessage(conversationId: string, content: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
+    const conversation = state.conversations.find((c) => c.id === conversationId && c.participantIds.includes(me.id));
+    const otherId = conversation?.participantIds.find((id) => id !== me.id);
+    const peer = state.users.find(({ id }) => id === otherId);
+    if (!peer || !canDemoUsersChat(state, me, peer)) throw new Error("گفت‌وگو در دسترس نیست.");
     const now = new Date().toISOString();
     const message = {
       id:

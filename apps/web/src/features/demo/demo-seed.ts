@@ -32,6 +32,7 @@ const markaziProvinceId = IRAN_PROVINCES[27]!.id; // مرکزی
 const tehranProvinceId = IRAN_PROVINCES[7]!.id; // تهران
 export const DEMO_SUPERVISOR_ID = "10000000-0000-4000-8000-000000000001";
 export const DEMO_PROVINCIAL_ID = "20000000-0000-4000-8000-000000000005";
+export type DemoApplicant = ApplicantItem & { createdById?: string; submittedForReviewAt?: string };
 
 export interface DemoPersona {
   id: string;
@@ -291,8 +292,8 @@ function applicant(
   status: ApplicantStatus,
   nationalId: string,
   notes: string,
-  overrides: Partial<ApplicantItem> = {},
-): ApplicantItem {
+  overrides: Partial<DemoApplicant> = {},
+): DemoApplicant {
   return {
     id,
     fullName,
@@ -307,11 +308,13 @@ function applicant(
     notes,
     createdAt,
     updatedAt: createdAt,
+    createdById: DEMO_PROVINCIAL_ID,
+    ...(status !== "PENDING" ? { submittedForReviewAt: createdAt } : {}),
     ...overrides,
   };
 }
 
-export const DEMO_APPLICANTS: ApplicantItem[] = [
+export const DEMO_APPLICANTS: DemoApplicant[] = [
   applicant(
     "60000000-0000-4000-8000-000000000001",
     "نیلوفر احمدی",
@@ -344,6 +347,14 @@ export const DEMO_APPLICANTS: ApplicantItem[] = [
     "0000000004",
     "پرونده ردشده حساب کاربری ندارد.",
     { rejectionReason: "تکمیل پیش‌نیازهای علمی توصیه می‌شود." },
+  ),
+  applicant(
+    "60000000-0000-4000-8000-000000000005",
+    "سارا کریمی",
+    "09000000003",
+    "APPROVED",
+    "0000000005",
+    "حساب نمونه کارورز فعال.",
   ),
 ];
 

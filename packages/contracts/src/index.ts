@@ -901,6 +901,32 @@ export type ProvincialDirectorMetrics = z.infer<
   typeof ProvincialDirectorMetricsSchema
 >;
 
+export const ProvincialCoverageSchema = z.object({
+  registeredPeople: z.number().int().nonnegative(),
+  submittedPeople: z.number().int().nonnegative(),
+  reviewingPeople: z.number().int().nonnegative(),
+  activeResearchCases: z.number().int().nonnegative(),
+});
+export type ProvincialCoverage = z.infer<typeof ProvincialCoverageSchema>;
+
+export const ProvincialPersonActivitySchema = z.object({
+  admission: z.array(z.object({
+    action: z.string(),
+    occurredAt: z.string(),
+  })),
+  account: z.object({
+    stage: z.enum(["APPRENTICE", "INTERN"]),
+    isActive: z.boolean(),
+  }).nullable(),
+  research: z.array(z.object({
+    id: z.string(),
+    title: z.string(),
+    status: z.string(),
+    updatedAt: z.string(),
+  })),
+});
+export type ProvincialPersonActivity = z.infer<typeof ProvincialPersonActivitySchema>;
+
 export const SupervisorWorklistItemSchema = z.object({
   caseId: z.string().uuid(),
   caseCode: z.string(),

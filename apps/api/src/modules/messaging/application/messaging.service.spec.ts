@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { MessagingService } from "./messaging.service.js";
+import { ProvincialMessagingPolicy } from "./provincial-messaging.policy.js";
 import { Conversation } from "../domain/conversation.entity.js";
 import { Message } from "../domain/message.entity.js";
 import {
@@ -126,6 +127,51 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
     await expect(
       service.getConversationMessages(conv.id, userC),
     ).rejects.toThrow(MessageUnauthorizedError);
+  });
+
+  it("only permits the registering provincial director and approved members or tracking/support staff (AT-10)", async () => {
+    const supportId = "44444444-4444-4444-8444-444444444444";
+    const trackingId = "55555555-5555-4555-8555-555555555555";
+    const users = {
+      [userA]: { id: userA, roles: ["PROVINCIAL_DIRECTOR"] },
+      [userB]: { id: userB, roles: ["APPRENTICE"], applicantId: "own" },
+      [userC]: { id: userC, roles: ["APPRENTICE"], applicantId: "other" },
+      [supportId]: { id: supportId, roles: ["SUPPORT_DIRECTOR"] },
+      [trackingId]: { id: trackingId, roles: ["TRACKING_DIRECTOR"] },
+    };
+    const identity = {
+      getById: vi.fn(async (id: keyof typeof users) => ({
+        toJSON: () => ({ ...users[id], isActive: true }),
+      })),
+      getUsersByApplicantIds: vi.fn().mockResolvedValue([]),
+    };
+    const applicants = {
+      getById: vi.fn(async (id: string) => ({
+        id,
+        createdById: id === "own" ? userA : "another-director",
+        status: "APPROVED",
+        provinceId: "same-province",
+      })),
+    };
+    const scope = {
+      canRead: vi.fn(async (managerId, applicant) => managerId === applicant.createdById),
+      list: vi.fn().mockResolvedValue([]),
+    };
+    const policy = new ProvincialMessagingPolicy(identity, applicants, scope);
+    const unauthorized = await service.createOrGetDirectConversation(userA, userC);
+    const provincialService = new MessagingService(repo, undefined, undefined, undefined, undefined, policy);
+
+    await expect(provincialService.createOrGetDirectConversation(userA, userC)).rejects.toThrow(MessageUnauthorizedError);
+    await expect(provincialService.getConversationMessages(unauthorized.id, userC)).rejects.toThrow(MessageUnauthorizedError);
+    await expect(provincialService.getConversationById(unauthorized.id, userA)).rejects.toThrow(MessageUnauthorizedError);
+    await expect(provincialService.sendMessage(unauthorized.id, userA, { content: "پیام غیرمجاز" })).rejects.toThrow(MessageUnauthorizedError);
+    await expect(provincialService.getUserConversations(userA)).resolves.toHaveLength(0);
+
+    for (const peer of [userB, supportId, trackingId]) {
+      const thread = await provincialService.createOrGetDirectConversation(userA, peer);
+      await provincialService.sendMessage(thread.id, peer, { content: "سلام، پیام دریافت شد." });
+      await expect(provincialService.getConversationMessages(thread.id, userA)).resolves.toHaveLength(1);
+    }
   });
 });
 

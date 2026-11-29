@@ -42,5 +42,9 @@ export class AuditService {
   async queryEvents(filter: AuditQueryFilter): Promise<AuditEvent[]> {
     return this.auditRepo.findMany(filter);
   }
+
+  async findAggregateIdsByAction(aggregateType: string, action: string, aggregateIds: string[]): Promise<string[]> {
+    return aggregateIds.length ? this.auditRepo.findAggregateIdsByAction(aggregateType, action, aggregateIds) : [];
+  }
 }
 

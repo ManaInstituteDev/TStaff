@@ -35,10 +35,9 @@ export interface ApplicantsViewProps {
 export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
   const { currentUser } = useAuth();
   const demoMode = isDemoMode();
+  const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
   const canCreate =
-    !demoMode &&
-    (currentUser?.role === "PROVINCIAL_DIRECTOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
+    provincialPeople || (!demoMode && currentUser?.role === "SYSTEM_ADMIN");
   const canDecide =
     !demoMode &&
     (currentUser?.role === "SCIENTIFIC_SUPERVISOR" ||
@@ -76,7 +75,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.get<ApplicantItem[]>("/applicants");
+      const data = await apiClient.get<ApplicantItem[]>(
+        provincialPeople ? "/reporting/provincial-people" : "/applicants",
+      );
       setApplicants(data);
     } catch (err) {
       const msg =
@@ -91,7 +92,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
     } finally {
       setLoading(false);
     }
-  }, [onNotify]);
+  }, [onNotify, provincialPeople]);
 
   useEffect(() => {
     void loadApplicants();
@@ -264,10 +265,10 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="پذیرش و ارزیابی علمی متقاضیان"
-        subtitle="ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح (D-01) و ایجاد حساب کاربری فقط پس از تأیید علمی (FR-001/002)"
+        title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
+        subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح (D-01) و ایجاد حساب کاربری فقط پس از تأیید علمی (FR-001/002)"}
         actions={
-          canCreate ? (
+          canCreate && !provincialPeople ? (
             <Link
               to="/admissions/new"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
@@ -278,6 +279,22 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
           ) : undefined
         }
       />
+
+      {provincialPeople && (
+        <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink)]">ثبت عضو جدید</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">برای فرد جدید یک پرونده پذیرش ثبت کنید.</p>
+          </div>
+          <Link
+            to="/admissions/new"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
+          >
+            <UserPlus aria-hidden="true" className="h-4 w-4" />
+            ثبت پرونده
+          </Link>
+        </Card>
+      )}
 
       <Card variant="default" padding="sm" className="space-y-3">
         <div className="relative">
@@ -383,7 +400,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#087674]/10 pt-3">
                 <Link
-                  to={`/admissions/${encodeURIComponent(app.id)}`}
+                  to={`/admissions/${provincialPeople ? "people/" : ""}${encodeURIComponent(app.id)}`}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#087674] hover:underline"
                 >
                   <span>جزئیات پرونده</span>

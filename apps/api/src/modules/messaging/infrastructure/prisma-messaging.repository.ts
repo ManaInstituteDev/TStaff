@@ -113,11 +113,11 @@ export class PrismaMessagingRepository implements MessagingRepositoryPort {
   ): Promise<Message[]> {
     const rows = await this.prisma.message.findMany({
       where: { conversationId },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
     });
 
-    return rows.map((r) =>
+    return rows.slice().reverse().map((r) =>
       Message.reconstitute({
         id: r.id,
         conversationId: r.conversationId,

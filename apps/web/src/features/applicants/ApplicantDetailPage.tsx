@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, CheckCircle, RotateCcw, XCircle } from "lucide-react";
 import { useParams } from "react-router-dom";
-import { provinceNameFromId, type ApplicantStatus } from "@tstaff/contracts";
+import { provinceNameFromId, type ApplicantStatus, type ProvincialPersonActivity } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
@@ -12,6 +12,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { ApplicantActivity } from "./ApplicantActivity.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -34,8 +35,9 @@ const STATUS_BADGES: Record<
   REOPEN_REQUESTED: { label: "درخواست بازگشایی", variant: "info" },
 };
 
-export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
+export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?: boolean }> = ({
   onNotify,
+  provincialPerson = false,
 }) => {
   const { applicantId } = useParams();
   const { currentUser } = useAuth();
@@ -50,6 +52,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
       currentUser?.role === "SYSTEM_ADMIN");
 
   const [applicant, setApplicant] = useState<ApplicantItem | null>(null);
+  const [activity, setActivity] = useState<ProvincialPersonActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionOpen, setDecisionOpen] = useState<
@@ -65,10 +68,17 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.get<ApplicantItem>(
-        `/applicants/${encodeURIComponent(applicantId)}`,
-      );
-      setApplicant(data);
+      const id = encodeURIComponent(applicantId);
+      if (provincialPerson) {
+        const data = await apiClient.get<{ applicant: ApplicantItem; activity: ProvincialPersonActivity }>(
+          `/reporting/provincial-people/${id}`,
+        );
+        setApplicant(data.applicant);
+        setActivity(data.activity);
+      } else {
+        setApplicant(await apiClient.get<ApplicantItem>(`/applicants/${id}`));
+        setActivity(null);
+      }
     } catch (err) {
       setApplicant(null);
       setError(
@@ -79,7 +89,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
     } finally {
       setLoading(false);
     }
-  }, [applicantId]);
+  }, [applicantId, provincialPerson]);
 
   useEffect(() => {
     void load();
@@ -182,11 +192,11 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
       <div className="space-y-4">
         <PageHeader
           title="جزئیات متقاضی"
-          breadcrumbs={[
+          breadcrumbs={provincialPerson ? undefined : [
             { label: "پذیرش متقاضیان", to: "/admissions" },
             { label: "جزئیات" },
           ]}
-          backTo={{ label: "بازگشت به فهرست پذیرش", to: "/admissions" }}
+          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
         />
         <ErrorState
           message={error ?? "پرونده یافت نشد یا دسترسی ندارید."}
@@ -213,11 +223,11 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
       <PageHeader
         title={applicant.fullName}
         subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age} سال`}
-        breadcrumbs={[
+        breadcrumbs={provincialPerson ? undefined : [
           { label: "پذیرش متقاضیان", to: "/admissions" },
           { label: applicant.fullName },
         ]}
-        backTo={{ label: "بازگشت به فهرست پذیرش", to: "/admissions" }}
+        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
         actions={
           <Badge variant={badge.variant} dot>
             {badge.label}
@@ -347,6 +357,8 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice }> = ({
           )}
         </div>
       </Card>
+
+      {provincialPerson && activity && <ApplicantActivity activity={activity} />}
 
       <Modal
         isOpen={!!decisionOpen}

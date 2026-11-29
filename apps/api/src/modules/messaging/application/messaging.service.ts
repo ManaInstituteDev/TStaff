@@ -14,6 +14,7 @@ import { IdentityService } from "../../identity/application/identity.service.js"
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { ProvincialMessagingPolicy } from "./provincial-messaging.policy.js";
 
 export const MESSAGING_REPOSITORY = Symbol("MESSAGING_REPOSITORY");
 const ESCALATION_ROLES = new Set(["SUPPORT_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"]);
@@ -31,6 +32,8 @@ export class MessagingService {
     private readonly research?: ResearchService,
     @Optional() @Inject(OrganizationService)
     private readonly organization?: OrganizationService,
+    @Optional() @Inject(ProvincialMessagingPolicy)
+    private readonly provincialPolicy?: ProvincialMessagingPolicy,
   ) {}
 
   /**
@@ -44,6 +47,8 @@ export class MessagingService {
     researchCaseId?: string,
     callerRoles: string[] = [],
   ): Promise<Conversation> {
+    const provincialAccess = await this.provincialPolicy?.canChat(userA, userB);
+    if (provincialAccess === false) throw new MessageUnauthorizedError();
     const existing = await this.messagingRepo.findDirectConversation(
       userA,
       userB,
@@ -52,7 +57,9 @@ export class MessagingService {
       return existing;
     }
 
-    await this.assertAuthorizedPair(userA, userB, callerRoles, researchCaseId);
+    if (provincialAccess !== true) {
+      await this.assertAuthorizedPair(userA, userB, callerRoles, researchCaseId);
+    }
 
     const conversation = Conversation.create({
       participantIds: [userA, userB],
@@ -69,16 +76,12 @@ export class MessagingService {
     const directory = (await this.identity.getDirectoryUsers()).filter(
       (user) => user.isActive && user.id !== userId,
     );
-    if (roles.some((role) => ESCALATION_ROLES.has(role))) {
-      return directory.map((user) => ({
-        id: user.id,
-        fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
-        stage: user.stage,
-        role: user.role,
-      }));
-    }
-    const allowedIds = await this.collectRelatedUserIds(userId, roles, directory);
+    const relatedIds = roles.some((role) => ESCALATION_ROLES.has(role))
+      ? new Set(directory.map(({ id }) => id))
+      : roles.includes("PROVINCIAL_DIRECTOR") && this.provincialPolicy
+        ? new Set<string>()
+        : await this.collectRelatedUserIds(userId, roles, directory);
+    const allowedIds = await this.provincialPolicy?.contactIds(userId, directory, relatedIds) ?? relatedIds;
     return directory
       .filter((user) => allowedIds.has(user.id))
       .map((user) => ({
@@ -236,7 +239,7 @@ export class MessagingService {
       throw new ConversationNotFoundError(conversationId);
     }
 
-    if (!conversation.hasParticipant(senderId)) {
+    if (!(await this.canReadConversation(conversation, senderId))) {
       throw new MessageUnauthorizedError();
     }
 
@@ -266,7 +269,7 @@ export class MessagingService {
       throw new ConversationNotFoundError(conversationId);
     }
 
-    if (!conversation.hasParticipant(userId)) {
+    if (!(await this.canReadConversation(conversation, userId))) {
       throw new MessageUnauthorizedError();
     }
 
@@ -277,7 +280,11 @@ export class MessagingService {
   }
 
   async getUserConversations(userId: string): Promise<Conversation[]> {
-    return this.messagingRepo.findConversationsByUserId(userId);
+    const conversations = await this.messagingRepo.findConversationsByUserId(userId);
+    const permitted = await Promise.all(conversations.map(async (conversation) =>
+      await this.canReadConversation(conversation, userId) ? conversation : null,
+    ));
+    return permitted.filter((conversation): conversation is Conversation => conversation !== null);
   }
 
   async getConversationById(
@@ -290,11 +297,17 @@ export class MessagingService {
       throw new ConversationNotFoundError(conversationId);
     }
 
-    if (!conversation.hasParticipant(userId)) {
+    if (!(await this.canReadConversation(conversation, userId))) {
       throw new MessageUnauthorizedError();
     }
 
     return conversation;
+  }
+
+  private async canReadConversation(conversation: Conversation, userId: string): Promise<boolean> {
+    if (!conversation.hasParticipant(userId)) return false;
+    const peer = conversation.participantIds.find((id) => id !== userId);
+    return peer !== undefined && (await this.provincialPolicy?.canChat(userId, peer) !== false);
   }
 }
 

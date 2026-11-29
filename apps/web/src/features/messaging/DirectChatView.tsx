@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCheck, MessageSquare, RefreshCw, Send, Shield, User } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
-import { apiClient } from "../../shared/api-client.js";
+import { ApiError, apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -46,35 +46,45 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const [sending, setSending] = useState(false);
   const [startingWithId, setStartingWithId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const currentThread = useRef(conversationId);
+  const inboxRequest = useRef(0);
+  const messagesRequest = useRef(0);
+  currentThread.current = conversationId;
 
-  const loadInbox = useCallback(async () => {
-    setLoadingList(true);
-    setListError(null);
+  const loadInbox = useCallback(async (background = false) => {
+    const request = ++inboxRequest.current;
+    if (!background) setLoadingList(true);
     try {
-      const [convRes, contactRes] = await Promise.all([
-        apiClient.get<ConversationSummary[]>("/conversations"),
-        apiClient.get<ConversationContactDto[]>("/conversations/contacts"),
-      ]);
+      const convRes = await apiClient.get<ConversationSummary[]>("/conversations");
+      const contactRes = background ? undefined : await apiClient.get<ConversationContactDto[]>("/conversations/contacts");
+      if (request !== inboxRequest.current) return;
       setConversations(convRes);
-      setContacts(contactRes);
+      if (contactRes) setContacts(contactRes);
+      if (!background) setListError(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "دریافت گفت‌وگوها ناموفق بود.";
-      setListError(message);
+      if (request === inboxRequest.current && !background) {
+        setListError(error instanceof Error ? error.message : "دریافت گفت‌وگوها ناموفق بود.");
+      }
     } finally {
-      setLoadingList(false);
+      if (request === inboxRequest.current) setLoadingList(false);
     }
   }, []);
 
-  const loadMessages = useCallback(async (id: string) => {
-    setLoadingMessages(true);
-    setThreadError(null);
+  const loadMessages = useCallback(async (id: string, background = false) => {
+    const request = ++messagesRequest.current;
+    if (!background) setLoadingMessages(true);
     try {
-      setMessages(await apiClient.get<MessageDto[]>(`/conversations/${encodeURIComponent(id)}/messages`));
+      const history = await apiClient.get<MessageDto[]>(`/conversations/${encodeURIComponent(id)}/messages`);
+      if (request !== messagesRequest.current || id !== currentThread.current) return;
+      setMessages(history);
+      setThreadError(null);
     } catch (error) {
+      if (request !== messagesRequest.current || id !== currentThread.current) return;
+      if (background && !(error instanceof ApiError && [401, 403, 404].includes(error.problem.status))) return;
       setMessages([]);
       setThreadError(error instanceof Error ? error.message : "دریافت پیام‌های گفت‌وگو ناموفق بود.");
     } finally {
-      setLoadingMessages(false);
+      if (request === messagesRequest.current && id === currentThread.current) setLoadingMessages(false);
     }
   }, []);
 
@@ -83,17 +93,44 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   }, [loadInbox]);
 
   useEffect(() => {
+    setMessages([]);
+    setInputMessage("");
+    setThreadError(null);
     if (conversationId) {
       void loadMessages(conversationId);
     } else {
-      setMessages([]);
-      setThreadError(null);
+      setLoadingMessages(false);
     }
   }, [conversationId, loadMessages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing || document.hidden) return;
+      refreshing = true;
+      try {
+        await Promise.all([
+          loadInbox(true),
+          ...(conversationId ? [loadMessages(conversationId, true)] : []),
+        ]);
+      } finally {
+        refreshing = false;
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 4000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [conversationId, loadInbox, loadMessages]);
+
+  const lastMessageId = messages.at(-1)?.id;
+  useEffect(() => {
+    if (lastMessageId) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [lastMessageId]);
 
   const activeConversation = conversations.find((c) => c.id === conversationId) ?? null;
 
@@ -120,15 +157,18 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
 
   const handleSendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!conversationId || !inputMessage.trim()) return;
+    if (!conversationId || sending || threadError || !inputMessage.trim()) return;
     setSending(true);
     try {
       const sent = await apiClient.post<MessageDto>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
         content: inputMessage.trim(),
       });
-      setMessages((prev) => [...prev, sent]);
-      setInputMessage("");
-      void loadInbox();
+      if (conversationId === currentThread.current) {
+        ++messagesRequest.current;
+        setMessages((prev) => prev.some(({ id }) => id === sent.id) ? prev : [...prev, sent]);
+        setInputMessage("");
+      }
+      void loadInbox(true);
     } catch (error) {
       onNotify("error", "ارسال پیام انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {

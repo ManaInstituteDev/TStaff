@@ -2,6 +2,7 @@ import {
   IRAN_PROVINCES,
   provinceNameFromId,
   type ApplicantStatus,
+  type CreateApplicantDto,
   type PublishedLibraryDocumentDto,
   type ResearchChangeRequestDto,
   type ResourceBankItem,
@@ -31,6 +32,7 @@ import {
   DEMO_STAGE_SUBMISSIONS,
   DEMO_SUPERVISOR_HISTORY,
   DEMO_SUPPORT_TICKETS,
+  type DemoApplicant,
 } from "./demo-seed.js";
 
 const STORE_KEY = "tstaff-demo-state-v2";
@@ -62,7 +64,7 @@ export interface DemoState {
   users: CurrentUser[];
   readVersions: Record<string, string[]>;
   evaluations: StudyEvaluationStatus[];
-  applicants: ApplicantItem[];
+  applicants: DemoApplicant[];
   archivedDocumentIds: string[];
   researchCases: ResearchCaseItem[];
   changeRequests: ResearchChangeRequestDto[];
@@ -111,7 +113,9 @@ export function readDemoState(): DemoState {
       ...seed,
       ...parsed,
       users: Array.isArray(parsed.users) ? parsed.users : seed.users,
-      applicants: Array.isArray(parsed.applicants) ? parsed.applicants : seed.applicants,
+      applicants: Array.isArray(parsed.applicants)
+        ? parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item }))
+        : seed.applicants,
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : seed.evaluations,
       researchCases: Array.isArray(parsed.researchCases) ? parsed.researchCases : seed.researchCases,
       changeRequests: Array.isArray(parsed.changeRequests) ? parsed.changeRequests : seed.changeRequests,
@@ -426,6 +430,29 @@ export function getDemoApplicant(id: string): ApplicantItem {
   return found;
 }
 
+export function createDemoApplicant(input: CreateApplicantDto): ApplicantItem {
+  return updateDemoState((state) => {
+    const user = requireDemoSession(state);
+    const allowed = state.scopes.some((scope) => scope.managerId === user.id && !scope.revokedAt && scope.provinceId === input.provinceId);
+    if (user.role !== "PROVINCIAL_DIRECTOR" || !allowed) throw new Error("ثبت پرونده در این استان مجاز نیست.");
+    if (state.applicants.some((item) => item.phoneNumber === input.phoneNumber || item.nationalId === input.nationalId)) {
+      throw new Error("پرونده‌ای با این شماره تماس یا کد ملی ثبت شده است.");
+    }
+    const now = new Date().toISOString();
+    const applicant: DemoApplicant = {
+      ...input,
+      id: crypto.randomUUID(),
+      provinceId: input.provinceId,
+      nationalId: input.nationalId,
+      createdById: user.id,
+      status: "PENDING",
+      createdAt: now,
+      updatedAt: now,
+    };
+    return { state: { ...state, applicants: [applicant, ...state.applicants] }, result: applicant };
+  });
+}
+
 export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string): void {
   updateDemoState((state) => {
     const role = requireDemoSession(state).role;
@@ -436,7 +463,13 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
     const target = state.applicants.find((a) => a.id === id);
     if (!target) throw new Error("پرونده نمونه پیدا نشد.");
     const applicants = state.applicants.map((a) =>
-      a.id === id ? { ...a, status, updatedAt: now, ...(status === "REJECTED" && reason ? { rejectionReason: reason } : {}) } : a,
+      a.id === id ? {
+        ...a,
+        status,
+        updatedAt: now,
+        ...(status === "IN_REVIEW" ? { submittedForReviewAt: a.submittedForReviewAt ?? now } : {}),
+        ...(status === "REJECTED" && reason ? { rejectionReason: reason } : {}),
+      } : a,
     );
     const exists = state.users.some((u) => u.phoneNumber === target.phoneNumber);
     const users = status === "APPROVED" && !exists

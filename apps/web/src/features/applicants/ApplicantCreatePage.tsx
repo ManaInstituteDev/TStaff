@@ -51,15 +51,19 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   const [notes, setNotes] = useState("");
   const [ageError, setAgeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [allowRedirect, setAllowRedirect] = useState(false);
+  const [savedPath, setSavedPath] = useState<string | null>(null);
 
   const dirty =
-    !allowRedirect &&
+    !savedPath &&
     !busy &&
     (fullName.trim().length > 0 ||
       nationalId.trim().length > 0 ||
       phoneNumber.trim().length > 0);
   const blocker = useUnsavedChanges(dirty);
+
+  useEffect(() => {
+    if (savedPath) navigate(savedPath, { replace: true });
+  }, [navigate, savedPath]);
 
   const loadInitial = useCallback(async () => {
     setLoadingInit(true);
@@ -181,15 +185,13 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
         ? `/resource-bank/${encodeURIComponent(fromResourceId)}/applicants`
         : "/applicants";
       const created = await apiClient.post<{ id: string }>(endpoint, payload);
-      setAllowRedirect(true);
       onNotify(
         "success",
         "پرونده متقاضی ایجاد شد",
         "پرونده بدون ساخت حساب کاربری در سامانه ثبت گردید (FR-001).",
       );
-      navigate(`/admissions/${encodeURIComponent(created.id)}`, {
-        replace: true,
-      });
+      const ownPerson = currentUser?.role === "PROVINCIAL_DIRECTOR" && !fromResourceId;
+      setSavedPath(`/admissions/${ownPerson ? "people/" : ""}${encodeURIComponent(created.id)}`);
     } catch (err) {
       if (err instanceof ApiError && err.problem.status === 409) {
         onNotify("warning", "ثبت تکراری مسدود شد (409)", err.problem.detail);
