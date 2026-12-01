@@ -29,6 +29,7 @@ export interface ApplicantApprovedHook {
     phoneNumber: string;
     initialSupervisorId?: string | null;
     assignedById?: string;
+    studyDocumentIds?: string[] | undefined;
   }): Promise<void>;
 }
 
@@ -206,6 +207,7 @@ export class ApplicantsService {
           id: updated.id,
           fullName: updated.fullName,
           phoneNumber: updated.phoneNumber,
+          studyDocumentIds: dto.studyDocumentIds,
           initialSupervisorId: updated.initialSupervisorId ?? null,
           assignedById:
             updated.initialSupervisorAssignedById ??

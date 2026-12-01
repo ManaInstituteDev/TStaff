@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, GraduationCap, RefreshCw, RotateCcw, Sparkles, UserCheck } from "lucide-react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+import { CheckCircle2, Clock, GraduationCap, RotateCcw, Sparkles, UserCheck } from "lucide-react";
 import type { StudyDocumentSnapshot } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -35,18 +36,21 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
   const [feedbackNotes, setFeedbackNotes] = useState("");
   const [isDeciding, setIsDeciding] = useState(false);
 
-  const fetchEvaluations = useCallback(async () => {
-    setLoading(true);
+  const fetchEvaluations = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     try {
       const res = await apiClient.get<PendingEvaluationItem[]>("/users/study-evaluations/pending");
       setEvaluations(res);
     } catch {
+      if (background) return;
       setEvaluations([]);
       onNotify("error", "بارگذاری صف ارزیابی ناموفق بود");
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [onNotify]);
+
+  useAutoRefresh(() => fetchEvaluations(true), !loading && !isDeciding && !selectedEvaluation);
 
   useEffect(() => {
     void fetchEvaluations();
@@ -85,11 +89,6 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
       <PageHeader
         title="ارزیابی مطالعه کارآموزان و ارتقا به کارورز"
         subtitle="کارآموزانی که منابع آموزشی الزامی را مطالعه کرده‌اند و منتظر ارزیابی علمی هستند."
-        actions={
-          <Button variant="secondary" size="sm" loading={loading} icon={<RefreshCw className="h-4 w-4" />} onClick={() => void fetchEvaluations()}>
-            به‌روزرسانی صف
-          </Button>
-        }
       />
 
       {loading ? (

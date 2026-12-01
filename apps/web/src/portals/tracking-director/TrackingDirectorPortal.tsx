@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
-  Building2,
   Clock,
-  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -20,12 +19,13 @@ import type {
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
-import { useAuth } from "../../features/auth/AuthContext.js";
 import { apiClient } from "../../shared/api-client.js";
+import { researchStageLabels } from "../../shared/research-stage-labels.js";
 import { supervisorIssueLabel } from "../../shared/supervisor-health.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { CountBars } from "../../shared/ui/CountBars.js";
 import { Input } from "../../shared/ui/Input.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
@@ -63,17 +63,16 @@ interface ProvincialScopeRow {
   revokedAt?: string | null;
 }
 
-const STAGE_FA: Record<string, string> = {
-  SOURCES: "منابع و مصاحبه‌ها",
-  EXPLANATION: "تبیین مسئله",
-  PRESCRIPTION: "تجویز راهکار",
-  SCENARIO: "سناریو",
+const trackingTitles = {
+  pipeline: "پایش شبکه",
+  managers: "مدیران",
+  assignments: "انتساب‌ها",
+  audit: "تاریخچهٔ نظارت",
 };
 
 export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   onNotify,
 }) => {
-  const { currentUser } = useAuth();
   const activeTab = usePortalSection<
     "pipeline" | "managers" | "assignments" | "audit"
   >(
@@ -117,9 +116,9 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
 
   const searchTerm = query.get("q") ?? "";
 
-  const loadTabData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadTabData = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
+    if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
         const [sumRes, backRes, wfRes, supervisorHealthRes] = await Promise.all(
@@ -156,14 +155,18 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
           ),
         );
       }
+      setError(null);
     } catch (err) {
+      if (background) return;
       setError(
         err instanceof Error ? err.message : "دریافت اطلاعات شبکه ناموفق بود.",
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [activeTab, searchTerm]);
+
+  useAutoRefresh(() => loadTabData(true), !loading && !busy && !isCreateModalOpen && !suspendTarget);
 
   useEffect(() => {
     void loadTabData();
@@ -312,7 +315,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     <div className="space-y-5">
       <PageHeader
         roleLabel="مدیر پیگیری"
-        title={`پایش و راهبری شبکه · ${currentUser?.fullName || "مدیر پیگیری"}`}
+        title={trackingTitles[activeTab]}
         subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت (D-04)"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -321,15 +324,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                 صف تخصیص
               </a>
             )}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              loading={loading}
-              onClick={() => void loadTabData()}
-            >
-              به‌روزرسانی
-            </Button>
+
             {activeTab === "managers" && (
               <Button
                 variant="primary"
@@ -361,48 +356,87 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         metrics &&
         supervisorHealth ? (
         <div className="space-y-5">
-          <div className="atlas-grid" id="allocation-queue">
+          <MetricStrip
+            className="workspace-metrics"
+            label="شاخص‌های زندهٔ شبکه"
+            items={[
+              {
+                label: "پژوهش‌ها",
+                value: summary.totalResearchCases,
+                detail: `${summary.completedScenariosCount.toLocaleString("fa-IR")} سناریوی مصوب`,
+              },
+              {
+                label: "نیازمند بازبینی",
+                value: backlog.reviewRequiredCasesCount,
+                detail: "پیش‌نیاز تغییر کرده",
+                tone: backlog.reviewRequiredCasesCount ? "warning" : "success",
+              },
+              {
+                label: "پرونده‌های معطل",
+                value: backlog.delayedCasesCount,
+                detail: "بیش از ۳۰ روز",
+                tone: backlog.delayedCasesCount ? "warning" : "success",
+              },
+              {
+                label: "مدیران علمی فعال",
+                value: summary.activeSupervisorsCount,
+                detail: "با انتساب فعال",
+              },
+            ]}
+          />
+
+          <div className="atlas-grid">
+            <Card variant="default" title="صف پرونده‌های نیازمند پیگیری">
+              {backlog.backlogItems.length === 0 ? (
+                <p className="text-xs text-[#496479]">
+                  در حال حاضر گلوگاه بازبینی در شبکه وجود ندارد.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {backlog.backlogItems.map((item) => (
+                    <Link
+                      key={`${item.caseId}-${item.currentStage}`}
+                      to={`/projects/${encodeURIComponent(item.caseId)}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#B43A31]/25 bg-[#B43A31]/5 p-3 text-xs hover:border-[#B43A31]/60"
+                    >
+                      <div>
+                        <div className="font-bold text-[#162F48]">
+                          {item.caseCode} · {item.subject}
+                        </div>
+                        <div className="text-[#496479]">
+                          مرحله:{" "}
+                          {researchStageLabels[item.currentStage] ??
+                            item.currentStage}
+                        </div>
+                      </div>
+                      <Badge variant="danger" size="sm">
+                        {item.daysInCurrentStage} روز
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Card>
+            <Card variant="default" title="توزیع مراحل پژوهش">
+              <CountBars
+                items={Object.entries(summary.casesByStage).map(
+                  ([stage, value]) => ({
+                    label: researchStageLabels[stage] ?? stage,
+                    value,
+                    detail: `بازگشت مرحله ${(metrics.rollbackFrequencyByStage[stage] ?? 0).toLocaleString("fa-IR")}`,
+                  }),
+                )}
+              />
+            </Card>
+          </div>
+
+          <div id="allocation-queue" className="space-y-2">
             <ApplicantAllocationQueue onNotify={onNotify} />
-            <MetricStrip
-              label="شاخص‌های زنده شبکه"
-              items={[
-                {
-                  label: "پرونده‌های پژوهش",
-                  value: summary.totalResearchCases,
-                  detail: "همه وضعیت‌ها",
-                },
-                {
-                  label: "کاربران",
-                  value: summary.totalUsers,
-                  detail: `${summary.totalApplicants} پرونده پذیرش`,
-                },
-                {
-                  label: "مدیران علمی فعال",
-                  value: summary.activeSupervisorsCount,
-                  detail: "با انتساب فعال",
-                },
-                {
-                  label: "سناریوهای مصوب",
-                  value: summary.completedScenariosCount,
-                  detail: "در بانک داخلی",
-                  tone: "success",
-                },
-                {
-                  label: "نیازمند بازبینی",
-                  value: backlog.reviewRequiredCasesCount,
-                  detail: "پیش‌نیاز تغییر کرده",
-                  tone: backlog.reviewRequiredCasesCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "پرونده‌های معطل",
-                  value: backlog.delayedCasesCount,
-                  detail: "بیش از ۳۰ روز",
-                  tone: backlog.delayedCasesCount ? "warning" : "success",
-                },
-              ]}
-            />
+            <p className="text-xs text-[var(--muted)]">
+              {summary.totalUsers.toLocaleString("fa-IR")} کاربر و{" "}
+              {summary.totalApplicants.toLocaleString("fa-IR")} پروندهٔ پذیرش در
+              شبکه
+            </p>
           </div>
 
           <section
@@ -479,73 +513,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
               </div>
             )}
           </section>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card
-              variant="default"
-              title={
-                <span className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-[#087674]" />
-                  توزیع مراحل فعال
-                </span>
-              }
-            >
-              <div className="space-y-2.5 text-xs">
-                {Object.entries(summary.casesByStage).map(
-                  ([stageKey, count]) => (
-                    <div
-                      key={stageKey}
-                      className="flex items-center justify-between rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/45 px-3 py-2.5"
-                    >
-                      <span className="font-semibold text-[#162F48]">
-                        {STAGE_FA[stageKey] ?? stageKey}
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-[#496479]">
-                          بازگشت مرحله:{" "}
-                          {metrics.rollbackFrequencyByStage[stageKey] ?? 0}
-                        </span>
-                        <Badge variant="info" size="sm">
-                          {count} پرونده
-                        </Badge>
-                      </div>
-                    </div>
-                  ),
-                )}
-              </div>
-            </Card>
-
-            <Card variant="default" title="صف پرونده‌های نیازمند پیگیری">
-              {backlog.backlogItems.length === 0 ? (
-                <p className="text-xs text-[#496479]">
-                  در حال حاضر گلوگاه بازبینی در شبکه وجود ندارد.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {backlog.backlogItems.map((item) => (
-                    <Link
-                      key={`${item.caseId}-${item.currentStage}`}
-                      to={`/projects/${encodeURIComponent(item.caseId)}`}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#B43A31]/25 bg-[#B43A31]/5 p-3 text-xs hover:border-[#B43A31]/60"
-                    >
-                      <div>
-                        <div className="font-bold text-[#162F48]">
-                          {item.caseCode} · {item.subject}
-                        </div>
-                        <div className="text-[#496479]">
-                          مرحله:{" "}
-                          {STAGE_FA[item.currentStage] ?? item.currentStage}
-                        </div>
-                      </div>
-                      <Badge variant="danger" size="sm">
-                        {item.daysInCurrentStage} روز
-                      </Badge>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </Card>
-          </div>
         </div>
       ) : activeTab === "managers" ? (
         <div className="space-y-4">

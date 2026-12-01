@@ -1,0 +1,95 @@
+import type {
+  ResearchCaseSnapshot,
+  SupervisorWorkspaceUser,
+} from "@tstaff/contracts";
+import { describe, expect, it } from "vitest";
+import type { ApplicantItem } from "../../shared/types.js";
+import { summarizeScientificDashboard } from "./scientific-dashboard.js";
+
+const pendingAt = "2026-11-20T08:30:00Z";
+const user: SupervisorWorkspaceUser = {
+  id: "assigned/user",
+  fullName: "کارورز نمونه",
+  phoneNumber: "09120000000",
+  stage: "INTERN",
+  cases: [],
+  pendingCount: 2,
+  oldestPendingAt: pendingAt,
+  pendingStudyEvaluationId: null,
+  changeRequests: [],
+  canCreateResearch: true,
+};
+const applicant: ApplicantItem = {
+  id: "applicant/one",
+  fullName: "متقاضی نمونه",
+  phoneNumber: "09120000001",
+  nationalId: "0000000000",
+  age: 24,
+  provinceId: "province",
+  fieldOfStudy: "پژوهش",
+  status: "IN_REVIEW",
+  initialSupervisorId: "supervisor",
+  createdAt: pendingAt,
+};
+
+describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-048, AT-24, AT-40)", () => {
+  it("links actionable assigned admissions and users to their existing files", () => {
+    const data = summarizeScientificDashboard(
+      [user, { ...user, id: "no-action", pendingCount: 0 }],
+      [
+        applicant,
+        { ...applicant, id: "foreign", initialSupervisorId: "other" },
+        { ...applicant, id: "approved", status: "APPROVED" },
+      ],
+      "supervisor",
+    );
+
+    expect(
+      data.rows.map(({ to, count, date }) => ({ to, count, date })),
+    ).toEqual([
+      { to: "/admissions/applicant%2Fone", count: 1, date: pendingAt },
+      { to: "/supervision/users/assigned%2Fuser", count: 2, date: pendingAt },
+    ]);
+    expect(data.groups.map(({ total, pending }) => [total, pending])).toEqual([
+      [2, 1],
+      [0, 0],
+      [1, 1],
+    ]);
+  });
+
+  it("counts each authorized research case once and represents an empty dashboard", () => {
+    const project: ResearchCaseSnapshot = {
+      id: "research",
+      code: "R-1",
+      title: "پژوهش",
+      subject: "موضوع",
+      status: "IN_PROGRESS",
+      version: 1,
+      canReview: true,
+      stages: [
+        {
+          id: "sources",
+          stageType: "SOURCES",
+          status: "SUBMITTED",
+          version: 1,
+        },
+      ],
+    };
+    const data = summarizeScientificDashboard(
+      [
+        { ...user, cases: [project] },
+        {
+          ...user,
+          id: "historic",
+          canCreateResearch: false,
+          cases: [project, { ...project, id: "read-only", canReview: false }],
+        },
+      ],
+      [],
+      "supervisor",
+    );
+
+    expect(data.research.map(({ count }) => count)).toEqual([1, 0, 0, 0]);
+    expect(summarizeScientificDashboard([], [], "supervisor").rows).toEqual([]);
+  });
+});

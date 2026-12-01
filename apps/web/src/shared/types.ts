@@ -11,6 +11,7 @@ export interface CurrentUser {
   id: string;
   phoneNumber: string;
   fullName: string;
+  avatarUrl?: string | null;
   stage: UserStage;
   isSuspended: boolean;
   provinceId?: string | null;

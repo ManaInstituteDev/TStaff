@@ -1,20 +1,9 @@
 import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
-import { SupportRequest } from "../features/support/SupportRequest.js";
 import { getHomePath, getNavigation, getRoleLabel } from "./navigation.js";
 
-export function WorkspaceBar({
-  role,
-  onNotify,
-}: {
-  role: SystemRole;
-  onNotify: (
-    type: "success" | "error",
-    title: string,
-    message?: string,
-  ) => void;
-}) {
+export function WorkspaceBar({ role }: { role: SystemRole }) {
   const { pathname } = useLocation();
   const home = getHomePath(role);
   const current = getNavigation(role).find(
@@ -39,9 +28,6 @@ export function WorkspaceBar({
           </>
         )}
       </nav>
-      {(role === "APPRENTICE" || role === "INTERN") && (
-        <SupportRequest onNotify={onNotify} />
-      )}
     </div>
   );
 }

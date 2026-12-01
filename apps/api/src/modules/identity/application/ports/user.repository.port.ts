@@ -53,6 +53,7 @@ export interface UserRepositoryPort {
   findAllInterns?(): Promise<User[]>;
   findAllDirectoryUsers?(): Promise<DirectoryUserDto[]>;
   save(user: User): Promise<void>;
+  updateAvatar(userId: string, avatarUrl: string | null): Promise<void>;
   saveApprovedApplicantWithSupervisor?(input: {
     user: User;
     supervisorId: string;

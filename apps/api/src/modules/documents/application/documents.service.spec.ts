@@ -114,10 +114,11 @@ class InMemoryDocumentsRepository {
     return { documentId, versionId, readAt: new Date() };
   }
 
-  async getStudyProgress(userId: string) {
+  async getStudyProgress(userId: string, documentIds: readonly string[] = []) {
     const current = await this.listPublished(userId);
-    const withRead = current.map(({ currentVersion }) => ({
+    const withRead = current.filter(({ id }) => !documentIds.length || documentIds.includes(id)).map(({ currentVersion }) => ({
       ...currentVersion,
+      isRequired: documentIds.length > 0 || currentVersion.isRequired,
       readAt: this.reads.has(`${userId}:${currentVersion.id}`) ? new Date() : null,
     }));
     return {
@@ -220,6 +221,14 @@ describe("DocumentsService (FR-006, FR-007, AT-35–AT-38)", () => {
       "supervisor-1",
     );
     await service.publishVersion(optional.id, optional.versions[0]!.id, false);
+
+    await expect(service.getStudySnapshot("apprentice-1", [optional.id]))
+      .rejects.toMatchObject({ code: "STUDY_PROGRESS_INCOMPLETE" });
+    await service.markRead("apprentice-1", optional.id, optional.versions[0]!.id);
+    await expect(service.getStudySnapshot("apprentice-1", [optional.id])).resolves.toMatchObject({
+      requiredCount: 1,
+      completedDocuments: [expect.objectContaining({ documentId: optional.id })],
+    });
 
     await expect(service.getStudySnapshot("apprentice-1"))
       .rejects.toMatchObject({ code: "STUDY_PROGRESS_INCOMPLETE" });

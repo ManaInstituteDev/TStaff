@@ -145,12 +145,12 @@ export class DocumentsService {
     return this.repository.markRead(userId, documentId, versionId);
   }
 
-  async getStudySnapshot(userId: string): Promise<{
+  async getStudySnapshot(userId: string, documentIds: readonly string[] = []): Promise<{
     requiredCount: number;
     readRequiredCount: number;
     completedDocuments: StudyDocumentSnapshot[];
   }> {
-    const progress = await this.repository.getStudyProgress(userId);
+    const progress = await this.repository.getStudyProgress(userId, documentIds);
     const required = await Promise.all(progress.requiredCurrentVersions.map(async (version) => ({
       ...version,
       isAvailable: await this.files.isAvailable(version.storedObjectId),
@@ -160,6 +160,9 @@ export class DocumentsService {
       isAvailable: await this.files.isAvailable(version.storedObjectId),
     })));
     const requiredAvailable = required.filter((version) => version.isAvailable);
+    if (documentIds.length > 0 && requiredAvailable.length !== documentIds.length) {
+      throw new RequiredDocumentsNotConfiguredError();
+    }
     if (requiredAvailable.length === 0) throw new RequiredDocumentsNotConfiguredError();
 
     const readRequiredCount = requiredAvailable.filter((version) => version.isRead).length;

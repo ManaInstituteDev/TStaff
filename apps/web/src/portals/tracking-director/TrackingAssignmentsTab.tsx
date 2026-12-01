@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { useSearchParams } from "react-router-dom";
-import { RefreshCw, ShieldCheck, UserCheck, Users } from "lucide-react";
+import { ShieldCheck, UserCheck, Users } from "lucide-react";
 import type { CaseSupervisorDto, DirectoryUserDto } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { apiClient } from "../../shared/api-client.js";
@@ -71,8 +72,8 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
 
   const [busy, setBusy] = useState(false);
 
-  const loadBase = useCallback(async () => {
-    setLoading(true);
+  const loadBase = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     try {
       const [usersRes, casesRes, grantsRes] = await Promise.all([
         apiClient.get<DirectoryUserDto[]>("/users"),
@@ -85,15 +86,18 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
       setCases(casesRes);
       setGrants(grantsRes);
     } catch (err) {
+      if (background) return;
       onNotify(
         "error",
         "بارگذاری اطلاعات انتساب ناموفق بود",
         err instanceof Error ? err.message : undefined,
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [onNotify]);
+
+  useAutoRefresh(() => loadBase(true), !loading && !busy);
 
   useEffect(() => {
     void loadBase();
@@ -254,16 +258,6 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
           </span>
         }
         subtitle="انتساب به کاربر، دسترسی مشاهده پروفایل فرد و پژوهش‌های او را فعال می‌کند."
-        action={
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void loadBase()}
-          >
-            به‌روزرسانی
-          </Button>
-        }
       >
         <div className="space-y-4">
           <label className="block max-w-xl text-xs font-medium text-[#162F48]">

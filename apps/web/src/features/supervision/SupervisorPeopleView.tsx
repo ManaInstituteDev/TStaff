@@ -25,24 +25,20 @@ export function SupervisorPeopleView({ onNotify }: { onNotify: Notice }) {
         <SupervisorWorkspaceView onNotify={onNotify} stageFilter="APPRENTICE" />
       )
     ) : tab === "admissions" ? (
-      <ApplicantsView onNotify={onNotify} />
+      <ApplicantsView onNotify={onNotify} compact />
     ) : (
       <SupervisorWorkspaceView onNotify={onNotify} stageFilter="INTERN" />
     );
 
   return (
     <div className="space-y-3">
-      <nav
-        aria-label="گروه افراد"
-        className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-2"
-      >
+      <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
         {tabs.map(({ id, label }) => (
           <Link
             key={id}
             to={`/supervision/people?tab=${id}`}
-            onClick={() => setParams({ tab: id })}
             aria-current={tab === id ? "page" : undefined}
-            className={`rounded-xl px-4 py-2 text-sm ${tab === id ? "bg-[var(--forest)] text-white" : "bg-white text-[var(--ink)]"}`}
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >
             {label}
           </Link>

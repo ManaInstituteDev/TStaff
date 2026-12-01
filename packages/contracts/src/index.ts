@@ -120,6 +120,8 @@ export type ApplicantAllocationItemDto = z.infer<
 export const ReviewApplicantDecisionDtoSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   reason: z.string().optional(),
+  studyDocumentIds: z.array(z.string().uuid()).min(1).max(100)
+    .refine((ids) => new Set(ids).size === ids.length).optional(),
 });
 export type ReviewApplicantDecisionDto = z.infer<
   typeof ReviewApplicantDecisionDtoSchema
@@ -139,6 +141,14 @@ export const LoginDtoSchema = z.object({
   password: z.string().min(6, "رمز عبور باید حداقل ۶ کاراکتر باشد"),
 });
 export type LoginDto = z.infer<typeof LoginDtoSchema>;
+
+export const ProfileAvatarDtoSchema = z.object({
+  avatarUrl: z.string().max(80_000).regex(
+    /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/,
+    "تصویر پروفایل باید JPEG معتبر باشد.",
+  ).nullable(),
+}).strict();
+export type ProfileAvatarDto = z.infer<typeof ProfileAvatarDtoSchema>;
 
 export const UserStageSchema = z.enum(["APPRENTICE", "INTERN"]);
 export type UserStage = z.infer<typeof UserStageSchema>;

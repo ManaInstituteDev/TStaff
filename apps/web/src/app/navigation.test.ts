@@ -3,6 +3,7 @@ import {
   getNavigation,
   getHomePath,
   getRoleLabel,
+  isNavigationItemActive,
   routeAccess,
   safeReturnTo,
 } from "./navigation.js";
@@ -24,7 +25,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     );
   });
   it("keeps apprentice research and bank routes inaccessible", () => {
-    expect(getHomePath("APPRENTICE")).toBe("/library");
+    expect(getHomePath("APPRENTICE")).toBe("/apprentice/dashboard");
+    expect(routeAccess("INTERN", "/apprentice/dashboard")).toBe("forbidden");
     expect(routeAccess("APPRENTICE", "/projects/123")).toBe("forbidden");
     expect(routeAccess("INTERN", "/resource-bank/123")).toBe("forbidden");
   });
@@ -71,6 +73,29 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "allowed",
     );
     expect(routeAccess("INTERN", "/supervision/dashboard")).toBe("forbidden");
+  });
+  it("keeps the active sidebar section on scientific detail links (FR-027, FR-048, AT-24, AT-40)", () => {
+    const [, people] = getNavigation("SCIENTIFIC_SUPERVISOR");
+    expect(people).toBeDefined();
+    expect(isNavigationItemActive("/supervision/users/user-1", people!)).toBe(
+      true,
+    );
+    expect(isNavigationItemActive("/admissions/applicant-1", people!)).toBe(
+      true,
+    );
+    expect(isNavigationItemActive("/supervision/dashboard", people!)).toBe(
+      false,
+    );
+    for (const role of [
+      "APPRENTICE",
+      "INTERN",
+      "PROVINCIAL_DIRECTOR",
+      "TRACKING_DIRECTOR",
+      "SUPPORT_DIRECTOR",
+      "SYSTEM_ADMIN",
+    ] as const) {
+      expect(routeAccess(role, "/supervision/dashboard")).toBe("forbidden");
+    }
   });
   it("restricts management routes to their role and has no scenario bank", () => {
     expect(routeAccess("PROVINCIAL_DIRECTOR", "/management/settings")).toBe(

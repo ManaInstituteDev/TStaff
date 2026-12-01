@@ -161,6 +161,11 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
     const unauthorized = await service.createOrGetDirectConversation(userA, userC);
     const provincialService = new MessagingService(repo, undefined, undefined, undefined, undefined, policy);
 
+    // FR-024 / AT-10: old threads cannot bypass the current trainee policy.
+    const peerThread = await service.createOrGetDirectConversation(userB, userC);
+    await expect(provincialService.getConversationMessages(peerThread.id, userB)).rejects.toThrow(MessageUnauthorizedError);
+    await expect(provincialService.createOrGetDirectConversation(userB, trackingId)).rejects.toThrow(MessageUnauthorizedError);
+
     await expect(provincialService.createOrGetDirectConversation(userA, userC)).rejects.toThrow(MessageUnauthorizedError);
     await expect(provincialService.getConversationMessages(unauthorized.id, userC)).rejects.toThrow(MessageUnauthorizedError);
     await expect(provincialService.getConversationById(unauthorized.id, userA)).rejects.toThrow(MessageUnauthorizedError);

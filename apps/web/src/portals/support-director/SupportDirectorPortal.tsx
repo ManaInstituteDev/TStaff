@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   CheckCircle2,
   LifeBuoy,
-  MessageSquare,
-  RefreshCw,
   Search,
   Send,
   UserX,
@@ -28,7 +27,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
-import { ActionList } from "../../shared/ui/ActionList.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 
 interface SupportDirectorPortalProps {
@@ -55,6 +53,78 @@ interface SupportTicketItem {
     fullName?: string;
     phoneNumber: string;
   };
+}
+
+const ticketStatuses = {
+  OPEN: { label: "در انتظار پاسخ", tone: "warning", priority: 0 },
+  IN_PROGRESS: { label: "در حال رسیدگی", tone: "info", priority: 1 },
+  RESOLVED: { label: "حل‌شده", tone: "success", priority: 2 },
+  CLOSED: { label: "بسته‌شده", tone: "neutral", priority: 3 },
+} as const;
+
+function TicketQueue({ tickets }: { tickets: SupportTicketItem[] }) {
+  return (
+    <Card id="ticket-queue" title="صف تیکت‌ها" variant="default">
+      <div className="overflow-x-auto">
+        <table className="workspace-table">
+          <thead>
+            <tr>
+              <th scope="col">موضوع و کاربر</th>
+              <th scope="col">آخرین تغییر</th>
+              <th scope="col">وضعیت</th>
+              <th scope="col">پرونده</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tickets.map((ticket) => {
+              const status = ticketStatuses[ticket.status];
+              const href = `/support/tickets/${encodeURIComponent(ticket.id)}`;
+              return (
+                <tr key={ticket.id}>
+                  <th scope="row">
+                    <Link to={href} className="font-bold hover:underline">
+                      {ticket.subject}
+                    </Link>
+                    <span className="block text-xs font-normal text-[var(--muted)]">
+                      {ticket.userFullName ||
+                        ticket.user?.fullName ||
+                        ticket.userId}{" "}
+                      ·{" "}
+                      <bdi>
+                        {ticket.userPhone || ticket.user?.phoneNumber || "—"}
+                      </bdi>
+                    </span>
+                  </th>
+                  <td>
+                    <time dateTime={ticket.updatedAt || ticket.createdAt}>
+                      {new Date(
+                        ticket.updatedAt || ticket.createdAt,
+                      ).toLocaleDateString("fa-IR", {
+                        timeZone: "Asia/Tehran",
+                      })}
+                    </time>
+                  </td>
+                  <td>
+                    <Badge variant={status.tone} size="sm">
+                      {status.label}
+                    </Badge>
+                  </td>
+                  <td>
+                    <Link
+                      to={href}
+                      className="text-xs font-semibold hover:underline"
+                    >
+                      {ticket.response ? "مشاهده پاسخ" : "بررسی و پاسخ"}
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
 }
 
 export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
@@ -85,15 +155,17 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
 
   const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadTickets = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
+    if (!background) setError(null);
     try {
       const data = await apiClient.get<SupportTicketItem[]>(
         "/users/support-tickets",
       );
       setTickets(data);
+      setError(null);
     } catch (err) {
+      if (background) return;
       setTickets([]);
       setError(
         err instanceof Error
@@ -101,25 +173,29 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
           : "دریافت تیکت‌های پشتیبانی ناموفق بود.",
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, []);
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadUsers = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
+    if (!background) setError(null);
     try {
       const data = await apiClient.get<DirectoryUserDto[]>("/users");
       setUsers(data);
+      setError(null);
     } catch (err) {
+      if (background) return;
       setUsers([]);
       setError(
         err instanceof Error ? err.message : "دریافت فهرست کاربران ناموفق بود.",
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, []);
+
+  useAutoRefresh(() => (activeTab === "tickets" ? loadTickets : loadUsers)(true), !loading && !ticketId && !userId && !isSubmitting && !statusModalUser);
 
   useEffect(() => {
     if (activeTab === "tickets") {
@@ -221,9 +297,9 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
     }
   };
 
-  const setSearchQuery = (val: string) => {
+  const setListFilter = (key: "q" | "status" | "sort", val: string) => {
     const next = new URLSearchParams(query);
-    val ? next.set("q", val) : next.delete("q");
+    val ? next.set(key, val) : next.delete(key);
     navigate({ search: next.toString() }, { replace: true });
   };
 
@@ -443,7 +519,14 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
     );
   }
 
+  const requestedStatus = query.get("status");
+  const statusFilter =
+    requestedStatus && Object.hasOwn(ticketStatuses, requestedStatus)
+      ? requestedStatus
+      : "";
+  const newestFirst = query.get("sort") === "recent";
   const filteredTickets = tickets
+    .filter((ticket) => !statusFilter || ticket.status === statusFilter)
     .filter(
       (t) =>
         !searchTerm ||
@@ -452,9 +535,13 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
           .includes(searchTerm),
     )
     .sort((a, b) => {
-      const priority = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 2, CLOSED: 3 };
+      if (newestFirst)
+        return (
+          Date.parse(b.updatedAt || b.createdAt) -
+          Date.parse(a.updatedAt || a.createdAt)
+        );
       return (
-        priority[a.status] - priority[b.status] ||
+        ticketStatuses[a.status].priority - ticketStatuses[b.status].priority ||
         Date.parse(a.createdAt) - Date.parse(b.createdAt)
       );
     });
@@ -490,95 +577,49 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            {activeTab === "tickets" && (
-              <a className="atlas-cta" href="#ticket-queue">
-                صف پاسخ‌گویی
-              </a>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              loading={loading}
-              onClick={() =>
-                void (activeTab === "tickets" ? loadTickets() : loadUsers())
-              }
-            >
-              به‌روزرسانی
-            </Button>
+            {activeTab === "tickets" &&
+              !loading &&
+              !error &&
+              filteredTickets.length > 0 && (
+                <a className="atlas-cta" href="#ticket-queue">
+                  صف پاسخ‌گویی
+                </a>
+              )}
+
           </div>
         }
       />
 
       {!loading && !error && activeTab === "tickets" && !ticketId && (
-        <div className="atlas-grid" id="ticket-queue">
-          <ActionList
-            title="درخواست‌های منتظر پاسخ"
-            empty="درخواستی در انتظار پاسخ شما نیست."
-            items={tickets
-              .filter((t) => t.status === "OPEN")
-              .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-              .slice(0, 5)
-              .map((t) => ({
-                to: "/support/tickets/" + encodeURIComponent(t.id),
-                title: t.subject,
-                detail: "منتظر پاسخ",
-              }))}
-          />
-          <MetricStrip
-            label="وضعیت صف پشتیبانی"
-            items={[
-              {
-                label: "کل درخواست‌ها",
-                value: tickets.length,
-                detail: "داده زنده سامانه",
-              },
-              {
-                label: "در انتظار پاسخ",
-                value: tickets.filter((ticket) => ticket.status === "OPEN")
-                  .length,
-                detail: "قدیمی‌ترین موارد در صدر",
-                tone: tickets.some((ticket) => ticket.status === "OPEN")
-                  ? "warning"
-                  : "success",
-              },
-              {
-                label: "در حال پیگیری",
-                value: tickets.filter(
-                  (ticket) => ticket.status === "IN_PROGRESS",
-                ).length,
-                detail: "نیازمند ادامه رسیدگی",
-              },
-              {
-                label: "تعیین‌تکلیف‌شده",
-                value: tickets.filter(
-                  (ticket) =>
-                    ticket.status === "RESOLVED" || ticket.status === "CLOSED",
-                ).length,
-                detail: "پاسخ داده یا بسته شده",
-              },
-            ]}
-          />
-          {tickets.length > 0 && (
-            <div
-              className="atlas-distribution"
-              aria-label="توزیع وضعیت تیکت‌ها"
-            >
-              {["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((status) => (
-                <i
-                  key={status}
-                  style={{
-                    flexGrow: tickets.filter((t) => t.status === status).length,
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        <MetricStrip
+          className="workspace-metrics"
+          label="وضعیت صف پشتیبانی"
+          items={[
+            {
+              label: "منتظر پاسخ",
+              value: tickets.filter(({ status }) => status === "OPEN").length,
+              detail: "نیازمند پاسخ اولیه",
+            },
+            {
+              label: "در حال رسیدگی",
+              value: tickets.filter(({ status }) => status === "IN_PROGRESS")
+                .length,
+              detail: "در صف پیگیری",
+            },
+            {
+              label: "تعیین‌تکلیف‌شده",
+              value: tickets.filter(
+                ({ status }) => status === "RESOLVED" || status === "CLOSED",
+              ).length,
+              detail: "حل‌شده یا بسته‌شده",
+            },
+          ]}
+        />
       )}
 
       {!loading && !error && activeTab === "users" && !userId && (
         <MetricStrip
+          className="workspace-metrics"
           label="وضعیت حساب‌های تحت پشتیبانی"
           items={[
             {
@@ -603,20 +644,50 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
       )}
 
       <Card variant="default" padding="sm">
-        <div className="relative">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
-          <input
-            type="search"
-            aria-label="جست‌وجو"
-            value={query.get("q") ?? ""}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              activeTab === "tickets"
-                ? "جست‌وجوی موضوع یا نام فرستنده..."
-                : "جست‌وجوی نام، شماره همراه یا نقش..."
-            }
-            className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
-          />
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-44 flex-1">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
+            <input
+              type="search"
+              aria-label="جست‌وجو"
+              value={query.get("q") ?? ""}
+              onChange={(e) => setListFilter("q", e.target.value)}
+              placeholder={
+                activeTab === "tickets"
+                  ? "جست‌وجوی موضوع یا نام فرستنده..."
+                  : "جست‌وجوی نام، شماره همراه یا نقش..."
+              }
+              className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
+            />
+          </div>
+          {activeTab === "tickets" && (
+            <>
+              <select
+                aria-label="وضعیت تیکت"
+                value={statusFilter}
+                onChange={(event) =>
+                  setListFilter("status", event.target.value)
+                }
+                className="rounded-xl border px-3 py-2 text-sm"
+              >
+                <option value="">همهٔ وضعیت‌ها</option>
+                {Object.entries(ticketStatuses).map(([key, status]) => (
+                  <option key={key} value={key}>
+                    {status.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="ترتیب تیکت‌ها"
+                value={newestFirst ? "recent" : ""}
+                onChange={(event) => setListFilter("sort", event.target.value)}
+                className="rounded-xl border px-3 py-2 text-sm"
+              >
+                <option value="">اولویت رسیدگی</option>
+                <option value="recent">آخرین تغییر</option>
+              </select>
+            </>
+          )}
         </div>
       </Card>
 
@@ -643,70 +714,7 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
             icon={<CheckCircle2 className="h-6 w-6" />}
           />
         ) : (
-          <div className="space-y-3">
-            {filteredTickets.map((t) => (
-              <Card key={t.id} variant="default" className="space-y-3">
-                <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        to={`/support/tickets/${encodeURIComponent(t.id)}`}
-                        className="text-sm font-bold text-[#162F48] hover:underline"
-                      >
-                        {t.subject}
-                      </Link>
-                      <Badge
-                        variant={
-                          t.status === "OPEN"
-                            ? "warning"
-                            : t.status === "RESOLVED"
-                              ? "success"
-                              : "neutral"
-                        }
-                        size="sm"
-                      >
-                        {t.status === "OPEN"
-                          ? "در انتظار پاسخ"
-                          : t.status === "RESOLVED"
-                            ? "پاسخ‌داده‌شده"
-                            : "بسته‌شده"}
-                      </Badge>
-                    </div>
-                    <p className="rounded-xl border border-[#087674]/10 bg-[#EAF3FA]/50 p-3 text-xs leading-relaxed text-[#162F48]">
-                      {t.description}
-                    </p>
-                    {t.response && (
-                      <div className="rounded-xl border border-[#087674]/20 bg-[#087674]/10 p-2.5 text-xs text-[#162F48]">
-                        <strong>پاسخ پشتیبانی: </strong>
-                        {t.response}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#496479]">
-                      <span>
-                        ارسال‌کننده:{" "}
-                        {t.userFullName || t.user?.fullName || t.userId}
-                      </span>
-                      <span>·</span>
-                      <span dir="ltr" className="font-mono">
-                        {t.userPhone || t.user?.phoneNumber || "-"}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {new Date(t.createdAt).toLocaleDateString("fa-IR")}
-                      </span>
-                    </div>
-                  </div>
-                  <Link
-                    to={`/support/tickets/${encodeURIComponent(t.id)}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#087674] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    {t.response ? "مشاهده و ویرایش پاسخ" : "بررسی و پاسخ"}
-                  </Link>
-                </div>
-              </Card>
-            ))}
-          </div>
+          <TicketQueue tickets={filteredTickets} />
         )
       ) : filteredUsers.length === 0 ? (
         <EmptyState

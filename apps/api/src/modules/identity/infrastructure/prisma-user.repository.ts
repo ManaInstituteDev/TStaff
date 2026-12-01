@@ -228,6 +228,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
   async save(user: User): Promise<void> {
     const data = {
       applicantId: user.applicantId ?? null,
+      studyDocumentIds: [...user.studyDocumentIds],
       phoneNumber: user.phoneNumber,
       email: user.email ?? null,
       passwordHash: user.passwordHash ?? null,
@@ -293,6 +294,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
     }
   }
 
+  async updateAvatar(userId: string, avatarUrl: string | null): Promise<void> {
+    await this.prisma.profile.upsert({
+      where: { userId },
+      create: { userId, firstName: "", lastName: "", avatarUrl },
+      update: { avatarUrl },
+    });
+  }
+
   async saveApprovedApplicantWithSupervisor(input: {
     user: User;
     supervisorId: string;
@@ -318,6 +327,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       create: {
         id: user.id,
         applicantId: user.applicantId ?? null,
+        studyDocumentIds: [...user.studyDocumentIds],
         phoneNumber: user.phoneNumber,
         email: user.email ?? null,
         passwordHash: user.passwordHash ?? null,
@@ -556,6 +566,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
     return User.reconstitute({
       id: raw.id,
       applicantId: raw.applicantId,
+      studyDocumentIds: raw.studyDocumentIds,
       phoneNumber: raw.phoneNumber,
       email: raw.email,
       passwordHash: raw.passwordHash,
@@ -563,6 +574,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       isActive: raw.isActive,
       isMfaEnabled: raw.isMfaEnabled,
       fullName,
+      avatarUrl: raw.profile?.avatarUrl ?? null,
       role,
       roles: authorizedRoles,
       createdAt: raw.createdAt,

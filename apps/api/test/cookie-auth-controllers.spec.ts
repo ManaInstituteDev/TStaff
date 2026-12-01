@@ -13,6 +13,9 @@ import { ArchivalService } from "../src/modules/archival/application/archival.se
 import { ReportingController } from "../src/modules/reporting/presentation/reporting.controller.js";
 import { ReportingService } from "../src/modules/reporting/application/reporting.service.js";
 import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { AuthController } from "../src/modules/identity/presentation/auth.controller.js";
+import { IdentityService } from "../src/modules/identity/application/identity.service.js";
+import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
 
 const SESSION_USER_ID = "d0000000-0000-4000-8000-000000000001";
 const PEER_USER_ID = "d0000000-0000-4000-8000-000000000002";
@@ -20,6 +23,7 @@ const TARGET_ID = "d0000000-0000-4000-8000-000000000003";
 
 describe("Cookie-Session Controller Actor Resolution (No x-user-id header)", () => {
   let app: INestApplication;
+  const identityService = { updateAvatar: vi.fn(async () => undefined) };
 
   const messagingService = {
     getContacts: vi.fn(async () => []),
@@ -75,6 +79,7 @@ describe("Cookie-Session Controller Actor Resolution (No x-user-id header)", () 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [
+        AuthController,
         MessagingController,
         NotificationsController,
         SettingsController,
@@ -82,6 +87,7 @@ describe("Cookie-Session Controller Actor Resolution (No x-user-id header)", () 
         ReportingController,
       ],
       providers: [
+        { provide: IdentityService, useValue: identityService },
         { provide: MessagingService, useValue: messagingService },
         { provide: NotificationsService, useValue: notificationsService },
         { provide: SettingsService, useValue: settingsService },
@@ -93,6 +99,9 @@ describe("Cookie-Session Controller Actor Resolution (No x-user-id header)", () 
       .useValue({
         canActivate: (context: ExecutionContext) => {
           const req = context.switchToHttp().getRequest();
+          if (context.getClass() === AuthController && !req.headers.cookie) {
+            return new StageGuard().canActivate(context);
+          }
           req.user = {
             id: SESSION_USER_ID,
             stage: "INTERN",
@@ -106,11 +115,27 @@ describe("Cookie-Session Controller Actor Resolution (No x-user-id header)", () 
       .compile();
 
     app = moduleRef.createNestApplication();
+    app.useGlobalFilters(new ProblemDetailsFilter());
     await app.init();
   });
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("updates only the signed-in account avatar (FR-049, AT-01)", async () => {
+    const endpoint = request(app.getHttpServer());
+    const denied = await endpoint.post("/auth/avatar").send({ avatarUrl: null });
+    expect(denied.status).toBe(HttpStatus.UNAUTHORIZED);
+    const wrongOwner = await endpoint.post("/auth/avatar").set("Cookie", "tstaff_session=mock")
+      .send({ avatarUrl: null, userId: PEER_USER_ID });
+    expect(wrongOwner.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(identityService.updateAvatar).not.toHaveBeenCalled();
+
+    const response = await endpoint.post("/auth/avatar").set("Cookie", "tstaff_session=mock")
+      .set("x-user-id", PEER_USER_ID).send({ avatarUrl: null });
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(identityService.updateAvatar).toHaveBeenCalledWith(SESSION_USER_ID, null);
   });
 
   it("resolves user identity from request.user.id across all five controllers without x-user-id header", async () => {

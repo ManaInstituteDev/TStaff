@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { HelpCircle, Send } from "lucide-react";
+import { Headset, Send } from "lucide-react";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
@@ -48,14 +48,16 @@ export function SupportRequest({
 
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        icon={<HelpCircle size={17} />}
+      <button
+        type="button"
+        aria-label="درخواست پشتیبانی"
+        title="درخواست پشتیبانی"
+        aria-haspopup="dialog"
+        className="fixed bottom-5 left-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-[var(--forest)] text-white shadow-lg transition-colors hover:bg-[var(--forest-deep)] focus-visible:outline focus-visible:outline-offset-4"
         onClick={() => setShowSupportModal(true)}
       >
-        درخواست پشتیبانی
-      </Button>
+        <Headset size={25} aria-hidden="true" />
+      </button>
       {showSupportModal && (
         <Modal
           isOpen

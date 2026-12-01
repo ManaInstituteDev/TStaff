@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import type { DirectoryUserDto } from "@tstaff/contracts";
 import { ApplicantsService } from "../../applicants/application/applicants.service.js";
 import { ProvincialApplicantScope } from "../../applicants/application/provincial-applicant-scope.js";
@@ -37,6 +38,10 @@ function hasRole(account: ContactAccount, role: string) {
   return account.roles?.includes(role) || account.role === role;
 }
 
+function isTrainee(account: ContactAccount) {
+  return hasRole(account, "APPRENTICE") || hasRole(account, "INTERN");
+}
+
 function isStaff(account: ContactAccount) {
   return (
     hasRole(account, "TRACKING_DIRECTOR") ||
@@ -53,6 +58,8 @@ export class ProvincialMessagingPolicy {
       getById(id: string): Promise<ApplicantRecord>;
     },
     @Inject(ProvincialApplicantScope) private readonly scope: ContactScope,
+    @Optional() @Inject(AssignmentsService)
+    private readonly assignments?: Pick<AssignmentsService, "getSupervisorsForUser" | "isSupervisorAssignedToUser">,
   ) {}
 
   async canChat(
@@ -63,6 +70,18 @@ export class ProvincialMessagingPolicy {
       this.getAccount(firstId),
       this.getAccount(secondId),
     ]);
+    if (!first?.isActive || !second?.isActive || firstId === secondId) return false;
+    if (isTrainee(first) || isTrainee(second)) {
+      const [trainee, peer] = isTrainee(first) ? [first, second] : [second, first];
+      if (isTrainee(peer)) return false;
+      if (hasRole(peer, "SUPPORT_DIRECTOR")) return true;
+      if (hasRole(peer, "SCIENTIFIC_SUPERVISOR")) {
+        return await this.assignments?.isSupervisorAssignedToUser(trainee.id, peer.id) ?? false;
+      }
+      if (!hasRole(peer, "PROVINCIAL_DIRECTOR")) return false;
+      const applicant = await this.getApplicant(trainee.applicantId);
+      return applicant?.createdById === peer.id && await this.isRegisteredMember(peer.id, applicant);
+    }
     const firstIsProvincial = first && hasRole(first, "PROVINCIAL_DIRECTOR");
     const secondIsProvincial = second && hasRole(second, "PROVINCIAL_DIRECTOR");
     if (!firstIsProvincial && !secondIsProvincial) return undefined;
@@ -86,11 +105,25 @@ export class ProvincialMessagingPolicy {
     relatedIds: Set<string>,
   ): Promise<Set<string>> {
     const account = await this.getAccount(userId);
+    if (account && isTrainee(account)) {
+      const [applicant, supervisors] = await Promise.all([
+        this.getApplicant(account.applicantId),
+        this.assignments?.getSupervisorsForUser(userId) ?? [],
+      ]);
+      const managerId = applicant?.createdById;
+      const registrar = managerId && await this.isRegisteredMember(managerId, applicant) ? managerId : null;
+      const activeSupervisors = new Set(supervisors.filter((item) => !item.revokedAt).map(({ supervisorId }) => supervisorId));
+      return new Set(directory.filter((peer) =>
+        !isTrainee(peer) && (hasRole(peer, "SUPPORT_DIRECTOR") ||
+          (hasRole(peer, "SCIENTIFIC_SUPERVISOR") && activeSupervisors.has(peer.id)) ||
+          (hasRole(peer, "PROVINCIAL_DIRECTOR") && peer.id === registrar)),
+      ).map(({ id }) => id));
+    }
     const provincial = account && hasRole(account, "PROVINCIAL_DIRECTOR");
     if (provincial) {
       const records = await this.scope.list(userId);
-      const ids = records.flatMap(({ id, status }) =>
-        status === "APPROVED" ? [id] : [],
+      const ids = records.flatMap(({ id, status, createdById }) =>
+        status === "APPROVED" && createdById === userId ? [id] : [],
       );
       const members = await this.identity.getUsersByApplicantIds(ids);
       return new Set([
@@ -108,7 +141,9 @@ export class ProvincialMessagingPolicy {
           hasRole(peer, "PROVINCIAL_DIRECTOR")
             ? Boolean(account && isStaff(account)) ||
               (canMessageRegistrar && peer.id === managerId)
-            : relatedIds.has(peer.id),
+            : relatedIds.has(peer.id) && (!isTrainee(peer) || Boolean(account && (
+              hasRole(account, "SUPPORT_DIRECTOR") || hasRole(account, "SCIENTIFIC_SUPERVISOR")
+            ))),
         )
         .map(({ id }) => id),
     );

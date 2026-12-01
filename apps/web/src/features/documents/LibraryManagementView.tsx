@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Archive, Download, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import { Archive, Download, Plus, Search, Upload } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { LibraryDocumentDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
-import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
+import { Modal } from "../../shared/ui/Modal.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 
@@ -32,7 +32,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const [metadata, setMetadata] = useState<DocumentMetadata>(emptyMetadata);
   const [file, setFile] = useState<File | null>(null);
   const [versionDraft, setVersionDraft] = useState<(DocumentMetadata & { documentId: string; file: File | null }) | null>(null);
-  const [requiredAtPublish, setRequiredAtPublish] = useState<Record<string, boolean>>({});
+  const [createOpen, setCreateOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -73,6 +73,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
       await upload("/documents", file, metadata);
       setMetadata(emptyMetadata);
       setFile(null);
+      setCreateOpen(false);
       onNotify("success", "سند بارگذاری شد", "نسخه تا زمان انتشار در پیش‌نویس می‌ماند.");
     } catch (error) {
       onNotify("error", "بارگذاری سند انجام نشد", error instanceof Error ? error.message : undefined);
@@ -104,7 +105,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     setIsBusy(true);
     try {
       await apiClient.post(`/documents/${documentId}/versions/${versionId}/publish`, {
-        isRequired: requiredAtPublish[versionId] ?? true,
+        isRequired: true,
       });
       await loadDocuments();
       onNotify("success", "نسخه منتشر شد", "کاربران نسخه جاری را از کتابخانه دریافت می‌کنند.");
@@ -137,20 +138,24 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
 
   return (
     <section className="space-y-3" aria-label="کتابخانه منابع">
-      {!demoMode && (
-        <div className="space-y-3 border-b border-[var(--line)] pb-3">
-          <h2 className="text-sm font-bold">بارگذاری سند جدید</h2>
+      <Modal title="افزودن سند جدید" maxWidth="xl" isOpen={createOpen} onClose={() => {
+        if (!isBusy) {
+          setCreateOpen(false);
+          setFile(null);
+          setMetadata(emptyMetadata);
+        }
+      }}>
+          {demoMode && <p className="mb-3 text-sm text-[var(--muted)]">بارگذاری فایل در نسخهٔ متصل به سرور فعال است.</p>}
           <form onSubmit={(event) => void handleCreate(event)} className="grid gap-3 md:grid-cols-2">
             <MetadataFields metadata={metadata} onChange={setMetadata} />
             <FileField file={file} onChange={setFile} />
             <div className="flex justify-end md:col-span-2">
-              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={isBusy} disabled={!file}>
+              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={isBusy} disabled={!file || demoMode}>
                 بارگذاری پیش‌نویس
               </Button>
             </div>
           </form>
-        </div>
-      )}
+      </Modal>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1">
@@ -168,8 +173,8 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
             className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
           />
         </div>
-        <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={isLoading} onClick={() => void loadDocuments()}>
-          به‌روزرسانی
+        <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setCreateOpen(true)}>
+          افزودن سند جدید
         </Button>
       </div>
 
@@ -189,9 +194,10 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                     <h3 className="text-base font-bold text-[#162F48]">
                       {document.currentVersion?.title ?? document.versions[0]?.title ?? "سند بدون عنوان"}
                     </h3>
-                    {document.archivedAt ? <Badge variant="neutral" size="sm">بایگانی‌شده</Badge> : null}
                   </div>
-                  <p className="mt-1 text-xs text-[#496479]">{document.versions.length} نسخه ثبت‌شده</p>
+                  <p className="mt-1 text-xs text-[#496479]">
+                    {document.currentVersion?.fileName ?? document.versions[0]?.fileName}
+                  </p>
                 </div>
                 {!demoMode && !document.archivedAt && (
                   <div className="flex flex-wrap gap-2">
@@ -237,50 +243,20 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                 </form>
               )}
 
-              <div className="divide-y divide-[var(--line)]">
-                {document.versions.map((version) => (
-                  <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-sm text-[#162F48]">
-                        <span className="font-semibold">نسخه {version.version}</span>
-                        <Badge variant={version.status === "PUBLISHED" ? "success" : version.status === "DRAFT" ? "warning" : "neutral"} size="sm">
-                          {version.status === "PUBLISHED" ? "منتشرشده" : version.status === "DRAFT" ? "پیش‌نویس" : "نسخه پیشین"}
-                        </Badge>
-                        {version.status === "PUBLISHED" && (
-                          <Badge variant={version.isRequired ? "warning" : "neutral"} size="sm">
-                            {version.isRequired ? "الزامی" : "مرجع"}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-[#496479]">{version.fileName}</p>
-                    </div>
-                    {version.status === "DRAFT" && (
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-[11px] text-[#496479]">
-                          اسکن: {version.scanStatus === "AVAILABLE" ? "پاک" : version.scanStatus === "QUARANTINED" ? "در انتظار" : "ردشده"}
-                        </span>
-                        <label className="flex items-center gap-2 text-xs text-[#162F48]">
-                          <input
-                            type="checkbox"
-                            checked={requiredAtPublish[version.id] ?? true}
-                            onChange={(event) => setRequiredAtPublish((current) => ({ ...current, [version.id]: event.target.checked }))}
-                          />
-                          الزامی برای ارزیابی
-                        </label>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={version.scanStatus !== "AVAILABLE"}
-                          loading={isBusy}
-                          onClick={() => void publishVersion(document.id, version.id)}
-                        >
-                          انتشار
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {!demoMode && !document.archivedAt && document.versions.filter(({ status }) => status === "DRAFT").map((version) => (
+                <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-2">
+                  <p className="break-all text-xs text-[var(--muted)]">{version.fileName}</p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={version.scanStatus !== "AVAILABLE"}
+                    loading={isBusy}
+                    onClick={() => void publishVersion(document.id, version.id)}
+                  >
+                    {version.scanStatus === "AVAILABLE" ? "انتشار" : version.scanStatus === "QUARANTINED" ? "در انتظار اسکن" : "اسکن ناموفق"}
+                  </Button>
+                </div>
+              ))}
             </article>
           ))}
         </div>

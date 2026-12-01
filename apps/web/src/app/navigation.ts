@@ -3,6 +3,7 @@ import type { SystemRole } from "@tstaff/contracts";
 export interface NavigationItem {
   to: string;
   label: string;
+  relatedPaths?: string[];
 }
 
 export const ROLE_LABELS: Record<SystemRole, string> = {
@@ -24,11 +25,25 @@ const userItems: NavigationItem[] = [
   { to: "/messages", label: "گفت‌وگو" },
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
-  APPRENTICE: userItems,
+  APPRENTICE: [
+    { to: "/apprentice/dashboard", label: "داشبورد" },
+    { to: "/apprentice/study", label: "منابع آموزشی" },
+    { to: "/library", label: "کتابخانه" },
+    userItems[1]!,
+  ],
   INTERN: [{ to: "/projects", label: "پژوهش‌های من" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
-    { to: "/supervision/people", label: "افراد" },
+    {
+      to: "/supervision/people",
+      label: "افراد",
+      relatedPaths: [
+        "/supervision/users",
+        "/supervision/evaluations",
+        "/admissions",
+        "/projects",
+      ],
+    },
     { to: "/library", label: "کتابخانه" },
     { to: "/messages", label: "گفت‌وگو" },
   ],
@@ -64,6 +79,14 @@ export function getNavigation(role: SystemRole): NavigationItem[] {
 }
 export function getHomePath(role: SystemRole): string {
   return getNavigation(role)[0]?.to ?? "/";
+}
+export function isNavigationItemActive(
+  pathname: string,
+  item: NavigationItem,
+): boolean {
+  return [item.to, ...(item.relatedPaths ?? [])].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
 }
 const researchers: SystemRole[] = [
   "INTERN",
@@ -103,6 +126,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     pattern: /^\/resource-bank(?:\/[^/]+)?\/?$/,
     roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR"],
   },
+  { pattern: /^\/apprentice\/(?:dashboard|study)\/?$/, roles: ["APPRENTICE"] },
   {
     pattern: /^\/library(?:\/[^/]+)?\/?$/,
     roles: ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR"],

@@ -173,15 +173,17 @@ describe("Applicant allocation and admission (FR-001, FR-002, FR-056, AT-01, AT-
         "other-supervisor",
       ),
     ).rejects.toBeInstanceOf(ApplicantNotAssignedToReviewerError);
+    const studyDocumentIds = ["44444444-4444-4444-8444-444444444444"];
     const approved = await service.reviewDecision(
       draft.id,
-      { decision: "APPROVED" },
+      { decision: "APPROVED", studyDocumentIds },
       SUPERVISOR,
     );
     expect(approved.status).toBe("APPROVED");
     expect(approvedHookCalls).toHaveLength(1);
     expect(approvedHookCalls[0]).toMatchObject({
       initialSupervisorId: SUPERVISOR,
+      studyDocumentIds,
     });
   });
 

@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Download, FileText, RefreshCw, Search } from "lucide-react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BookOpen, Download, FileText } from "lucide-react";
+import { useParams } from "react-router-dom";
 import type { PublishedLibraryDocumentDto, StudyEvaluationStatus } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
+import { Modal } from "../../shared/ui/Modal.js";
 import { Card } from "../../shared/ui/Card.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { getStudyProgress } from "./study-progress.js";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 
 interface LibraryDocumentsViewProps {
   isApprentice: boolean;
@@ -21,10 +23,10 @@ interface LibraryDocumentsViewProps {
 
 export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isApprentice, onNotify }) => {
   const { documentId } = useParams();
-  const [query, setQuery] = useSearchParams();
   const [documents, setDocuments] = useState<PublishedLibraryDocumentDto[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<PublishedLibraryDocumentDto | null>(null);
   const [evaluation, setEvaluation] = useState<StudyEvaluationStatus | null>(null);
+  const [studyDialog, setStudyDialog] = useState(false);
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,13 +34,12 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const [busyVersionId, setBusyVersionId] = useState<string | null>(null);
 
   const progress = useMemo(() => getStudyProgress(documents), [documents]);
-  const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setLoadError(null);
+  const loadData = useCallback(async (background = false) => {
+    if (!background) setIsLoading(true);
+    if (!background) setLoadError(null);
     try {
-      const list = await apiClient.get<PublishedLibraryDocumentDto[]>("/documents");
+      const list = await apiClient.get<PublishedLibraryDocumentDto[]>(isApprentice ? "/users/study-documents" : "/documents");
       setDocuments(list);
       if (documentId) {
         const fromList = list.find((item) => item.id === documentId);
@@ -50,25 +51,30 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       } else {
         setSelectedDoc(null);
       }
+      setLoadError(null);
     } catch (error) {
+      if (background) return;
       const message = error instanceof Error ? error.message : "دریافت منابع آموزشی ناموفق بود.";
       setLoadError(message);
       setDocuments([]);
       setSelectedDoc(null);
       onNotify("error", "کتابخانه منابع بارگذاری نشد", message);
     } finally {
-      setIsLoading(false);
+      if (!background) setIsLoading(false);
     }
-  }, [documentId, onNotify]);
+  }, [documentId, isApprentice, onNotify]);
 
-  const loadEvaluation = useCallback(async () => {
+  const loadEvaluation = useCallback(async (background = false) => {
     if (!isApprentice) return;
     try {
       setEvaluation(await apiClient.get<StudyEvaluationStatus | null>("/users/study-evaluations/my-status"));
     } catch {
-      setEvaluation(null);
+      if (!background) setEvaluation(null);
     }
   }, [isApprentice]);
+
+  useAutoRefresh(() => Promise.all([loadData(true), loadEvaluation(true)]),
+    !documentId && !isLoading && !isSubmitting && !studyDialog);
 
   useEffect(() => {
     void loadData();
@@ -105,6 +111,8 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       setEvaluation(result);
+      setStudyDialog(false);
+      setNotes("");
       onNotify("success", "درخواست ارزیابی ثبت شد", "مدیران علمی منتسب نسخه‌های مطالعه‌شده را در کارتابل می‌بینند.");
     } catch (error) {
       onNotify("error", "ارسال درخواست ارزیابی انجام نشد", error instanceof Error ? error.message : undefined);
@@ -177,152 +185,77 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
     );
   }
 
-  const filteredDocuments = documents.filter((doc) =>
-    !searchTerm ||
-    `${doc.currentVersion.title} ${doc.currentVersion.category} ${doc.currentVersion.description}`
-      .toLowerCase()
-      .includes(searchTerm),
-  );
+  const unread = documents.filter(({ currentVersion }) => !currentVersion.isRead);
+  const pending = evaluation?.status === "PENDING";
+  const approved = evaluation?.status === "APPROVED";
+
+  async function confirmStudy() {
+    setIsSubmitting(true);
+    try {
+      for (const { id, currentVersion } of unread) {
+        await apiClient.post(`/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(currentVersion.id)}/read`);
+      }
+      setStudyDialog(false);
+      onNotify("success", "مطالعهٔ اسناد ثبت شد");
+    } catch (error) {
+      onNotify("error", "ثبت مطالعه کامل نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      await loadData();
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <section className="space-y-5" aria-labelledby="library-title">
-      <PageHeader
-        title={
-          <span id="library-title" className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-[#087674]" />
-            منابع آموزشی
-          </span>
-        }
-        subtitle="نسخه جاری اسناد منتشرشده و پاک‌اسکن‌شده"
-        actions={
-          <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} onClick={() => void loadData()} loading={isLoading}>
-            به‌روزرسانی
-          </Button>
-        }
-      />
-
-      {isApprentice && (
-        <Card variant="elevated" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-[#162F48]">پیشرفت مطالعه برای ارزیابی ارتقا</h2>
-              <p className="mt-1 text-xs text-[#496479]">
-                {progress.requiredCount > 0
-                  ? `${progress.readRequiredCount.toLocaleString("fa-IR")} از ${progress.requiredCount.toLocaleString("fa-IR")} سند الزامیِ نسخه جاری مطالعه شده است.`
-                  : "مدیر علمی هنوز سند الزامی برای ارزیابی منتشر نکرده است."}
-              </p>
-            </div>
-            <Badge variant={progress.canRequestEvaluation ? "success" : "neutral"} size="sm">
-              {progress.requiredCount > 0 ? `${Math.round((progress.readRequiredCount / progress.requiredCount) * 100)}٪` : "بدون سند الزامی"}
-            </Badge>
-          </div>
-          {progress.requiredCount > 0 && (
-            <progress className="workspace-progress" aria-label="پیشرفت مطالعه اسناد الزامی" max={progress.requiredCount} value={progress.readRequiredCount} />
-          )}
-          {evaluation && (
-            <div className="rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/70 p-3 text-xs text-[#162F48]">
-              <div className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="h-4 w-4 text-[#087674]" />
-                {evaluation.status === "PENDING" && "درخواست ارزیابی در کارتابل مدیران علمی است."}
-                {evaluation.status === "APPROVED" && "درخواست تأیید شده است."}
-                {evaluation.status === "REVISION_REQUIRED" && "مدیر علمی مطالعه یا بازبینی بیشتری خواسته است."}
-              </div>
-              {evaluation.feedback && <p className="mt-2 text-[#3D576C]">{evaluation.feedback}</p>}
-            </div>
-          )}
-          {evaluation?.status !== "PENDING" && evaluation?.status !== "APPROVED" && (
-            <div className="space-y-3">
-              <label className="block text-xs font-medium text-[#162F48]">
-                یادداشت برای مدیر علمی (اختیاری)
-                <textarea
-                  dir="rtl"
-                  rows={2}
-                  maxLength={2000}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-xs text-[#162F48] focus:border-[#087674] focus:outline-none"
-                />
-              </label>
-              <Button variant="primary" disabled={!progress.canRequestEvaluation} loading={isSubmitting} onClick={() => void submitEvaluation()}>
-                مطالعه کردم و درخواست ارزیابی می‌دهم
-              </Button>
-            </div>
-          )}
-        </Card>
-      )}
-
-      <Card variant="default" padding="sm">
-        <div className="relative">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
-          <input
-            type="search"
-            aria-label="جست‌وجوی اسناد کتابخانه"
-            placeholder="جست‌وجو بر اساس عنوان، دسته‌بندی یا توضیح..."
-            value={query.get("q") ?? ""}
-            onChange={(event) => {
-              const next = new URLSearchParams(query);
-              event.target.value ? next.set("q", event.target.value) : next.delete("q");
-              setQuery(next, { replace: true });
-            }}
-            className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
-          />
-        </div>
-      </Card>
-
+      <PageHeader title={<span id="library-title" className="flex items-center gap-2"><BookOpen size={20} aria-hidden="true" />{isApprentice ? "منابع آموزشی" : "کتابخانه"}</span>} />
       {isLoading ? (
         <LoadingState message="در حال دریافت منابع..." />
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadData()} />
-      ) : filteredDocuments.length === 0 ? (
-        <EmptyState
-          title="سندی برای نمایش یافت نشد"
-          description="هنوز سندی منتشر نشده است یا با فیلتر جست‌وجو تطابق ندارد."
-          icon={<FileText className="h-6 w-6" />}
-        />
+      ) : documents.length === 0 ? (
+        <EmptyState title="هنوز سندی منتشر نشده است" icon={<FileText size={24} />} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filteredDocuments.map((document) => {
-            const version = document.currentVersion;
-            return (
-              <Card key={document.id} variant="default" className="flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-[#087674]">{version.category}</span>
-                    <h3 className="text-base font-bold text-[#162F48]">
-                      <Link to={`/library/${encodeURIComponent(document.id)}`} className="hover:underline">
-                        {version.title}
-                      </Link>
-                    </h3>
-                    <p className="text-xs leading-relaxed text-[#496479]">{version.description}</p>
-                  </div>
-                  <Badge variant={version.isRead ? "success" : version.isRequired ? "warning" : "neutral"} size="sm">
-                    {version.isRead ? "مطالعه‌شده" : version.isRequired ? "الزامی" : "مرجع"}
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#087674]/10 pt-3">
-                  <span className="text-[11px] text-[#50677A]">نسخه {version.version} · {version.fileName}</span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/library/${encodeURIComponent(document.id)}`}
-                      className="rounded-xl border border-[#087674]/20 px-2.5 py-1.5 text-xs font-semibold text-[#162F48] hover:bg-[#EAF3FA]"
-                    >
-                      جزئیات
-                    </Link>
-                    <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void download(document)}>
-                      دریافت
-                    </Button>
-                    {isApprentice && !version.isRead && (
-                      <Button variant="primary" size="sm" loading={busyVersionId === version.id} onClick={() => void markRead(document)}>
-                        مطالعه کردم
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <Card variant="default" title="اسناد منتشرشده" action={isApprentice && (
+          pending || approved ? <Button variant="primary" size="sm" disabled>{pending ? "در انتظار بررسی" : "بررسی تأیید شد"}</Button>
+          : (unread.length > 0 || progress.canRequestEvaluation) && (
+            <Button variant="primary" size="sm" onClick={() => setStudyDialog(true)}>
+              {unread.length > 0 ? "مطالعه شد" : "درخواست بررسی"}
+            </Button>
+          )
+        )}>
+          <table className="w-full text-start text-sm">
+            <thead><tr><th scope="col" className="p-3 text-start">عنوان</th><th scope="col" className="p-3 text-end">فایل</th></tr></thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {documents.map((document) => (
+                <tr key={document.id}>
+                  <th scope="row" className="p-3 text-start">{document.currentVersion.title}</th>
+                  <td className="p-3 text-end">
+                    <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} />} onClick={() => void download(document)}>دریافت فایل</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {isApprentice && evaluation?.status === "REVISION_REQUIRED" && evaluation.feedback && (
+            <p className="mt-4 text-sm text-[var(--muted)]">{evaluation.feedback}</p>
+          )}
+        </Card>
       )}
+      <Modal isOpen={studyDialog} onClose={() => { if (!isSubmitting) setStudyDialog(false); }} title={unread.length > 0 ? "ثبت مطالعه" : "درخواست بررسی"} maxWidth="sm">
+        <div className="space-y-4">
+          {unread.length > 0 ? (
+            <p>با تأیید، مطالعهٔ نسخهٔ فعلی همهٔ اسناد این فهرست ثبت می‌شود.</p>
+          ) : (
+            <label className="block text-sm">
+              یادداشت برای مدیر علمی (اختیاری)
+              <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} rows={3} className="mt-2 w-full rounded-xl border p-3" />
+            </label>
+          )}
+          <Button variant="primary" loading={isSubmitting} onClick={() => void (unread.length > 0 ? confirmStudy() : submitEvaluation())}>
+            {unread.length > 0 ? "تأیید مطالعه" : "ارسال درخواست"}
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 };

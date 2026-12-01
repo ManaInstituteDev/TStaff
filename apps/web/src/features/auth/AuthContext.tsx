@@ -14,6 +14,7 @@ interface AuthContextType {
   logout: () => void;
   setStage: (stage: UserStage) => void;
   setUser: (user: CurrentUser | null) => void;
+  updateAvatar: (userId: string, avatarUrl: string | null) => void;
   chooseRole: (role: CurrentUser["role"]) => void;
 }
 
@@ -117,8 +118,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentUser((user) => user ? { ...user, stage } : null);
   };
 
+  const updateAvatar = (userId: string, avatarUrl: string | null) => {
+    setCurrentUser((user) => user?.id === userId ? { ...user, avatarUrl } : user);
+  };
+
   return (
-    <AuthContext.Provider value={{ currentUser, isAuthenticated: !!currentUser, isLoading, requiresRoleSelection, loggedOutExplicitly, login, loginDemo, logout, setStage, setUser: setCurrentUser, chooseRole }}>
+    <AuthContext.Provider value={{ currentUser, isAuthenticated: !!currentUser, isLoading, requiresRoleSelection, loggedOutExplicitly, login, loginDemo, logout, setStage, setUser: setCurrentUser, chooseRole, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   );

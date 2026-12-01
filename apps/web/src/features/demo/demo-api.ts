@@ -1,4 +1,4 @@
-import { CreateApplicantDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
+import { CreateApplicantDtoSchema, ProfileAvatarDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
@@ -43,6 +43,9 @@ import {
   getDemoResearchCase,
   getDemoResearchCases,
   getDemoSession,
+  requireDemoSession,
+  readDemoState,
+  updateDemoState,
   getDemoStageSubmissions,
   getDemoStudyEvaluation,
   getDemoSupervisorReviews,
@@ -92,6 +95,15 @@ export async function requestDemo<T>(
 
   if (method === "GET" && path === "/auth/session") {
     result = { user: getDemoSession() };
+  } else if (method === "POST" && path === "/auth/avatar") {
+    const { avatarUrl } = ProfileAvatarDtoSchema.parse(body);
+    result = updateDemoState((state) => {
+      const user = requireDemoSession(state);
+      return {
+        state: { ...state, users: state.users.map((item) => item.id === user.id ? { ...item, avatarUrl } : item) },
+        result: { avatarUrl },
+      };
+    });
   } else if (method === "POST" && path === "/demo/login") {
     result = { user: loginDemoPersona(String(body.personaId ?? "")) };
   } else if (method === "POST" && path === "/auth/logout") {
@@ -99,6 +111,9 @@ export async function requestDemo<T>(
     result = {};
   } else if (method === "GET" && path === "/documents") {
     result = getDemoPublishedDocuments();
+  } else if (method === "GET" && path === "/users/study-documents") {
+    if (requireDemoSession(readDemoState()).role !== "APPRENTICE") throw new Error("منابع مطالعه فقط برای کارآموز است.");
+    result = getDemoPublishedDocuments().filter(({ currentVersion }) => currentVersion.isRequired);
   } else if (method === "GET" && path === "/documents/management") {
     result = getDemoManagedDocuments();
   } else if (

@@ -9,11 +9,12 @@ export interface MetricItem {
   to?: string;
 }
 
-export const MetricStrip: React.FC<{ label: string; items: MetricItem[] }> = ({
-  label,
-  items,
-}) => (
-  <section aria-label={label} className="metric-strip">
+export const MetricStrip: React.FC<{
+  label: string;
+  items: MetricItem[];
+  className?: string;
+}> = ({ label, items, className = "" }) => (
+  <section aria-label={label} className={`metric-strip ${className}`}>
     {items.map((item) => {
       const content = (
         <>

@@ -1,111 +1,224 @@
-import { useCallback, useEffect, useState } from "react";
-import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
-import { apiClient } from "../../shared/api-client.js";
-import type { ApplicantItem } from "../../shared/types.js";
-import { useAuth } from "../auth/AuthContext.js";
-import { ActionList } from "../../shared/ui/ActionList.js";
-import { MetricStrip } from "../../shared/ui/MetricStrip.js";
-import { Card } from "../../shared/ui/Card.js";
+import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
+import { Link } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { useScientificDashboard } from "./ScientificDashboardContext.js";
+import {
+  dashboardNumber,
+  formatDashboardFollowUp,
+  type ScientificDashboardData,
+} from "./scientific-dashboard.js";
+import "./scientific-dashboard.css";
 
-type Notice = (
-  type: "success" | "error" | "info" | "warning",
-  title: string,
-  message?: string,
-) => void;
-export function ScientificSupervisorDashboard({
-  onNotify,
-}: {
-  onNotify: Notice;
-}) {
-  const [users, setUsers] = useState<SupervisorWorkspaceUser[]>([]);
-  const [admissions, setAdmissions] = useState<ApplicantItem[]>([]);
-  const { currentUser } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [data, applicantData] = await Promise.all([
-        apiClient.get<{ users: SupervisorWorkspaceUser[] }>(
-          "/scientific-supervisors/me/workspace",
-        ),
-        apiClient.get<ApplicantItem[]>("/applicants"),
-      ]);
-      setUsers(data.users);
-      setAdmissions(
-        applicantData.filter(
-          (item) =>
-            item.initialSupervisorId === currentUser?.id &&
-            ["PENDING", "REOPEN_REQUESTED", "IN_REVIEW"].includes(item.status),
-        ),
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "دریافت آمار ناموفق بود.";
-      setError(message);
-      onNotify("error", "داشبورد بارگذاری نشد", message);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentUser?.id, onNotify]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  const interns = users.filter((user) => user.stage === "INTERN");
-  const apprentices = users.filter((user) => user.stage === "APPRENTICE");
+function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
   return (
-    <div className="space-y-5">
-      {loading ? (
-        <LoadingState message="در حال دریافت آمار و کارهای نیازمند اقدام..." />
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void load()} />
+    <section
+      className="scientific-dashboard__card scientific-dashboard__queue"
+      aria-label="کارتابل مدیریت"
+    >
+      <header className="scientific-dashboard__heading">
+        <h2>کارتابل مدیریت</h2>
+        <p>افراد نیازمند اقدام</p>
+      </header>
+      {rows.length ? (
+        <div className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">عضو</th>
+                <th scope="col">سمت</th>
+                <th scope="col">اقدام‌های مورد نیاز</th>
+                <th scope="col">تاریخ پیگیری</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 8).map((row) => {
+                const date = formatDashboardFollowUp(row.date);
+                return (
+                  <tr key={row.to}>
+                    <th scope="row">
+                      <Link
+                        className="scientific-dashboard__member"
+                        to={row.to}
+                      >
+                        <ProfileAvatar />
+                        <span>
+                          <strong>{row.name}</strong>
+                          <bdi>{row.phoneNumber}</bdi>
+                        </span>
+                      </Link>
+                    </th>
+                    <td>{row.group}</td>
+                    <td>
+                      <span className="scientific-dashboard__count">
+                        {dashboardNumber.format(row.count)}
+                      </span>
+                    </td>
+                    <td>
+                      {date && row.date ? (
+                        <time dateTime={row.date}>{date}</time>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <>
-          <Card
-            variant="default"
-            padding="none"
-            className="supervisor-dashboard-metrics"
-          >
-            <MetricStrip
-              label="آمار مدیر علمی"
-              items={[
-                { label: "پژوهشگران", value: interns.length },
-                { label: "کارآموزان", value: apprentices.length },
-                {
-                  label: "افراد نیازمند اقدام",
-                  value: users.filter((user) => user.pendingCount > 0).length,
-                  tone: "warning",
-                },
-                {
-                  label: "پذیرش نیازمند اقدام",
-                  value: admissions.length,
-                  tone: admissions.length ? "warning" : "default",
-                },
-              ]}
+        <p className="scientific-dashboard__empty">
+          موردی برای رسیدگی وجود ندارد.
+        </p>
+      )}
+      {rows.length > 8 && (
+        <Link className="scientific-dashboard__more" to="/supervision/people">
+          مشاهدهٔ همهٔ افراد
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function ResearchChart({
+  research,
+  researchTotal,
+}: Pick<ScientificDashboardData, "research" | "researchTotal">) {
+  let end = 0;
+  const stops = research
+    .filter(({ count }) => count > 0)
+    .map(({ color, count }) => {
+      const start = end;
+      end += (count / researchTotal) * 100;
+      return `${color} ${start}% ${end}%`;
+    });
+
+  return (
+    <section className="scientific-dashboard__card" aria-label="آمار پژوهش‌ها">
+      <header className="scientific-dashboard__heading">
+        <h2>آمار پژوهش‌ها</h2>
+        <p>
+          {researchTotal
+            ? "پژوهش‌های تحت داوری شما"
+            : "هنوز پژوهشی در کارتابل شما نیست."}
+        </p>
+      </header>
+      <div
+        className="scientific-dashboard__ring"
+        style={
+          stops.length
+            ? { background: `conic-gradient(${stops.join(", ")})` }
+            : undefined
+        }
+      >
+        <span aria-label={`${dashboardNumber.format(researchTotal)} پژوهش`}>
+          {dashboardNumber.format(researchTotal)}
+        </span>
+      </div>
+      {researchTotal > 0 && (
+        <ul className="scientific-dashboard__legend">
+          {research
+            .filter(({ count }) => count > 0)
+            .map(({ key, label, count, color }) => (
+              <li key={key}>
+                <span
+                  className="scientific-dashboard__dot"
+                  style={{ backgroundColor: color }}
+                />
+                {label} <strong>{dashboardNumber.format(count)}</strong>
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
+  const step = Math.max(
+    1,
+    Math.ceil(Math.max(...groups.map(({ total }) => total)) / 4),
+  );
+  const scale = step * 4;
+
+  return (
+    <section className="scientific-dashboard__card" aria-label="آمار افراد">
+      <header className="scientific-dashboard__heading">
+        <h2>آمار افراد</h2>
+      </header>
+      <div className="scientific-dashboard__plot">
+        <div className="scientific-dashboard__ticks" aria-hidden="true">
+          {[scale, step * 3, step * 2, step, 0].map((tick) => (
+            <span key={tick}>{dashboardNumber.format(tick)}</span>
+          ))}
+        </div>
+        <ul className="scientific-dashboard__bars">
+          {groups.map(({ label, total, pending }) => (
+            <li
+              key={label}
+              title={`${label}، ${dashboardNumber.format(total)} نفر، ${dashboardNumber.format(pending)} نیازمند اقدام`}
+            >
+              <div
+                className="scientific-dashboard__bar-track"
+                aria-hidden="true"
+              >
+                <div
+                  className="scientific-dashboard__bar"
+                  style={{ height: `${(total / scale) * 100}%` }}
+                >
+                  <span
+                    style={{
+                      height: `${(total ? pending / total : 0) * 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <span>{label}</span>
+              <span className="sr-only">
+                ، {dashboardNumber.format(total)} نفر،{" "}
+                {dashboardNumber.format(pending)} نیازمند اقدام
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="scientific-dashboard__legend">
+        <span>
+          <i className="scientific-dashboard__dot" /> سایر افراد
+        </span>
+        <span>
+          <i className="scientific-dashboard__dot scientific-dashboard__dot--pending" />{" "}
+          نیازمند اقدام
+        </span>
+      </div>
+    </section>
+  );
+}
+
+export function ScientificSupervisorDashboard() {
+  const dashboard = useScientificDashboard();
+  if (!dashboard) return null;
+  const { state, retry } = dashboard;
+
+  return (
+    <div className="scientific-dashboard">
+      <DailyCalendar title="داشبورد مدیر علمی" />
+      {state.status === "loading" ? (
+        <LoadingState message="در حال دریافت آمار و کارهای نیازمند اقدام…" />
+      ) : state.status === "error" ? (
+        <ErrorState message={state.message} onRetry={retry} />
+      ) : (
+        <div className="scientific-dashboard__panels">
+          <WorkQueue rows={state.data.rows} />
+          <div className="scientific-dashboard__charts">
+            <ResearchChart
+              research={state.data.research}
+              researchTotal={state.data.researchTotal}
             />
-          </Card>
-          <ActionList
-            title="کارهای نیازمند اقدام"
-            empty="موردی برای رسیدگی وجود ندارد."
-            items={[
-              ...admissions.map((item) => ({
-                to: `/admissions/${encodeURIComponent(item.id)}`,
-                title: item.fullName,
-                detail: "پروندهٔ پذیرش علمی",
-              })),
-              ...users
-                .filter((user) => user.pendingCount > 0)
-                .slice(0, 5)
-                .map((user) => ({
-                  to: `/supervision/users/${encodeURIComponent(user.id)}`,
-                  title: user.fullName,
-                  detail: `${user.pendingCount.toLocaleString("fa-IR")} درخواست`,
-                })),
-            ].slice(0, 8)}
-          />
-        </>
+            <PeopleChart groups={state.data.groups} />
+          </div>
+        </div>
       )}
     </div>
   );

@@ -49,6 +49,15 @@ class InMemoryUserRepository implements UserRepositoryPort {
     this.users.set(user.id, user);
   }
 
+  async updateAvatar(id: string, avatarUrl: string | null): Promise<void> {
+    const user = this.users.get(id);
+    if (user) this.users.set(id, User.reconstitute({
+      ...user.toJSON(), avatarUrl, passwordHash: user.passwordHash,
+      isMfaEnabled: user.isMfaEnabled,
+      createdAt: user.createdAt, updatedAt: user.updatedAt,
+    }));
+  }
+
   async createStudyEvaluation(
     userId: string,
     notes?: string,

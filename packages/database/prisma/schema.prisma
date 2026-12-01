@@ -80,6 +80,7 @@ model AdmissionReview {
 model User {
   id           String    @id @default(uuid())
   applicantId  String?   @unique @map("applicant_id") // Created ONLY after admission approval
+  studyDocumentIds String[] @default([]) @map("study_document_ids")
   phoneNumber  String    @unique @map("phone_number")
   email        String?   @unique
   passwordHash String?   @map("password_hash")

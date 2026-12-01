@@ -10,6 +10,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ApplicantActivity } from "./ApplicantActivity.js";
@@ -35,11 +36,13 @@ const STATUS_BADGES: Record<
   REOPEN_REQUESTED: { label: "درخواست بازگشایی", variant: "info" },
 };
 
-export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?: boolean }> = ({
+export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?: boolean; embeddedApplicantId?: string }> = ({
   onNotify,
   provincialPerson = false,
+  embeddedApplicantId,
 }) => {
-  const { applicantId } = useParams();
+  const params = useParams();
+  const applicantId = embeddedApplicantId ?? params.applicantId;
   const { currentUser } = useAuth();
   const demoMode = isDemoMode();
   const canProvinceAct =
@@ -58,6 +61,8 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
   const [decisionOpen, setDecisionOpen] = useState<
     "APPROVED" | "REJECTED" | null
   >(null);
+  const [studyDocumentIds, setStudyDocumentIds] = useState<string[]>([]);
+  useEffect(() => { setStudyDocumentIds([]); }, [decisionOpen]);
   const [decisionReason, setDecisionReason] = useState("");
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
@@ -137,6 +142,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         `/applicants/${encodeURIComponent(applicant.id)}/decisions`,
         {
           decision: decisionOpen,
+          ...(decisionOpen === "APPROVED" ? { studyDocumentIds } : {}),
           reason: reasonText,
         },
       );
@@ -190,14 +196,14 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
   if (error || !applicant) {
     return (
       <div className="space-y-4">
-        <PageHeader
+        {!embeddedApplicantId && <PageHeader
           title="جزئیات متقاضی"
           breadcrumbs={provincialPerson ? undefined : [
             { label: "پذیرش متقاضیان", to: "/admissions" },
             { label: "جزئیات" },
           ]}
           backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
-        />
+        />}
         <ErrorState
           message={error ?? "پرونده یافت نشد یا دسترسی ندارید."}
           onRetry={() => void load()}
@@ -220,7 +226,12 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      {embeddedApplicantId ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">{applicant.fullName}</h2>
+          <Badge variant={badge.variant} dot>{badge.label}</Badge>
+        </div>
+      ) : <PageHeader
         title={applicant.fullName}
         subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age} سال`}
         breadcrumbs={provincialPerson ? undefined : [
@@ -233,7 +244,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             {badge.label}
           </Badge>
         }
-      />
+      />}
 
       <Card variant="default" className="space-y-4">
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -368,6 +379,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         }
       >
         <form onSubmit={submitDecision} className="space-y-4 text-right">
+          {decisionOpen === "APPROVED" && <StudyDocumentSelection selected={studyDocumentIds} onChange={setStudyDocumentIds} />}
           <label className="block text-xs font-medium text-[#162F48]">
             {decisionOpen === "REJECTED"
               ? "دلیل رد پرونده (الزامی)"
@@ -391,6 +403,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             <Button
               type="submit"
               variant={decisionOpen === "REJECTED" ? "danger" : "primary"}
+                disabled={decisionOpen === "APPROVED" && studyDocumentIds.length === 0}
               loading={busy}
             >
               ثبت تصمیم

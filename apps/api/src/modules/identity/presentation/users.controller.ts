@@ -81,6 +81,12 @@ export class UsersController {
   }
 
   // Apprentice Study Evaluation Endpoints
+  @Get("study-documents")
+  @RequireRoles("APPRENTICE")
+  async listStudyDocuments(@Req() request: any) {
+    return this.identityService.getAssignedStudyDocuments(request.user.id);
+  }
+
   @Post("study-evaluations/request")
   @RequireStage("APPRENTICE")
   @HttpCode(HttpStatus.CREATED)

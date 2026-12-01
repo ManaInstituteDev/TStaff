@@ -3,6 +3,7 @@ import {
   Inject,
   Optional,
   ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -110,6 +111,7 @@ export class IdentityService {
     initialPassword?: string;
     initialSupervisorId?: string | null;
     assignedById?: string;
+    studyDocumentIds?: string[] | undefined;
   }): Promise<User> {
     if (!applicant.initialSupervisorId)
       throw new InvalidApprovedApplicantSupervisorError();
@@ -122,6 +124,13 @@ export class IdentityService {
       throw new InvalidApprovedApplicantSupervisorError();
     }
     const existing = await this.userRepo.findByApplicantId(applicant.id);
+    if (!existing && applicant.studyDocumentIds?.length) {
+      if (!this.documentsService) throw new Error("DocumentsService is required for study assignments");
+      const available = new Set((await this.documentsService.listPublished(applicant.initialSupervisorId)).map(({ id }) => id));
+      if (applicant.studyDocumentIds.some((id) => !available.has(id))) {
+        throw new BadRequestException("فقط اسناد منتشرشده و آمادهٔ دریافت را می‌توان انتخاب کرد.");
+      }
+    }
     const defaultPassword =
       applicant.initialPassword ||
       process.env.DEFAULT_APPLICANT_PASSWORD ||
@@ -134,6 +143,7 @@ export class IdentityService {
       User.create({
         id: crypto.randomUUID(),
         applicantId: applicant.id,
+        studyDocumentIds: applicant.studyDocumentIds,
         phoneNumber: applicant.phoneNumber,
         fullName: applicant.fullName,
         initialPasswordHash: passwordHash,
@@ -205,6 +215,17 @@ export class IdentityService {
     await this.userRepo.revokeSession(
       createHash("sha256").update(token).digest("hex"),
     );
+  }
+
+  async updateAvatar(userId: string, avatarUrl: string | null): Promise<void> {
+    await this.userRepo.updateAvatar(userId, avatarUrl);
+    await this.auditService?.recordEvent({
+      aggregateType: "User",
+      aggregateId: userId,
+      action: "USER_PROFILE_AVATAR_UPDATED",
+      actorId: userId,
+      payload: { hasAvatar: avatarUrl !== null },
+    });
   }
 
   /**
@@ -333,7 +354,7 @@ export class IdentityService {
     if (user.stage !== "APPRENTICE") throw new UserAlreadyPromotedError(userId);
     if (!this.documentsService)
       throw new Error("DocumentsService is required for study evaluation");
-    const studySnapshot = await this.documentsService.getStudySnapshot(userId);
+    const studySnapshot = await this.documentsService.getStudySnapshot(userId, user.studyDocumentIds);
     return this.userRepo.createStudyEvaluation(
       userId,
       notes,
@@ -355,6 +376,15 @@ export class IdentityService {
 
   async getStudyEvaluationForUser(userId: string) {
     return this.userRepo.getStudyEvaluationByUserId(userId);
+  }
+
+  async getAssignedStudyDocuments(userId: string) {
+    const user = await this.getById(userId);
+    if (!this.documentsService) throw new Error("DocumentsService is required for study assignments");
+    const ids = new Set(user.studyDocumentIds);
+    return (await this.documentsService.listPublished(userId))
+      .filter(({ id, currentVersion }) => ids.size ? ids.has(id) : currentVersion.isRequired)
+      .map((document) => ({ ...document, currentVersion: { ...document.currentVersion, isRequired: true } }));
   }
 
   async decideStudyEvaluation(

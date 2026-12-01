@@ -101,24 +101,27 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
     // Seed director and supervisors
     mocks.users.set(
       provincialDirectorId,
-      User.create({
-        id: provincialDirectorId,
-        phoneNumber: "09120000001",
-      }).promoteToIntern(),
+      User.reconstitute({
+        ...User.create({ id: provincialDirectorId, phoneNumber: "09120000001" }).promoteToIntern().toJSON(),
+        role: "PROVINCIAL_DIRECTOR",
+        roles: ["PROVINCIAL_DIRECTOR"],
+      }),
     );
     mocks.users.set(
       mainSupervisorId,
-      User.create({
-        id: mainSupervisorId,
-        phoneNumber: "09120000002",
-      }).promoteToIntern(),
+      User.reconstitute({
+        ...User.create({ id: mainSupervisorId, phoneNumber: "09120000002" }).promoteToIntern().toJSON(),
+        role: "SCIENTIFIC_SUPERVISOR",
+        roles: ["SCIENTIFIC_SUPERVISOR"],
+      }),
     );
     mocks.users.set(
       collabSupervisorId,
-      User.create({
-        id: collabSupervisorId,
-        phoneNumber: "09120000003",
-      }).promoteToIntern(),
+      User.reconstitute({
+        ...User.create({ id: collabSupervisorId, phoneNumber: "09120000003" }).promoteToIntern().toJSON(),
+        role: "SCIENTIFIC_SUPERVISOR",
+        roles: ["SCIENTIFIC_SUPERVISOR"],
+      }),
     );
 
     const moduleRef = await Test.createTestingModule({
@@ -928,6 +931,12 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
   });
 
   it("Flow 5: 1:1 Direct Chat Restrictions & Security (FR-024, FR-030, AT-10, BR-16)", async () => {
+    const unrelated = await request(app.getHttpServer())
+      .post("/conversations")
+      .set("x-user-stage", "INTERN")
+      .set("x-user-id", internUserId)
+      .send({ participantId: collabSupervisorId, type: "DIRECT_SUPERVISOR_TRAINEE" });
+    expect(unrelated.status).toBe(HttpStatus.FORBIDDEN);
     // A: Create 1:1 conversation
     const convRes = await request(app.getHttpServer())
       .post("/conversations")

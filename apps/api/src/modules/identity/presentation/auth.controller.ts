@@ -2,7 +2,7 @@ import { Controller, Post, Get, Body, HttpCode, HttpStatus, Inject, Req, Res, Us
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
-import { LoginDtoSchema } from "@tstaff/contracts";
+import { LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
 import { IdentityService } from "../application/identity.service.js";
 import { StageGuard } from "../../../platform/security/stage.guard.js";
 
@@ -32,7 +32,7 @@ export class AuthController {
       `tstaff_csrf=${encodeURIComponent(csrf)}; Path=/; SameSite=Lax; Max-Age=28800${secure}`,
     ]);
     return {
-      user: user.toJSON(),
+      user: { ...user.toJSON(), avatarUrl: user.avatarUrl },
     };
   }
 
@@ -40,7 +40,19 @@ export class AuthController {
   @UseGuards(StageGuard)
   async session(@Req() request: Request & { user?: { id: string } }) {
     const user = await this.identityService.getById(request.user!.id);
-    return { user: user.toJSON() };
+    return { user: { ...user.toJSON(), avatarUrl: user.avatarUrl } };
+  }
+
+  @Post("avatar")
+  @UseGuards(StageGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateAvatar(
+    @Req() request: Request & { user?: { id: string } },
+    @Body() body: unknown,
+  ) {
+    const { avatarUrl } = ProfileAvatarDtoSchema.parse(body);
+    await this.identityService.updateAvatar(request.user!.id, avatarUrl);
+    return { avatarUrl };
   }
 
   @Post("logout")

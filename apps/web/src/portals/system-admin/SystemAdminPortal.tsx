@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   Activity,
   Archive,
   Clock,
   Database,
-  RefreshCw,
   Save,
   Search,
   UserPlus,
@@ -21,14 +21,15 @@ import type {
 } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
-import { useAuth } from "../../features/auth/AuthContext.js";
 import { apiClient } from "../../shared/api-client.js";
+import { researchStageLabels } from "../../shared/research-stage-labels.js";
 import { supervisorIssueLabel } from "../../shared/supervisor-health.js";
 import type { ResearchCaseItem } from "../../shared/types.js";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { CountBars } from "../../shared/ui/CountBars.js";
 import { Input } from "../../shared/ui/Input.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
@@ -80,10 +81,17 @@ const DEADLINE_KEYS = [
   },
 ] as const;
 
+const managementTitles = {
+  overview: "نمای کلی سامانه",
+  settings: "تنظیمات سامانه",
+  archive: "بایگانی",
+  managers: "مدیران",
+  health: "سلامت سامانه",
+};
+
 export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   onNotify,
 }) => {
-  const { currentUser } = useAuth();
   const activeTab = usePortalSection<
     "overview" | "settings" | "archive" | "managers" | "health"
   >(
@@ -139,9 +147,9 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
     JSON.stringify(deadlines) !== JSON.stringify(savedDeadlines);
   const blocker = useUnsavedChanges(settingsDirty);
 
-  const loadTab = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadTab = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
+    if (!background) setError(null);
     try {
       if (activeTab === "overview") {
         const [nextSummary, nextBacklog, nextHealth, nextSupervisorHealth] =
@@ -186,16 +194,20 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
       } else if (activeTab === "health") {
         setHealth(await apiClient.get<HealthResponse>("/health"));
       }
+      setError(null);
     } catch (err) {
+      if (background) return;
       setError(
         err instanceof Error
           ? err.message
           : "دریافت داده‌های مدیریتی ناموفق بود.",
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [activeTab]);
+
+  useAutoRefresh(() => loadTab(true), !loading && activeTab !== "settings" && !runningArchive && !isCreateOpen);
 
   useEffect(() => {
     void loadTab();
@@ -302,7 +314,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
       <UnsavedChangesDialog blocker={blocker} />
       <PageHeader
         roleLabel="مدیر سامانه"
-        title={`مدیریت سامانه · ${currentUser?.fullName || "مدیر کل"}`}
+        title={managementTitles[activeTab]}
         subtitle={
           activeTab === "overview"
             ? "شاخص‌های عملیاتی زنده، موارد نیازمند توجه و سلامت زیرساخت"
@@ -315,15 +327,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 سلامت سامانه
               </Link>
             )}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              loading={loading}
-              onClick={() => void loadTab()}
-            >
-              به‌روزرسانی
-            </Button>
+
             {activeTab === "managers" && (
               <Button
                 variant="primary"
@@ -348,6 +352,33 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
         health &&
         supervisorHealth ? (
         <div className="space-y-5">
+          <MetricStrip
+            className="workspace-metrics"
+            label="شاخص‌های زنده سامانه"
+            items={[
+              {
+                label: "کل کاربران",
+                value: summary.totalUsers,
+                detail: "حساب‌های ثبت‌شده",
+              },
+              {
+                label: "پرونده‌های پژوهش",
+                value: summary.totalResearchCases,
+                detail: "همه مراحل",
+              },
+              {
+                label: "مدیران علمی فعال",
+                value: summary.activeSupervisorsCount,
+                detail: "دارای انتساب فعال",
+                tone: "success",
+              },
+              {
+                label: "سناریوهای مصوب",
+                value: summary.completedScenariosCount,
+                detail: "بانک داخلی",
+              },
+            ]}
+          />
           <div className="atlas-grid">
             <section
               aria-labelledby="system-actions-title"
@@ -357,8 +388,14 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 id="system-actions-title"
                 className="text-sm font-bold text-[var(--ink)]"
               >
-                موارد نیازمند پیگیری
+                عملیات نیازمند پیگیری
               </h2>
+              <p className="text-xs text-[var(--muted)]">
+                {summary.totalApplicants.toLocaleString("fa-IR")} پروندهٔ پذیرش
+                · {backlog.reviewRequiredCasesCount.toLocaleString("fa-IR")}{" "}
+                نیازمند بازبینی ·{" "}
+                {backlog.delayedCasesCount.toLocaleString("fa-IR")} معطل
+              </p>
               {backlog.backlogItems.length === 0 ? (
                 <p className="border-b border-[var(--line)] py-3 text-sm text-[var(--muted)]">
                   پرونده‌ای در انتظار بازبینی نیست.
@@ -382,46 +419,16 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 </div>
               )}
             </section>
-            <MetricStrip
-              label="شاخص‌های زنده سامانه"
-              items={[
-                {
-                  label: "کل کاربران",
-                  value: summary.totalUsers,
-                  detail: "حساب‌های ثبت‌شده",
-                },
-                {
-                  label: "پرونده‌های پذیرش",
-                  value: summary.totalApplicants,
-                  detail: "بدون ساخت حساب پیش از تأیید",
-                },
-                {
-                  label: "پرونده‌های پژوهش",
-                  value: summary.totalResearchCases,
-                  detail: "همه مراحل",
-                },
-                {
-                  label: "مدیران علمی فعال",
-                  value: summary.activeSupervisorsCount,
-                  detail: "دارای انتساب فعال",
-                  tone: "success",
-                },
-                {
-                  label: "نیازمند بازبینی",
-                  value: backlog.reviewRequiredCasesCount,
-                  detail: "خروجی وابسته به پیش‌نیاز",
-                  tone: backlog.reviewRequiredCasesCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "پرونده‌های معطل",
-                  value: backlog.delayedCasesCount,
-                  detail: "بیش از ۳۰ روز در مرحله",
-                  tone: backlog.delayedCasesCount ? "warning" : "success",
-                },
-              ]}
-            />
+            <Card variant="default" title="پژوهش بر اساس مرحله">
+              <CountBars
+                items={Object.entries(summary.casesByStage).map(
+                  ([stage, value]) => ({
+                    label: researchStageLabels[stage] ?? stage,
+                    value,
+                  }),
+                )}
+              />
+            </Card>
           </div>
 
           <section

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -17,7 +17,12 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
+import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
+import { needsScientificAdmissionAction } from "./admissions-priority.js";
+import "./admissions-cards.css";
 import {
   EmptyState,
   ErrorState,
@@ -25,6 +30,7 @@ import {
 } from "../../shared/ui/StateFeedback.js";
 
 export interface ApplicantsViewProps {
+  compact?: boolean;
   onNotify: (
     type: "success" | "error" | "info" | "warning",
     title: string,
@@ -32,7 +38,7 @@ export interface ApplicantsViewProps {
   ) => void;
 }
 
-export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
+export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compact = false }) => {
   const { currentUser } = useAuth();
   const demoMode = isDemoMode();
   const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
@@ -66,10 +72,14 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
     item: ApplicantItem;
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
+  const [studyDocumentIds, setStudyDocumentIds] = useState<string[]>([]);
+  useEffect(() => { setStudyDocumentIds([]); }, [decisionTarget?.decision]);
   const [decisionReason, setDecisionReason] = useState("");
   const [reopenTarget, setReopenTarget] = useState<ApplicantItem | null>(null);
   const [reopenReason, setReopenReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const restoreSearchFocus = useRef(false);
 
   const loadApplicants = useCallback(async () => {
     setLoading(true);
@@ -146,6 +156,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
         `/applicants/${encodeURIComponent(decisionTarget.item.id)}/decisions`,
         {
           decision: decisionTarget.decision,
+          ...(decisionTarget?.decision === "APPROVED" ? { studyDocumentIds } : {}),
           reason: reasonText,
         },
       );
@@ -253,18 +264,40 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
 
   const filteredApplicants = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return applicants.filter((a) => {
+    const matches = applicants.filter((a) => {
       if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
         .toLowerCase()
         .includes(needle);
     });
-  }, [applicants, filterStatus, q]);
+    if (!compact) return matches;
+    return matches.sort((a, b) =>
+      Number(needsScientificAdmissionAction(b, currentUser?.id)) -
+      Number(needsScientificAdmissionAction(a, currentUser?.id)),
+    );
+  }, [applicants, compact, currentUser?.id, filterStatus, q]);
+
+  if (compact && selectedId) {
+    return (
+      <section className="space-y-4" aria-label="جزئیات پروندهٔ پذیرش">
+        <div ref={(element) => element?.querySelector("button")?.focus()}>
+          <Button type="button" variant="secondary" onClick={() => {
+            restoreSearchFocus.current = true;
+            setSelectedId(null);
+            void loadApplicants();
+          }}>
+            بازگشت به فهرست پرونده‌ها
+          </Button>
+        </div>
+        <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} />
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      {!compact && <PageHeader
         title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
         subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح (D-01) و ایجاد حساب کاربری فقط پس از تأیید علمی (FR-001/002)"}
         actions={
@@ -278,7 +311,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
             </Link>
           ) : undefined
         }
-      />
+      />}
 
       {provincialPeople && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
@@ -301,6 +334,12 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
           <input
             type="search"
+            ref={(element) => {
+              if (element && restoreSearchFocus.current) {
+                restoreSearchFocus.current = false;
+                element.focus();
+              }
+            }}
             aria-label="جست‌وجوی متقاضی"
             placeholder="جست‌وجو بر اساس نام، کد ملی، شماره همراه یا رشته..."
             value={q}
@@ -343,6 +382,19 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
           title="متقاضی با این مشخصات یافت نشد"
           description="فیلتر وضعیت یا عبارت جست‌وجو را بررسی کنید."
         />
+      ) : compact ? (
+        <div className="admissions-cards">
+          {filteredApplicants.map((app) => (
+            <button key={app.id} type="button" className="admissions-card"
+              aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
+              <span className="admissions-card__identity">
+                <ProfileAvatar large />
+                <strong>{app.fullName}</strong>
+              </span>
+              <span aria-hidden="true" className="admissions-card__action">جزئیات</span>
+            </button>
+          ))}
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredApplicants.map((app) => (
@@ -487,6 +539,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
       >
         {decisionTarget && (
           <form onSubmit={submitDecision} className="space-y-4 text-right">
+          {decisionTarget?.decision === "APPROVED" && <StudyDocumentSelection selected={studyDocumentIds} onChange={setStudyDocumentIds} />}
             <label className="block text-xs font-medium text-[#162F48]">
               {decisionTarget.decision === "REJECTED"
                 ? "دلیل رد پرونده (الزامی)"
@@ -517,6 +570,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify }) => {
                 variant={
                   decisionTarget.decision === "REJECTED" ? "danger" : "primary"
                 }
+                disabled={decisionTarget?.decision === "APPROVED" && studyDocumentIds.length === 0}
                 loading={busy}
               >
                 {decisionTarget.decision === "APPROVED"

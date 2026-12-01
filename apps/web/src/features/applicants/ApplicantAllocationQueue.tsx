@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Clock, RefreshCw, UserCheck } from "lucide-react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+import { Clock, UserCheck } from "lucide-react";
 import { provinceNameFromId } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -42,9 +43,9 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
+    if (!background) setError(null);
     try {
       const [queue, managers] = await Promise.all([
         apiClient.get<QueueItem[]>("/applicants/pending-supervisor-allocation"),
@@ -60,14 +61,18 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
             ),
         ),
       );
+      setError(null);
     } catch (err) {
+      if (background) return;
       setError(
         err instanceof Error ? err.message : "دریافت صف تخصیص ناموفق بود.",
       );
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, []);
+
+  useAutoRefresh(() => load(true), !loading && !busyId);
 
   useEffect(() => {
     void load();
@@ -217,14 +222,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
             </tbody>
           </table>
           <div className="mt-3 flex justify-end">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => void load()}
-            >
-              به‌روزرسانی صف
-            </Button>
+
           </div>
         </div>
       )}

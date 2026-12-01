@@ -7,6 +7,7 @@ import {
   FolderOpen,
   GraduationCap,
   History,
+  House,
   Inbox,
   LayoutDashboard,
   Library,
@@ -20,6 +21,8 @@ import {
 
 const icons = {
   overview: LayoutDashboard,
+  dashboard: House,
+  people: Users,
   settings: Settings,
   archive: Archive,
   managers: ShieldCheck,

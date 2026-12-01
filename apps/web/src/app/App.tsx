@@ -11,6 +11,7 @@ import {
 import { AuthProvider, useAuth } from "../features/auth/AuthContext.js";
 import { LoginForm } from "../features/auth/LoginForm.js";
 import { WorkspaceBar } from "./WorkspaceBar.js";
+import { SupportRequest } from "../features/support/SupportRequest.js";
 import { AppHeader } from "./AppHeader.js";
 import { AppPortalDispatcher } from "../portals/AppPortalDispatcher.js";
 import { ResearchCasesView } from "../features/research/ResearchCasesView.js";
@@ -20,6 +21,7 @@ import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
 import { DirectChatView } from "../features/messaging/DirectChatView.js";
+import { ScientificDashboardProvider } from "../features/supervision/ScientificDashboardContext.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
 import type { ToastMessage } from "../shared/types.js";
@@ -142,8 +144,12 @@ function AppContent() {
       setToasts((previous) => previous.filter((item) => item.id !== id)),
     [],
   );
+  const notifyDashboardError = useCallback(
+    (message: string) => addToast("error", "داشبورد بارگذاری نشد", message),
+    [addToast],
+  );
   const notices = (
-    <div className="fixed bottom-6 left-6 z-50 flex max-w-[calc(100vw-3rem)] flex-col gap-2">
+    <div className="fixed bottom-24 left-5 z-50 flex max-w-[calc(100vw-3rem)] flex-col gap-2">
       {toasts.map((item) => (
         <Toast key={item.id} toast={item} onDismiss={removeToast} />
       ))}
@@ -220,22 +226,36 @@ function AppContent() {
   const home =
     currentUser &&
     location.pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
+  const shell = (
+    <div
+      data-workspace-role={currentUser?.role}
+      className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}`}
+    >
+      <AppHeader onNotify={addToast} />
+      <main id="main-content" className="app-main flex-1 space-y-6">
+        {currentUser &&
+          !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(
+            currentUser.role,
+          ) && <WorkspaceBar role={currentUser.role} />}
+        <Outlet />
+      </main>
+      {currentUser && <SupportRequest key={currentUser.id} onNotify={addToast} />}
+      {notices}
+    </div>
+  );
   return (
     <NoticeContext.Provider value={addToast}>
-      <div
-        data-workspace-role={currentUser?.role}
-        className={`app-shell flex flex-col atlas ${home ? "atlas-home" : ""}`}
-      >
-        <AppHeader onNotify={addToast} />
-        <main id="main-content" className="app-main flex-1 space-y-6">
-          {currentUser &&
-            !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(
-              currentUser.role,
-            ) && <WorkspaceBar role={currentUser.role} onNotify={addToast} />}
-          <Outlet />
-        </main>
-        {notices}
-      </div>
+      {home && currentUser.role === "SCIENTIFIC_SUPERVISOR" ? (
+        <ScientificDashboardProvider
+          key={currentUser.id}
+          supervisorId={currentUser.id}
+          onError={notifyDashboardError}
+        >
+          {shell}
+        </ScientificDashboardProvider>
+      ) : (
+        shell
+      )}
     </NoticeContext.Provider>
   );
 }
@@ -259,6 +279,8 @@ const paths = [
   "/admissions/:applicantId",
   "/resource-bank",
   "/resource-bank/:resourceId",
+  "/apprentice/dashboard",
+  "/apprentice/study",
   "/library",
   "/library/:documentId",
   "/messages",

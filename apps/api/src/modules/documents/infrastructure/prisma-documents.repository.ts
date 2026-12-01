@@ -190,10 +190,13 @@ export class PrismaDocumentsRepository implements DocumentsRepositoryPort {
     });
   }
 
-  async getStudyProgress(userId: string): Promise<StudyProgressState> {
-    const documents = await this.listPublished(userId);
+  async getStudyProgress(userId: string, documentIds: readonly string[] = []): Promise<StudyProgressState> {
+    const all = await this.listPublished(userId);
+    const ids = new Set(documentIds);
+    const documents = ids.size ? all.filter(({ id }) => ids.has(id)) : all;
     const current = documents.map(({ currentVersion }) => ({
       ...currentVersion,
+      isRequired: ids.size > 0 || currentVersion.isRequired,
       readAt: currentVersion.readAt,
     }));
     return {

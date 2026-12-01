@@ -22,6 +22,7 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
     phoneNumber: string;
     initialSupervisorId?: string | null;
     assignedById?: string;
+    studyDocumentIds?: string[] | undefined;
   }): Promise<void> {
     await this.identityService.createUserFromApprovedApplicant(applicant);
   }

@@ -5,6 +5,7 @@ export type UserStageType = "APPRENTICE" | "INTERN";
 export interface UserProps {
   id: string;
   applicantId?: string | null | undefined;
+  studyDocumentIds?: string[] | undefined;
   phoneNumber: string;
   email?: string | null | undefined;
   passwordHash?: string | null | undefined;
@@ -12,6 +13,7 @@ export interface UserProps {
   isActive: boolean;
   isMfaEnabled: boolean;
   fullName?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   role?: string | null | undefined;
   roles?: string[] | undefined;
   createdAt: Date;
@@ -33,6 +35,7 @@ export class User {
     return new User({
       id: params.id,
       applicantId: params.applicantId,
+      studyDocumentIds: params.studyDocumentIds,
       phoneNumber: params.phoneNumber,
       email: params.email,
       passwordHash: params.initialPasswordHash,
@@ -52,6 +55,10 @@ export class User {
 
   public get id(): string {
     return this.props.id;
+  }
+
+  public get studyDocumentIds(): readonly string[] {
+    return this.props.studyDocumentIds ?? [];
   }
 
   public get applicantId(): string | null | undefined {
@@ -80,6 +87,10 @@ export class User {
 
   public get fullName(): string | null | undefined {
     return this.props.fullName;
+  }
+
+  public get avatarUrl(): string | null {
+    return this.props.avatarUrl ?? null;
   }
 
   public get role(): string | null | undefined {
@@ -129,8 +140,8 @@ export class User {
     });
   }
 
-  public toJSON(): Omit<UserProps, "passwordHash"> {
-    const { passwordHash, ...safe } = this.props;
+  public toJSON(): Omit<UserProps, "passwordHash" | "avatarUrl"> {
+    const { passwordHash, avatarUrl, ...safe } = this.props;
     return safe;
   }
 }

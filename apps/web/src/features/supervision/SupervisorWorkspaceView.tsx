@@ -1,11 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AlertCircle,
-  ArrowLeft,
-  FolderGit2,
-  Search,
-  UserCheck,
-} from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { FolderGit2, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import type {
   StageStatus,
@@ -13,14 +7,20 @@ import type {
   SupervisorWorkspaceUser,
 } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
+import { ActionList } from "../../shared/ui/ActionList.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+import {
+  dashboardNumber,
+  formatDashboardFollowUp,
+} from "./scientific-dashboard.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -62,8 +62,108 @@ function currentStageSummary(user: SupervisorWorkspaceUser): string {
   return `${STAGE_LABELS[activeStage.stageType]} (${STAGE_STATUS_LABELS[activeStage.status]})`;
 }
 
-import { MetricStrip } from "../../shared/ui/MetricStrip.js";
-import { ActionList } from "../../shared/ui/ActionList.js";
+function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[35rem] text-start text-sm">
+        <thead className="text-xs text-[var(--muted)]">
+          <tr>
+            <th scope="col" className="p-3 text-start">
+              نام و مشخصات
+            </th>
+            <th scope="col" className="p-3 text-start">
+              مرحلهٔ فعلی
+            </th>
+            <th scope="col" className="p-3 text-start">
+              قدیمی‌ترین اقدام باز
+            </th>
+            <th scope="col" className="p-3 text-start">
+              وضعیت
+            </th>
+            <th scope="col" className="p-3 text-start">
+              پرونده
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--line)]">
+          {users.map((user) => {
+            const profilePath = `/supervision/users/${encodeURIComponent(user.id)}`;
+            const date = formatDashboardFollowUp(user.oldestPendingAt);
+            return (
+              <tr
+                key={user.id}
+                className="hover:bg-[var(--surface-muted)] focus-within:bg-[var(--surface-muted)]"
+              >
+                <th scope="row" className="p-3 text-start">
+                  <Link to={profilePath} className="font-bold hover:underline">
+                    {user.fullName}
+                  </Link>
+                  <bdi className="block text-xs font-normal text-[var(--muted)]">
+                    {user.phoneNumber}
+                  </bdi>
+                  {!user.canCreateResearch && (
+                    <Badge variant="neutral" size="sm">
+                      فقط انتساب پژوهش
+                    </Badge>
+                  )}
+                </th>
+                <td className="p-3">
+                  <p>{currentStageSummary(user)}</p>
+                  {user.cases.length > 0 && (
+                    <ul className="mt-1 flex flex-wrap gap-1.5">
+                      {user.cases.map((project) => (
+                        <li key={project.id}>
+                          <Link
+                            to={`/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs text-[var(--forest)] hover:underline"
+                          >
+                            <FolderGit2
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            {project.code} · {project.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+                <td className="p-3 text-[var(--muted)]">
+                  {date && user.oldestPendingAt ? (
+                    <time dateTime={user.oldestPendingAt}>{date}</time>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="p-3">
+                  {user.pendingCount > 0 ? (
+                    <Badge variant="warning" size="sm" dot>
+                      نیازمند اقدام ({dashboardNumber.format(user.pendingCount)}
+                      )
+                    </Badge>
+                  ) : (
+                    <Badge variant="success" size="sm">
+                      به‌روز
+                    </Badge>
+                  )}
+                </td>
+                <td className="p-3">
+                  <Link
+                    to={profilePath}
+                    aria-label={`مشاهدهٔ پروندهٔ ${user.fullName}`}
+                    className="inline-flex items-center rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--surface)]"
+                  >
+                    مشاهده
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export const SupervisorWorkspaceView: React.FC<{
   onNotify: Notice;
@@ -112,46 +212,44 @@ export const SupervisorWorkspaceView: React.FC<{
     setSearchParams(next, { replace: true });
   };
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return users.filter((user) => {
-      if (stageFilter && user.stage !== stageFilter) return false;
-      if (pendingOnly && user.pendingCount === 0) return false;
-      if (!needle) return true;
-      const haystack =
-        `${user.fullName} ${user.phoneNumber} ${user.cases.map((c) => `${c.title} ${c.code}`).join(" ")}`.toLowerCase();
-      return haystack.includes(needle);
-    });
-  }, [users, q, pendingOnly, stageFilter]);
-
-  const totalPendingUsers = useMemo(
-    () => users.filter((u) => u.pendingCount > 0).length,
-    [users],
-  );
+  const scopedUsers = stageFilter
+    ? users.filter((user) => user.stage === stageFilter)
+    : users;
+  const pendingUsers = scopedUsers.filter((user) => user.pendingCount > 0);
+  const needle = q.trim().toLowerCase();
+  const filtered = (pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
+    if (!needle) return true;
+    const searchable =
+      `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => `${project.title} ${project.code}`).join(" ")}`.toLowerCase();
+    return searchable.includes(needle);
+  });
+  const title =
+    stageFilter === "APPRENTICE"
+      ? "کارآموزان"
+      : stageFilter === "INTERN"
+        ? "پژوهشگران"
+        : "کارتابل افراد";
 
   return (
     <div className="space-y-3">
-      {!loading && !loadError && (
+      {!stageFilter && !loading && !loadError && (
         <div className="atlas-grid">
           <ActionList
             title="افراد نیازمند اقدام"
             empty="همه درخواست‌های کارتابل شما رسیدگی شده‌اند."
-            items={users
-              .filter((u) => u.pendingCount > 0)
-              .slice(0, 5)
-              .map((u) => ({
-                to: "/supervision/users/" + encodeURIComponent(u.id),
-                title: u.fullName,
-                detail: u.pendingCount.toLocaleString("fa-IR") + " درخواست",
-              }))}
+            items={pendingUsers.slice(0, 5).map((u) => ({
+              to: "/supervision/users/" + encodeURIComponent(u.id),
+              title: u.fullName,
+              detail: u.pendingCount.toLocaleString("fa-IR") + " درخواست",
+            }))}
           />
           <MetricStrip
             label="خلاصه کارتابل"
             items={[
-              { label: "افراد تحت هدایت", value: users.length },
+              { label: "افراد تحت هدایت", value: scopedUsers.length },
               {
                 label: "نیازمند اقدام",
-                value: totalPendingUsers,
+                value: pendingUsers.length,
                 tone: "warning",
               },
             ]}
@@ -159,12 +257,13 @@ export const SupervisorWorkspaceView: React.FC<{
         </div>
       )}
       <Card variant="default" padding="sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-lg font-bold">{title}</h1>
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
-              aria-label="جست‌وجوی پژوهشگر یا پرونده"
+              aria-label="جست‌وجوی فرد یا پرونده"
               placeholder="جست‌وجو بر اساس نام، شماره همراه یا عنوان/کد پژوهش..."
               value={q}
               onChange={(e) => setFilterQuery(e.target.value, pendingOnly)}
@@ -178,11 +277,11 @@ export const SupervisorWorkspaceView: React.FC<{
               onClick={() => setFilterQuery(q, false)}
               className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 !pendingOnly
-                  ? "bg-[#087674] text-[#FFFFFF]"
+                  ? "bg-[var(--forest)] text-white"
                   : "border border-[#087674]/20 bg-[#EAF3FA]/60 text-[#162F48]"
               }`}
             >
-              همه افراد ({users.length})
+              همهٔ افراد ({dashboardNumber.format(scopedUsers.length)})
             </button>
             <button
               type="button"
@@ -193,7 +292,7 @@ export const SupervisorWorkspaceView: React.FC<{
                   : "border border-[#B43A31]/35 bg-[#B43A31]/10 text-[#B83B2B]"
               }`}
             >
-              نیازمند اقدام ({totalPendingUsers})
+              نیازمند اقدام ({dashboardNumber.format(pendingUsers.length)})
             </button>
           </div>
         </div>
@@ -206,7 +305,7 @@ export const SupervisorWorkspaceView: React.FC<{
             <EmptyState
               title="کاربری با این مشخصات یافت نشد"
               description={
-                users.length === 0
+                scopedUsers.length === 0
                   ? "هنوز کارآموز یا پژوهشگری به شما منتسب نشده است."
                   : "فیلتر جست‌وجو یا وضعیت را تغییر دهید."
               }
@@ -223,108 +322,7 @@ export const SupervisorWorkspaceView: React.FC<{
               }
             />
           ) : (
-            <div className="divide-y divide-[var(--line)]">
-              {filtered.map((user) => {
-                const hasPending = user.pendingCount > 0;
-                return (
-                  <article key={user.id} className="py-3">
-                    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#087674]/10 text-[#087674]">
-                            <UserCheck className="h-4 w-4" />
-                          </span>
-                          <h2 className="text-base font-bold text-[#162F48]">
-                            {user.fullName}
-                          </h2>
-                          <Badge
-                            variant={user.stage === "INTERN" ? "info" : "neutral"}
-                            size="sm"
-                          >
-                            {user.stage === "INTERN"
-                              ? "کارورز (پژوهشگر)"
-                              : "کارآموز"}
-                          </Badge>
-                          {!user.canCreateResearch && (
-                            <Badge variant="neutral" size="sm">
-                              فقط انتساب پژوهش
-                            </Badge>
-                          )}
-                          {hasPending ? (
-                            <Badge variant="danger" dot size="sm">
-                              <AlertCircle className="h-3 w-3" />
-                              نیازمند اقدام ({user.pendingCount})
-                            </Badge>
-                          ) : (
-                            <Badge variant="success" size="sm">
-                              به‌روز
-                            </Badge>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#496479]">
-                          <span dir="ltr" className="font-mono">
-                            {user.phoneNumber}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            پژوهش‌های مجاز:{" "}
-                            <strong className="text-[#162F48]">
-                              {user.cases.length}
-                            </strong>
-                          </span>
-                          <span>·</span>
-                          <span>
-                            وضعیت جاری:{" "}
-                            <strong className="text-[#162F48]">
-                              {currentStageSummary(user)}
-                            </strong>
-                          </span>
-                        </div>
-
-                        {hasPending && user.oldestPendingAt && (
-                          <p className="text-xs font-medium text-[#B83B2B]">
-                            قدیمی‌ترین مورد منتظر بررسی:{" "}
-                            {new Date(user.oldestPendingAt).toLocaleString("fa-IR")}
-                          </p>
-                        )}
-
-                        {user.cases.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {user.cases.map((c) => (
-                              <Link
-                                key={c.id}
-                                to={`/projects/${encodeURIComponent(c.id)}?researcherId=${encodeURIComponent(user.id)}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#087674]/20 bg-[#EAF3FA]/65 px-2.5 py-1 text-[11px] font-medium text-[#087674] transition hover:bg-[#087674]/15"
-                              >
-                                <FolderGit2 className="h-3 w-3" />
-                                <span>
-                                  {c.code} · {c.title}
-                                </span>
-                              </Link>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center justify-end gap-2">
-                        <Link
-                          to={`/supervision/users/${encodeURIComponent(user.id)}`}
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                            hasPending
-                              ? "bg-[#B43A31] text-[#FFFFFF] hover:bg-[#C04130]"
-                              : "bg-[#087674] text-[#FFFFFF] hover:bg-[#07595E]"
-                          }`}
-                        >
-                          <span>مشاهده پروفایل و اقدام</span>
-                          <ArrowLeft className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            <WorkspaceUsersTable users={filtered} />
           )}
         </div>
       </Card>

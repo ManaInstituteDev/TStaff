@@ -58,7 +58,7 @@ export interface DocumentsRepositoryPort {
   publishVersion(documentId: string, versionId: string, isRequired: boolean): Promise<void>;
   archiveDocument(documentId: string): Promise<void>;
   markRead(userId: string, documentId: string, versionId: string): Promise<{ readAt: Date }>;
-  getStudyProgress(userId: string): Promise<StudyProgressState>;
+  getStudyProgress(userId: string, documentIds?: readonly string[]): Promise<StudyProgressState>;
 }
 
 export const DOCUMENTS_REPOSITORY = Symbol("DOCUMENTS_REPOSITORY");

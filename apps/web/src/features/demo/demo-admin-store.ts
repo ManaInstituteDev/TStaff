@@ -167,7 +167,7 @@ export function getDemoConversationContacts() {
   const me = requireDemoSession(state);
   return state.users
     .filter((user) => canDemoUsersChat(state, me, user)
-      && (me.role === "PROVINCIAL_DIRECTOR" || user.role === "PROVINCIAL_DIRECTOR"
+      && (me.role === "APPRENTICE" || me.role === "INTERN" || user.role === "SUPPORT_DIRECTOR" || me.role === "PROVINCIAL_DIRECTOR" || user.role === "PROVINCIAL_DIRECTOR"
         || DEMO_CONTACTS.some(({ id }) => id === user.id)))
     .map(({ id, fullName, phoneNumber, role, stage }) => ({ id, fullName, phoneNumber, role, stage }));
 }

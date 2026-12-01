@@ -3,6 +3,7 @@ import type {
   ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import type { CurrentUser } from "../../shared/types.js";
+import { DEMO_SUPERVISOR_ID } from "./demo-seed.js";
 import {
   readDemoState,
   requireDemoSession,
@@ -107,6 +108,16 @@ export function canDemoUsersChat(
 ) {
   if (first.id === second.id || first.isSuspended || second.isSuspended)
     return false;
+  const isTrainee = (user: CurrentUser) => user.role === "APPRENTICE" || user.role === "INTERN";
+  if (isTrainee(first) || isTrainee(second)) {
+    const [trainee, peer] = isTrainee(first) ? [first, second] : [second, first];
+    if (peer.role === "SUPPORT_DIRECTOR") return true;
+    const applicant = state.applicants.find((item) => item.status === "APPROVED" && item.phoneNumber === trainee.phoneNumber);
+    if (peer.role === "SCIENTIFIC_SUPERVISOR") {
+      return peer.id === (applicant?.initialSupervisorId ?? DEMO_SUPERVISOR_ID);
+    }
+    return peer.role === "PROVINCIAL_DIRECTOR" && registeredPeople(state, peer.id).some(({ id }) => id === applicant?.id);
+  }
   const [director, peer] =
     first.role === "PROVINCIAL_DIRECTOR" ? [first, second] : [second, first];
   if (director.role !== "PROVINCIAL_DIRECTOR") return true;

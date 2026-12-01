@@ -76,7 +76,10 @@ export class MessagingService {
     const directory = (await this.identity.getDirectoryUsers()).filter(
       (user) => user.isActive && user.id !== userId,
     );
-    const relatedIds = roles.some((role) => ESCALATION_ROLES.has(role))
+    const trainee = roles.includes("APPRENTICE") || roles.includes("INTERN");
+    const relatedIds = trainee && this.provincialPolicy
+      ? new Set<string>()
+      : roles.some((role) => ESCALATION_ROLES.has(role))
       ? new Set(directory.map(({ id }) => id))
       : roles.includes("PROVINCIAL_DIRECTOR") && this.provincialPolicy
         ? new Set<string>()

@@ -25,7 +25,7 @@ export const ScientificSupervisorPortal: React.FC<
     return <SupervisorUserProfileView onNotify={onNotify} />;
   }
   if (pathname.startsWith("/supervision/dashboard")) {
-    return <ScientificSupervisorDashboard onNotify={onNotify} />;
+    return <ScientificSupervisorDashboard />;
   }
   if (pathname.startsWith("/supervision/people")) {
     return <SupervisorPeopleView onNotify={onNotify} />;

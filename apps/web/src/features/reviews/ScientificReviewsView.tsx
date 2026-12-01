@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, FileCheck2, FolderGit2, RefreshCw, RotateCcw, Search } from "lucide-react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+import { CheckCircle2, FileCheck2, FolderGit2, RotateCcw, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -56,12 +57,13 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     try {
       const list = await apiClient.get<PendingReview[]>("/scientific-supervisors/me/reviews");
       setItems(list);
     } catch (error) {
+      if (background) return;
       setItems([]);
       onNotify("error", "کارتابل داوری بارگذاری نشد", error instanceof Error ? error.message : undefined);
     }
@@ -70,9 +72,11 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
     } catch {
       setScenarios([]);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [onNotify]);
+
+  useAutoRefresh(() => load(true), !loading && !busy);
 
   useEffect(() => {
     void load();
@@ -186,11 +190,6 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       <PageHeader
         title="کارتابل داوری علمی"
         subtitle="بررسی مراحل ارسالی پژوهشگران منتسب و ثبت تصمیم هم‌سطح مدیران علمی (D-02 / D-03 / AT-29)"
-        actions={
-          <Button variant="secondary" size="sm" loading={loading} icon={<RefreshCw className="h-4 w-4" />} onClick={() => void load()}>
-            به‌روزرسانی
-          </Button>
-        }
       />
 
       <Card variant="default" padding="sm">

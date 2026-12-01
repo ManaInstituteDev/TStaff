@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, MessageSquare, RefreshCw, Send, Shield, User } from "lucide-react";
+import { ArrowRight, CheckCheck, MessageSquare, Send, Shield, User } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { getRoleLabel } from "../../app/navigation.js";
 import { useAuth } from "../auth/AuthContext.js";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 
 export interface DirectChatViewProps {
   onNotify: (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
@@ -52,16 +52,18 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const messagesRequest = useRef(0);
   currentThread.current = conversationId;
 
-  const loadInbox = useCallback(async (background = false) => {
+  const loadInbox = useCallback(async (background = false, includeContacts = !background) => {
     const request = ++inboxRequest.current;
     if (!background) setLoadingList(true);
     try {
-      const convRes = await apiClient.get<ConversationSummary[]>("/conversations");
-      const contactRes = background ? undefined : await apiClient.get<ConversationContactDto[]>("/conversations/contacts");
+      const [convRes, contactRes] = await Promise.all([
+        apiClient.get<ConversationSummary[]>("/conversations"),
+        includeContacts ? apiClient.get<ConversationContactDto[]>("/conversations/contacts") : undefined,
+      ]);
       if (request !== inboxRequest.current) return;
       setConversations(convRes);
       if (contactRes) setContacts(contactRes);
-      if (!background) setListError(null);
+      setListError(null);
     } catch (error) {
       if (request === inboxRequest.current && !background) {
         setListError(error instanceof Error ? error.message : "دریافت گفت‌وگوها ناموفق بود.");
@@ -70,6 +72,11 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
       if (request === inboxRequest.current) setLoadingList(false);
     }
   }, []);
+
+  useAutoRefresh(async () => {
+    const updated = await apiClient.get<ConversationContactDto[]>("/conversations/contacts");
+    setContacts(updated);
+  }, !loadingList);
 
   const loadMessages = useCallback(async (id: string, background = false) => {
     const request = ++messagesRequest.current;
@@ -107,7 +114,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   useEffect(() => {
     let refreshing = false;
     const refresh = async () => {
-      if (refreshing || document.hidden) return;
+      if (refreshing || document.hidden || !navigator.onLine) return;
       refreshing = true;
       try {
         await Promise.all([
@@ -202,35 +209,6 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
 
   return (
     <div className="space-y-5">
-      {!scientific && <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5 text-[#087674]" />
-            گفت‌وگوی مستقیم دونفره
-          </span>
-        }
-        subtitle="پیام‌ها و مخاطبان مجاز شما"
-        breadcrumbs={
-          conversationId
-            ? [{ label: "گفت‌وگوها", to: "/messages" }, { label: activeConversation?.otherParticipant?.fullName ?? "رشته پیام" }]
-            : [{ label: "گفت‌وگوها" }]
-        }
-        backTo={conversationId ? { to: "/messages", label: "همه گفت‌وگوها" } : undefined}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            loading={loadingList || loadingMessages}
-            onClick={() => {
-              void loadInbox();
-              if (conversationId) void loadMessages(conversationId);
-            }}
-          >
-            به‌روزرسانی
-          </Button>
-        }
-      />}
 
       {listError && <ErrorState message={listError} onRetry={() => void loadInbox()} />}
 

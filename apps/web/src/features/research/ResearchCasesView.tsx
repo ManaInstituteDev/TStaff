@@ -35,6 +35,21 @@ const statusLabel: Record<StageStatus, string> = {
   REVISION_REQUESTED: "نیازمند اصلاح",
 };
 
+const caseStates = {
+  active: { label: "در جریان", tone: "info" },
+  waiting: { label: "نیازمند اقدام", tone: "warning" },
+  completed: { label: "تکمیل‌شده", tone: "success" },
+  suspended: { label: "معلق", tone: "danger" },
+  archived: { label: "بایگانی‌شده", tone: "neutral" },
+} as const;
+
+function caseState(item: ResearchCaseItem): keyof typeof caseStates {
+  if (item.status === "COMPLETED") return "completed";
+  if (item.status === "SUSPENDED") return "suspended";
+  if (item.status === "ARCHIVED") return "archived";
+  return item.stages.some(({ status }) => status === "SUBMITTED" || status === "REVIEW_REQUIRED" || status === "REVISION_REQUESTED") ? "waiting" : "active";
+}
+
 export interface ResearchCasesViewProps {
   onNotify: Notice;
   researcherId?: string;
@@ -522,10 +537,24 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     );
   }
 
+  const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
+  const requestedState = query.get("state");
+  const stateFilter = requestedState && Object.hasOwn(caseStates, requestedState) ? requestedState : "";
+  const caseRows = cases.map((item) => ({ item, state: caseState(item) }));
+  const filteredCases = caseRows.filter(({ item, state }) => (
+    (!stateFilter || state === stateFilter) && `${item.title} ${item.code} ${item.subject}`.toLowerCase().includes(searchTerm)
+  ));
+  function setCaseFilter(key: "q" | "state", value: string) {
+    const next = new URLSearchParams(query);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setQuery(next, { replace: true });
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="پرونده‌های پژوهش"
+        title={currentUser?.role === "INTERN" ? "پژوهش‌های من" : "پرونده‌های پژوهش"}
         subtitle="چرخه منابع، تبیین، تجویز و سناریو · پیشرفت بین مراحل با تأیید مدیر علمی"
         actions={
           canManage && ownerId && !demoMode ? (
@@ -541,29 +570,31 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       />
 
       {!loading && !loadError && cases.length > 0 && (
-        <div className="workspace-research-summary">
-          <MetricStrip label="خلاصه پژوهش‌ها" items={[
-            { label: "کل پرونده‌ها", value: cases.length },
-            { label: "در جریان", value: cases.filter(item => !["COMPLETED","ARCHIVED"].includes(item.status)).length },
-            { label: "تکمیل‌شده", value: cases.filter(item => item.status === "COMPLETED").length, tone: "success" },
+        <div>
+          <MetricStrip className="workspace-metrics" label="خلاصه پژوهش‌ها" items={[
+            { label: "پژوهش‌های فعال", value: caseRows.filter(({ state }) => state === "active" || state === "waiting").length },
+            { label: "نیازمند اقدام", value: caseRows.filter(({ state }) => state === "waiting").length, tone: "warning" },
+            { label: "تکمیل‌شده", value: caseRows.filter(({ state }) => state === "completed").length, tone: "success" },
           ]} />
         </div>
       )}
       <Card variant="default" padding="sm">
-        <div className="relative">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-44 flex-1">
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
           <input
             type="search"
             aria-label="جست‌وجوی پژوهش"
             placeholder="جست‌وجو بر اساس عنوان، کد یا موضوع..."
             value={query.get("q") ?? ""}
-            onChange={(event) => {
-              const next = new URLSearchParams(query);
-              event.target.value ? next.set("q", event.target.value) : next.delete("q");
-              setQuery(next, { replace: true });
-            }}
+            onChange={(event) => setCaseFilter("q", event.target.value)}
             className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
           />
+          </div>
+          <select className="rounded-xl border px-3 py-2 text-sm" value={stateFilter} aria-label="وضعیت پژوهش" onChange={(event) => setCaseFilter("state", event.target.value)}>
+            <option value="">همهٔ وضعیت‌ها</option>
+            {Object.entries(caseStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}
+          </select>
         </div>
       </Card>
 
@@ -573,49 +604,54 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         <LoadingState message="در حال بارگذاری پرونده‌ها..." />
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadCases()} />
-      ) : cases.length === 0 ? (
+      ) : filteredCases.length === 0 ? (
         <EmptyState
-          title="پرونده‌ای ثبت نشده است"
-          description="هنوز پرونده پژوهشی فعالی برای این کاربر وجود ندارد."
+          title={cases.length === 0 ? "پرونده‌ای ثبت نشده است" : "پژوهشی با این فیلترها یافت نشد"}
+          description={cases.length === 0 ? "هنوز پروندهٔ پژوهشی برای این کاربر وجود ندارد." : "جست‌وجو یا وضعیت را تغییر دهید."}
           icon={<FolderGit2 className="h-8 w-8 text-[#087674]" />}
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {cases
-            .filter((item) => `${item.title} ${item.code} ${item.subject}`.toLowerCase().includes((query.get("q") ?? "").toLowerCase()))
-            .map((item) => (
-              <Card key={item.id} variant="default" className="flex flex-col justify-between gap-4">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge variant="info" size="sm">{item.code}</Badge>
-                    <span className="text-xs text-[#496479]">v{item.version}</span>
-                  </div>
-                  <h2 className="mt-3 text-base font-bold text-[#162F48]">{item.title}</h2>
-                  <p className="mt-1 text-xs text-[#496479]">{item.subject}</p>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {item.stages.map((stage) => (
-                      <span
-                        key={stage.id}
-                        title={statusLabel[stage.status]}
-                        className={`h-2 w-8 rounded-full ${
-                          stage.status === "APPROVED"
-                            ? "bg-[#087674]"
-                            : stage.status === "IN_PROGRESS"
-                              ? "bg-[#087674]/60"
-                              : stage.status === "SUBMITTED" || stage.status === "REVIEW_REQUIRED" || stage.status === "REVISION_REQUESTED"
-                                ? "bg-[#B43A31]"
-                                : "bg-[#087674]/15"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => navigate(casePath(item.id))}>
-                  مشاهده چهار مرحله
-                </Button>
-              </Card>
-            ))}
-        </div>
+        <Card title="پرونده‌ها" variant="default">
+          <div className="overflow-x-auto">
+            <table className="workspace-table">
+              <thead>
+                <tr>
+                  <th scope="col">عنوان پژوهش</th>
+                  <th scope="col">مرحله</th>
+                  <th scope="col">پیشرفت</th>
+                  <th scope="col">وضعیت</th>
+                  <th scope="col">پرونده</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCases.map(({ item, state }) => {
+                  const currentStage = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
+                    ?? item.stages.find(({ status }) => status === "PENDING")
+                    ?? item.stages.at(-1);
+                  const stage = stages.find(({ type }) => type === currentStage?.stageType);
+                  const href = casePath(item.id);
+                  const approved = item.stages.filter(({ status }) => status === "APPROVED").length;
+                  return (
+                    <tr key={item.id}>
+                      <th scope="row">
+                        <Link to={href} className="font-bold hover:underline">{item.title}</Link>
+                        <span className="block text-xs font-normal text-[var(--muted)]">{item.subject}</span>
+                        <bdi className="text-xs font-normal text-[var(--muted)]">{item.code}</bdi>
+                      </th>
+                      <td>
+                        {stage?.label ?? "—"}
+                        {currentStage && <span className="block text-xs text-[var(--muted)]">{statusLabel[currentStage.status]}</span>}
+                      </td>
+                      <td>{approved.toLocaleString("fa-IR")} از {item.stages.length.toLocaleString("fa-IR")} مرحله</td>
+                      <td><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></td>
+                      <td><Link to={href} className="text-xs font-semibold hover:underline">مشاهدهٔ مراحل</Link></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
     </div>
   );

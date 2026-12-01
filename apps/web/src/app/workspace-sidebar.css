@@ -1,0 +1,371 @@
+.app-shell.atlas.figma-workspace {
+  --page: #e2f3f3;
+  --surface: #f9fcfc;
+  --surface-muted: #edf6f6;
+  --ink: #294749;
+  --muted: #526e70;
+  --line: #d7e8e8;
+  --forest: #355657;
+  --forest-deep: #264748;
+  --figma-sidebar: #355354;
+  --figma-highlight: #7badad;
+  --figma-gold: #d2a332;
+  --figma-blue: #0e7ca1;
+  --figma-teal: #0e9fa8;
+  --figma-content-padding: clamp(1rem, 2.45vw, 2.625rem);
+}
+
+.figma-workspace > .app-main {
+  width: min(100%, 1500px);
+  margin-inline: auto;
+  padding: clamp(1rem, 1.65vw, 1.5rem) var(--figma-content-padding) 1.5rem;
+}
+
+.figma-workspace .app-main [data-card] {
+  box-shadow: none;
+}
+
+.figma-workspace .app-main table thead {
+  background: var(--surface-muted);
+}
+
+.figma-workspace .app-main [data-button="primary"],
+.figma-workspace .app-main .atlas-cta {
+  color: white;
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.figma-workspace .app-main [data-button="primary"]:enabled:hover,
+.figma-workspace .app-main .atlas-cta:hover {
+  background: var(--forest-deep);
+}
+
+.figma-workspace.atlas .app-main .page-header {
+  padding: 0.3rem 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.figma-workspace.atlas-home .app-main .page-header h1 {
+  color: var(--ink);
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+}
+
+.figma-workspace.atlas-home .app-main .page-header p,
+.figma-workspace.atlas-home .app-main .atlas-eyebrow {
+  color: var(--muted);
+}
+
+.figma-workspace.atlas-home .app-main .page-header h1 svg {
+  color: var(--forest);
+}
+
+.figma-workspace .app-main .workspace-bar {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.figma-workspace.atlas-home .app-main section[aria-labelledby="library-title"] {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.figma-workspace .app-main .page-header::before,
+.figma-workspace .app-main .page-header::after {
+  display: none;
+}
+
+.workspace-sidebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem var(--figma-content-padding);
+  background: var(--figma-sidebar);
+  color: #f9fcfc;
+}
+
+.workspace-sidebar :is(button, a, select):focus-visible {
+  outline: 2px solid #ffe39a;
+  outline-offset: -2px;
+}
+
+.workspace-sidebar__profile {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 9rem;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 0.75rem;
+  text-align: start;
+}
+
+.workspace-sidebar__profile > span:first-child {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.workspace-sidebar__profile > span:first-child svg {
+  width: 55%;
+  height: 55%;
+}
+
+.workspace-sidebar__identity {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 0.125rem;
+  font-size: 0.875rem;
+}
+
+.workspace-sidebar__identity > span {
+  color: #d7e7e7;
+  font-size: 0.75rem;
+}
+
+.workspace-sidebar__navigation {
+  display: none;
+  width: 100%;
+  gap: 0.35rem;
+  order: 1;
+}
+
+.workspace-sidebar__navigation[data-open="true"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+
+.workspace-sidebar__link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.75rem;
+  color: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+}
+
+.workspace-sidebar__link svg {
+  color: #e2bf60;
+  flex: none;
+}
+
+.workspace-sidebar__link:hover,
+.workspace-sidebar__icon-button:hover {
+  background: #ffffff19;
+}
+
+.workspace-sidebar__link[aria-current="page"] {
+  position: relative;
+  background: var(--page);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.workspace-sidebar__link[aria-current="page"] svg {
+  color: #6f5b27;
+}
+
+.workspace-sidebar__link[aria-current="page"]:focus-visible {
+  outline-color: var(--forest);
+}
+
+.workspace-sidebar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.workspace-sidebar__actions select {
+  max-width: 100%;
+  border: 1px solid #ffffff55;
+  border-radius: 0.5rem;
+  background: var(--figma-sidebar);
+  color: #f9fcfc;
+  font-size: 0.75rem;
+  padding: 0.375rem 0.5rem;
+}
+
+.workspace-sidebar__product {
+  display: none;
+}
+
+.workspace-sidebar__icon-button {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.65rem;
+}
+
+
+@media (min-width: 900px) {
+  .app-shell.figma-workspace {
+    display: grid;
+    grid-template-columns: clamp(12rem, 21.55vw, 18.125rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .workspace-sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: initial;
+    flex-wrap: nowrap;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    overflow: auto;
+    gap: 0;
+    padding: 0 0 1rem;
+    border-start-end-radius: clamp(1.75rem, 3.5vw, 3.125rem);
+    border-end-end-radius: clamp(1.75rem, 3.5vw, 3.125rem);
+  }
+
+  .workspace-sidebar__profile {
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    align-self: stretch;
+    gap: 1rem;
+    min-height: clamp(12rem, 31.7dvh, 19rem);
+    margin-inline: 1rem;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .workspace-sidebar__profile > span:first-child {
+    width: clamp(4rem, 6.5vw, 5.5rem);
+    height: clamp(4rem, 6.5vw, 5.5rem);
+  }
+
+  .workspace-sidebar__menu {
+    display: none;
+  }
+
+  .workspace-sidebar__navigation,
+  .workspace-sidebar__navigation[data-open="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    order: 0;
+    gap: 0.25rem;
+    padding-inline-start: clamp(1.5rem, 3.5vw, 3rem);
+  }
+
+  .workspace-sidebar__link {
+    gap: 1rem;
+    min-height: clamp(2.75rem, 5.3dvh, 3.25rem);
+    padding-inline: 1.1rem;
+    border-start-start-radius: 999px;
+    border-end-start-radius: 999px;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .workspace-sidebar__link[aria-current="page"]::before,
+  .workspace-sidebar__link[aria-current="page"]::after {
+    position: absolute;
+    inset-inline-end: 0;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+    content: "";
+  }
+
+  .workspace-sidebar__link[aria-current="page"]::before {
+    inset-block-end: 100%;
+    background: radial-gradient(
+      circle at top right,
+      transparent 0.95rem,
+      var(--page) 1rem
+    );
+  }
+
+  .workspace-sidebar__link[aria-current="page"]::after {
+    inset-block-start: 100%;
+    background: radial-gradient(
+      circle at bottom right,
+      transparent 0.95rem,
+      var(--page) 1rem
+    );
+  }
+
+
+  .workspace-sidebar__actions {
+    margin-block-start: auto;
+    padding: 0.75rem 1rem 0;
+  }
+
+  .workspace-sidebar__product {
+    display: block;
+    flex-basis: 100%;
+    border-block-start: 1px solid #ffffff26;
+    padding-block-start: 0.75rem;
+    text-align: center;
+    color: #d7e7e7;
+    font-size: 0.75rem;
+  }
+}
+
+.figma-workspace .workspace-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.875rem;
+}
+
+.figma-workspace .workspace-metrics .metric-strip__item {
+  position: relative;
+  min-height: 7rem;
+  padding-inline-start: 1.35rem;
+  border: none;
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.workspace-metrics .metric-strip__item::before {
+  position: absolute;
+  inset-inline-start: 0.6rem;
+  inset-block-start: 33%;
+  width: 3px;
+  height: 34%;
+  border-radius: 99px;
+  background: var(--figma-gold);
+  content: "";
+}
+
+.workspace-table {
+  width: 100%;
+  min-width: 33rem;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.workspace-table th,
+.workspace-table td {
+  padding: 0.75rem;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+
+.workspace-table thead th {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.workspace-table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.workspace-table tbody tr:is(:hover, :focus-within) {
+  background: var(--surface-muted);
+}
