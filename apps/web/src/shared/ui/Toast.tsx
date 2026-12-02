@@ -25,7 +25,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
   return (
     <div
       role="status"
-      className="animate-spring-slide flex w-80 max-w-full items-start gap-3 rounded-apple-lg border border-[#087674]/20 bg-[#FFFFFF] p-4 text-right shadow-apple-elevated"
+      className="motion-notice flex w-80 max-w-full items-start gap-3 rounded-apple-lg border border-[#087674]/20 bg-[#FFFFFF] p-4 text-right shadow-apple-elevated"
     >
       {icons}
       <div className="min-w-0 flex-1">
@@ -40,7 +40,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
         type="button"
         aria-label="بستن اعلان"
         onClick={() => onDismiss(toast.id)}
-        className="shrink-0 rounded-full p-1 text-[#50677A] transition-all hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-90"
+        className="shrink-0 rounded-full p-1 text-[#50677A] motion-control hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-90"
       >
         <X className="h-4 w-4" />
       </button>

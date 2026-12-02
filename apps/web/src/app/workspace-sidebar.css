@@ -453,12 +453,16 @@
   .workspace-sidebar__menu { grid-column: 2; grid-row: 1; }
   .workspace-sidebar__drawer,
   .workspace-sidebar__backdrop {
-    display: none;
     position: absolute;
     inset-block-start: 100%;
     block-size: calc(100dvh - 4rem - env(safe-area-inset-top));
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--motion-panel) var(--motion-ease),
+      transform var(--motion-panel) var(--motion-ease),
+      visibility 0s linear var(--motion-panel);
   }
-  .workspace-sidebar__drawer[data-open="true"] {
+  .workspace-sidebar__drawer {
     display: flex;
     flex-direction: column;
     inset-inline-end: 0;
@@ -468,17 +472,27 @@
     padding: 0.75rem 0.875rem calc(1rem + env(safe-area-inset-bottom));
     background: var(--figma-sidebar);
     box-shadow: 0 0.5rem 1.5rem #10282b44;
-    animation: workspace-drawer-enter 180ms ease-out;
+    transform: translateX(var(--workspace-drawer-offset, -100%));
   }
   .workspace-sidebar__backdrop {
     display: block;
     inset-inline: 0;
     background: #10282b66;
+    opacity: 0;
   }
+  .workspace-sidebar__drawer[data-open="true"],
+  .workspace-sidebar__backdrop[data-open="true"] {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+  .workspace-sidebar__drawer[data-open="true"] { transform: translateX(0); }
+  .workspace-sidebar__backdrop[data-open="true"] { opacity: 1; }
   [dir="ltr"] .workspace-sidebar__drawer {
     --workspace-drawer-offset: 100%;
   }
-  .workspace-sidebar__navigation[data-open="true"] {
+  .workspace-sidebar__drawer .workspace-sidebar__navigation {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     order: 0;
   }
@@ -554,15 +568,6 @@
   }
 }
 
-
-@keyframes workspace-drawer-enter {
-  from { transform: translateX(var(--workspace-drawer-offset, -100%)); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workspace-sidebar__drawer[data-open="true"] { animation: none; }
-}
 
 /* Keep the Persian reading rhythm compact on phones. Editable text stays
    at 16px so focusing a field does not cause unwanted zoom on iOS. */

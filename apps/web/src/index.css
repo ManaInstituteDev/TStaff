@@ -89,7 +89,7 @@ body {
 }
 
 .apple-btn {
-  @apply relative inline-flex items-center justify-center font-medium transition-all duration-150 select-none;
+  @apply relative inline-flex items-center justify-center font-medium select-none;
 }
 
 .apple-btn:active {
@@ -308,4 +308,35 @@ button:disabled {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+:root {
+  --motion-control: 130ms;
+  --motion-panel: 180ms;
+  --motion-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+}
+
+:is(.apple-btn, .motion-control) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-control);
+  transition-timing-function: var(--motion-ease);
+}
+
+.motion-fade { animation: motion-fade-in var(--motion-panel) var(--motion-ease) both; }
+.motion-pop { animation: motion-pop-in var(--motion-panel) var(--motion-ease) both; }
+.motion-notice { animation: motion-notice-in var(--motion-panel) var(--motion-ease) both; }
+
+@keyframes motion-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-pop-in {
+  from { opacity: 0; transform: translateY(0.25rem) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes motion-notice-in {
+  from { opacity: 0; transform: translateY(0.375rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-control: 0ms; --motion-panel: 0ms; }
+  :is(.motion-fade, .motion-pop, .motion-notice) { animation: none; }
 }

@@ -42,7 +42,7 @@ export const Input: React.FC<InputProps> = ({
             error
               ? "border-[#B43A31] focus:ring-[#B43A31]/25"
               : "border-[#087674]/20 hover:border-[#087674]/40 focus:border-[#087674] focus:ring-[#087674]/20"
-          } px-3.5 py-2.5 outline-none transition-all duration-150 focus:ring-2 ${
+          } px-3.5 py-2.5 outline-none motion-control focus:ring-2 ${
             icon ? "pr-10" : ""
           } ${className}`}
           {...props}

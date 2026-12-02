@@ -18,7 +18,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "apple-btn rounded-apple-md font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#087674]/35 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]";
+    "apple-btn rounded-apple-md font-medium inline-flex items-center justify-center gap-2 motion-control focus:outline-none focus:ring-2 focus:ring-[#087674]/35 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]";
 
   const variantClasses = {
     primary:

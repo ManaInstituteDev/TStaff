@@ -75,12 +75,12 @@ export const Modal: React.FC<ModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div
-        className="fixed inset-0 bg-[#112A43]/45 backdrop-blur-sm transition-opacity animate-fade-in"
+        className="fixed inset-0 bg-[#112A43]/45 backdrop-blur-sm transition-opacity motion-fade"
         onClick={onClose}
       />
 
       <div
-        className={`relative z-10 w-full ${maxWidthClasses} animate-scale-up flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-4 sm:p-6 text-[#162F48] shadow-apple-elevated`}
+        className={`relative z-10 w-full ${maxWidthClasses} motion-pop flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-4 sm:p-6 text-[#162F48] shadow-apple-elevated`}
         ref={dialogRef}
         tabIndex={-1}
         aria-labelledby={title ? titleId : undefined}
@@ -104,7 +104,7 @@ export const Modal: React.FC<ModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full p-1.5 text-[#3D576C] transition-all hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-95"
+            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full p-1.5 text-[#3D576C] motion-control hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-95"
             aria-label="بستن"
           >
             <X className="h-5 w-5" />

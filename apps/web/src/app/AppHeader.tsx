@@ -36,6 +36,7 @@ const roleInitials: Record<SystemRole, string | undefined> = {
 
 export function AppHeader({ onNotify }: AppHeaderProps) {
   const { currentUser, logout, chooseRole } = useAuth();
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 899px)").matches);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
@@ -44,6 +45,17 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 899px)");
+    const sync = () => {
+      setMobile(query.matches);
+      if (!query.matches) setMenuOpen(false);
+    };
+    query.addEventListener("change", sync);
+    sync();
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -125,11 +137,16 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
 
-        {menuOpen && <div className="workspace-sidebar__backdrop" aria-hidden="true" onClick={() => {
+        <div className="workspace-sidebar__backdrop" data-open={menuOpen} aria-hidden="true" onClick={() => {
           setMenuOpen(false);
           menuButton.current?.focus();
-        }} />}
-        <div id="workspace-menu-panel" className="workspace-sidebar__drawer" data-open={menuOpen}>
+        }} />
+        <div
+          id="workspace-menu-panel"
+          className="workspace-sidebar__drawer"
+          data-open={menuOpen}
+          ref={(drawer) => { if (drawer) drawer.inert = mobile && !menuOpen; }}
+        >
         <nav
           id="workspace-navigation"
           aria-label="منوی اصلی"
@@ -151,7 +168,10 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
                 }
                 aria-label={label}
                 title={label}
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (mobile) menuButton.current?.focus();
+                }}
               >
                 <NavIcon path={item.to} />
                 <span>{label}</span>
