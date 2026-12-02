@@ -215,13 +215,12 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       selectedCase.researcherId === currentUser?.id &&
       selectedCase.status !== "COMPLETED" &&
       ["PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status);
-    const back = () => navigate(casePath(selectedCase.id));
     const stageLabel = stages.find((stage) => stage.type === selectedStage.stageType)?.label ?? "مرحله پژوهش";
 
     return (
       <div className="research-detail space-y-3">
         <PageHeader
-          title={stageLabel}
+          title={selectedStage.stageType === "SOURCES" ? undefined : stageLabel}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
             { label: projectBreadcrumb(selectedCase.code), to: casePath(selectedCase.id) },
@@ -244,7 +243,6 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             canEdit={canEdit}
             stageStatus={selectedStage.status}
             onWorkflowChanged={loadCases}
-            onBack={back}
             onNotify={onNotify}
           />
         )}
