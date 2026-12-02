@@ -31,12 +31,21 @@ const displayCode = (code: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
 const statusLabel: Record<StageStatus, string> = {
-  PENDING: "شروع‌نشده",
+  PENDING: "انجام نشده",
   IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار بررسی",
-  REVIEW_REQUIRED: "نیازمند بازبینی",
+  SUBMITTED: "در انتظار بازبینی",
+  REVIEW_REQUIRED: "نیازمند بررسی",
   APPROVED: "تأییدشده",
-  REVISION_REQUESTED: "نیازمند اصلاح",
+  REVISION_REQUESTED: "نیازمند بررسی",
+};
+
+const stageAppearance: Record<StageStatus, { marker: string; tile: string }> = {
+  PENDING: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
+  IN_PROGRESS: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
+  SUBMITTED: { marker: "bg-[#d3a12b]", tile: "border-[#bb8a22]/50 bg-[#efc551]/15" },
+  REVIEW_REQUIRED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
+  REVISION_REQUESTED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
+  APPROVED: { marker: "bg-[#368253]", tile: "border-[#368253]/45 bg-[#368253]/10" },
 };
 
 const caseStates = {
@@ -321,14 +330,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             {stages.map(({ type, label }) => {
               const stage = selectedCase.stages.find((item) => item.stageType === type);
               if (!stage) return null;
-              const tileStyle =
-                stage.status === "APPROVED"
-                  ? "border-[#087674]/40 bg-[#087674]/10"
-                  : stage.status === "IN_PROGRESS"
-                    ? "border-[#087674] bg-[#FFFFFF] shadow-sm"
-                    : stage.status === "SUBMITTED" || stage.status === "REVIEW_REQUIRED" || stage.status === "REVISION_REQUESTED"
-                      ? "border-[#B43A31]/45 bg-[#B43A31]/10"
-                      : "border-[#087674]/15 bg-[#EAF3FA]/50";
+              const tileStyle = stageAppearance[stage.status].tile;
               return (
                 <button
                   type="button"
@@ -636,7 +638,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                       <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
                         {stages.map(({ type, label: stageName }) => {
                           const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
-                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "SUBMITTED" ? "bg-[#c97522]" : "bg-[#a0a9ad]";
+                          const color = stageAppearance[status].marker;
                           const description = `${stageName}: ${statusLabel[status]}`;
                           return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
                         })}

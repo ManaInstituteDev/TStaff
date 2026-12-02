@@ -134,7 +134,7 @@ export class ResearchCase {
       if (idx === targetIndex) {
         return s.updateStatus("IN_PROGRESS");
       }
-      if (idx > targetIndex) {
+      if (idx > targetIndex && s.status !== "PENDING") {
         // Downstream dependent stage -> REVIEW_REQUIRED (D-05)
         return s.updateStatus("REVIEW_REQUIRED");
       }

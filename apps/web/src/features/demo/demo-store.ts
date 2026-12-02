@@ -145,9 +145,23 @@ export function readDemoState(): DemoState {
         ? parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item }))
         : seed.applicants,
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : seed.evaluations,
-      researchCases: Array.isArray(parsed.researchCases) ? [...parsed.researchCases.map((item) => (item.code === "TS-DEMO-001" || item.code === "20000000-0000-4000-8000-0000000000031")
-        ? { ...item, code: seed.researchCases.find(({ id }) => id === item.id)?.code ?? item.code }
-        : item), ...seed.researchCases.filter((item) => item.status === "ARCHIVED" && !parsed.researchCases!.some(({ id }) => id === item.id))] : seed.researchCases,
+      researchCases: Array.isArray(parsed.researchCases) ? [
+        ...parsed.researchCases.map((item) => ({
+          ...item,
+          code: item.code === "TS-DEMO-001" || item.code === "20000000-0000-4000-8000-0000000000031"
+            ? seed.researchCases.find(({ id }) => id === item.id)?.code ?? item.code : item.code,
+          stages: item.stages.map((stage) => {
+            if (stage.status !== "REVIEW_REQUIRED") return stage;
+            const hasPriorOutput = stage.stageType === "SOURCES"
+              ? (parsed.sourceResources ?? DEMO_CASE_RESOURCES).some((resource) => resource.researchCaseId === item.id)
+              : stage.stageType === "SCENARIO"
+                ? DEMO_CASE_SCENARIOS.some((scenario) => scenario.researchCaseId === item.id)
+                : Boolean(parsed.stageReports?.[stage.id]?.length || DEMO_STAGE_SUBMISSIONS[stage.id]?.length);
+            return hasPriorOutput ? stage : { ...stage, status: "PENDING" as const };
+          }),
+        })),
+        ...seed.researchCases.filter((item) => item.status === "ARCHIVED" && !parsed.researchCases!.some(({ id }) => id === item.id)),
+      ] : seed.researchCases,
       changeRequests: Array.isArray(parsed.changeRequests) ? parsed.changeRequests : seed.changeRequests,
       resourceBank: Array.isArray(parsed.resourceBank) ? parsed.resourceBank : seed.resourceBank,
       supportTickets: Array.isArray(parsed.supportTickets) ? parsed.supportTickets : seed.supportTickets,

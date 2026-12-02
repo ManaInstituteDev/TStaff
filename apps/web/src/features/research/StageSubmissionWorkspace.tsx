@@ -123,9 +123,9 @@ export const StageSubmissionWorkspace: React.FC<{
   const feedback = ordered.flatMap((item) => item.decisions ?? [])
     .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))[0];
   const statuses: Record<string, string> = {
-    APPROVED: "تأییدشده", SUBMITTED: "در انتظار بررسی", UNDER_REVIEW: "در انتظار بررسی",
-    REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "برگشت برای اصلاح",
-    CHANGES_REQUESTED: "برگشت برای اصلاح", REVIEW_REQUIRED: "نیازمند بازبینی",
+    APPROVED: "تأییدشده", SUBMITTED: "در انتظار بازبینی", UNDER_REVIEW: "در انتظار بررسی",
+    REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "نیازمند بررسی",
+    CHANGES_REQUESTED: "برگشت برای اصلاح", REVIEW_REQUIRED: "نیازمند بررسی",
     REJECTED: "ردشده", PENDING: "شروع‌نشده", IN_PROGRESS: "در حال تکمیل", DRAFT: "پیش‌نویس",
   };
   const download = (endpoint: string, buttonLabel: string, filename: string) => (
