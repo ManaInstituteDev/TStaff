@@ -1,6 +1,6 @@
 export const statusLabelFa = (status: string) => ({
   DRAFT: "پیش‌نویس", PENDING: "در انتظار", OPEN: "باز", IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "ارسال‌شده برای داوری", UNDER_REVIEW: "در انتظار داوری",
+  SUBMITTED: "ارسال‌شده برای بررسی", UNDER_REVIEW: "در انتظار بررسی",
   APPROVED: "تأییدشده", APPROVED_INTERNAL: "تأییدشده برای انتشار داخلی",
   REVISION_REQUIRED: "نیازمند اصلاح", REVISION_REQUESTED: "درخواست اصلاح",
   CHANGES_REQUESTED: "درخواست اصلاح", REVIEW_REQUIRED: "نیازمند بازبینی",
@@ -34,9 +34,9 @@ export const auditActionLabelFa = (action: string) => ({
   PROVINCIAL_MANAGER_REASSIGNED: "تغییر مدیر استانی",
   SCIENTIFIC_SUPERVISOR_ASSIGNED: "انتساب مدیر علمی",
   SCIENTIFIC_SUPERVISOR_REVOKED: "لغو انتساب مدیر علمی",
-  STAGE_ADVANCED: "پیشرفت مرحله", STAGE_REVIEW_DECIDED: "ثبت تصمیم داوری",
-  STAGE_REVIEWED: "داوری مرحله", STAGE_ROLLED_BACK: "بازگشت مرحله",
-  SOURCES_SUBMITTED: "ارسال منابع برای داوری",
+  STAGE_ADVANCED: "پیشرفت مرحله", STAGE_REVIEW_DECIDED: "ثبت تصمیم بررسی",
+  STAGE_REVIEWED: "بررسی مرحله", STAGE_ROLLED_BACK: "بازگشت مرحله",
+  SOURCES_SUBMITTED: "ارسال منابع برای بررسی",
   USER_PROFILE_AVATAR_UPDATED: "تغییر تصویر حساب", USER_REACTIVATED: "فعال‌سازی حساب",
   USER_SUSPENDED: "تعلیق حساب",
 }[action] ?? "رویداد سامانه");

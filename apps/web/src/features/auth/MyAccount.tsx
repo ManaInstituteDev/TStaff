@@ -56,7 +56,7 @@ export function MyAccount() {
         { label: "کاربران منتسب", value: items.length },
       ]));
       metrics.push(apiClient.get<unknown[]>("/scientific-supervisors/me/reviews").then((items) => [
-        { label: "مرحله‌های در انتظار داوری", value: items.length },
+        { label: "مرحله‌های در انتظار بررسی", value: items.length },
       ]));
     }
     if (role === "PROVINCIAL_DIRECTOR") {

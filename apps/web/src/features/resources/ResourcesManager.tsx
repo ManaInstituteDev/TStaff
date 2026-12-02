@@ -132,7 +132,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     try {
       await apiClient.post(`/research-cases/${caseId}/resources/complete`, { expectedVersion: caseVersion });
       await onWorkflowChanged();
-      onNotify("success", "منابع برای داوری ارسال شد", "مرحله بعد پس از تأیید مدیر علمی باز می‌شود.");
+      onNotify("success", "منابع برای بررسی ارسال شد", "مرحله بعد پس از تأیید مدیر علمی باز می‌شود.");
     } catch (error) {
       onNotify("error", "اتمام منابع انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
@@ -346,7 +346,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           : await apiClient.upload<UploadedFile>("/files", reportFile);
       setUploadedFile(uploaded);
       if (uploaded.scanStatus !== "AVAILABLE") {
-        onNotify("warning", "فایل در قرنطینه است", "تا پایان اسکن امنیتی، گزارش برای داوری یا دانلود قابل استفاده نیست.");
+        onNotify("warning", "فایل در قرنطینه است", "تا پایان اسکن امنیتی، گزارش برای بررسی یا دانلود قابل استفاده نیست.");
         return;
       }
       await apiClient.post(`/interviews/${selectedResource.interview.id}/reports`, {
@@ -391,7 +391,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       {!canEdit && (
         <div className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-xs text-[#496479]">
           {stageStatus === "SUBMITTED"
-            ? "منابع برای داوری ارسال شده و در کارتابل مدیر علمی قرار دارد."
+            ? "منابع برای بررسی ارسال شده و در کارتابل مدیر علمی قرار دارد."
             : stageStatus === "APPROVED"
               ? "مرحله منابع تأیید شده است."
               : "این مرحله فعلاً فقط برای مشاهده در دسترس است."}
@@ -400,14 +400,14 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
 
       {!wizardOpen && (
         <section className="rounded-xl border border-[#087674]/20 bg-white p-3 text-sm text-[#496479]">
-          <h4 className="font-bold text-[#162F48]">تاریخچه ارسال و داوری</h4>
+          <h4 className="font-bold text-[#162F48]">تاریخچه ارسال و بررسی</h4>
           {historyError ? <p>دریافت تاریخچه ناموفق بود.</p> : history.length === 0 ? (
             <p>هنوز سابقه‌ای ثبت نشده است.</p>
           ) : (
             <ol className="mt-2 space-y-2">
               {history.map((entry) => (
                 <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
-                  <strong>{historyLabels[entry.decision ?? entry.action] ?? "داوری مدیر علمی"}</strong>
+                  <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
                   {" · "}
                   <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
                   {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}

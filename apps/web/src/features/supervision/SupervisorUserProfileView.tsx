@@ -22,7 +22,7 @@ const STAGE_LABELS: Record<StageType, string> = {
 const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
   PENDING: "شروع‌نشده",
   IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار داوری",
+  SUBMITTED: "در انتظار بررسی",
   REVIEW_REQUIRED: "نیازمند بازبینی",
   APPROVED: "تأییدشده",
   REVISION_REQUESTED: "نیازمند اصلاح",
@@ -33,8 +33,8 @@ const ACTION_LABELS: Record<string, string> = {
   CHANGE_REQUEST_CREATED: "ثبت درخواست بازگشایی مرحله تأییدشده",
   CHANGE_REQUEST_APPROVED: "تأیید بازگشایی مرحله و انتقال به REVISION_REQUESTED",
   CHANGE_REQUEST_REJECTED: "رد درخواست بازگشایی مرحله",
-  REVIEW_DECISION_RECORDED: "ثبت تصمیم داوری علمی",
-  SCENARIO_DECISION_RECORDED: "ثبت تصمیم داوری سناریو",
+  REVIEW_DECISION_RECORDED: "ثبت تصمیم بررسی علمی",
+  SCENARIO_DECISION_RECORDED: "ثبت تصمیم بررسی سناریو",
   SUPERVISOR_ASSIGNED: "انتساب مدیر علمی به کاربر/پژوهش",
   SUPERVISOR_REVOKED: "لغو انتساب مدیر علمی",
   USER_PROMOTED_INTERN: "ارتقای کارآموز به کارورز",
@@ -103,7 +103,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
     if (!targetCase) return;
     const reasonText = (changeReasons[req.id] ?? "").trim();
     if (reasonText.length < 5) {
-      onNotify("warning", "ثبت توضیح داوری الزامی است", "حداقل ۵ کاراکتر دلیل برای تأیید یا رد درخواست بنویسید.");
+      onNotify("warning", "ثبت توضیح بررسی الزامی است", "حداقل ۵ کاراکتر دلیل برای تأیید یا رد درخواست بنویسید.");
       return;
     }
     setBusyKey(req.id);
@@ -296,10 +296,10 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
               <div>
                 <div className="flex items-center gap-2">
                   <Badge variant="info" size="sm">{caseItem.code}</Badge>
-                  <Badge variant="danger" size="sm">داوری {STAGE_LABELS[stage.stageType]}</Badge>
+                  <Badge variant="danger" size="sm">بررسی {STAGE_LABELS[stage.stageType]}</Badge>
                 </div>
                 <p className="mt-1.5 text-sm font-bold text-[#162F48]">{caseItem.title}</p>
-                <p className="text-xs text-[#496479]">محتوای این مرحله ارسال شده و آماده داوری مدیر علمی است.</p>
+                <p className="text-xs text-[#496479]">محتوای این مرحله ارسال شده و آماده بررسی مدیر علمی است.</p>
               </div>
               <div className="flex gap-2">
                 <Link
@@ -405,7 +405,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="info" size="sm">{c.code}</Badge>
                     <div className="flex items-center gap-2 text-xs text-[#496479]">
-                      <span>{c.canReview ? "اختیار داوری" : "فقط مشاهده"}</span>
+                      <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
                       <span>·</span>
                       <span>v{c.version}</span>
                     </div>

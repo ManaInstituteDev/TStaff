@@ -67,7 +67,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
     } catch (error) {
       if (background) return;
       setItems([]);
-      onNotify("error", "کارتابل داوری بارگذاری نشد", error instanceof Error ? error.message : undefined);
+      onNotify("error", "کارتابل بررسی بارگذاری نشد", error instanceof Error ? error.message : undefined);
     }
     try {
       setScenarios(await apiClient.get<ScenarioReview[]>("/scientific-supervisors/me/scenarios"));
@@ -97,7 +97,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
     if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
       onNotify(
         "warning",
-        "تضاد نسخه در داوری هم‌زمان",
+        "تضاد نسخه در بررسی هم‌زمان",
         error.problem.detail || "مدیر علمی دیگر پیش‌تر درباره این نسخه تصمیم ثبت کرده است. کارتابل به‌روزرسانی شد.",
       );
       setActiveReview(null);
@@ -149,7 +149,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       setNotes("");
       await load();
     } catch (error) {
-      await handleReviewError(error, "ثبت داوری انجام نشد");
+      await handleReviewError(error, "ثبت بررسی انجام نشد");
     } finally {
       setBusy(false);
     }
@@ -157,7 +157,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
 
   const decideScenario = async (decision: "APPROVED" | "CHANGES_REQUESTED") => {
     if (!activeScenario || notes.trim().length < 5) {
-      onNotify("warning", "دلیل داوری را بنویسید", "حداقل ۵ نویسه لازم است.");
+      onNotify("warning", "دلیل بررسی را بنویسید", "حداقل ۵ نویسه لازم است.");
       return;
     }
     setBusy(true);
@@ -178,7 +178,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       setNotes("");
       await load();
     } catch (error) {
-      await handleReviewError(error, "داوری سناریو انجام نشد");
+      await handleReviewError(error, "بررسی سناریو انجام نشد");
     } finally {
       setBusy(false);
     }
@@ -199,7 +199,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
   return (
     <div className="space-y-5">
       <PageHeader
-        title="کارتابل داوری علمی"
+        title="کارتابل بررسی علمی"
         subtitle="بررسی مراحل ارسالی پژوهشگران منتسب و ثبت تصمیم هم‌سطح مدیران علمی"
       />
 
@@ -209,7 +209,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
-              aria-label="جست‌وجوی کارتابل داوری"
+              aria-label="جست‌وجوی کارتابل بررسی"
               placeholder="جست‌وجو بر اساس کد پرونده، عنوان یا نام پژوهشگر..."
               value={q}
               onChange={(e) => setTabAndQuery(activeTab, e.target.value)}
@@ -240,11 +240,11 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       </Card>
 
       {loading ? (
-        <LoadingState message="در حال دریافت صف داوری..." />
+        <LoadingState message="در حال دریافت صف بررسی..." />
       ) : activeTab === "WORKLIST" ? (
         filteredItems.length === 0 ? (
           <EmptyState
-            title="موردی در انتظار داوری نیست"
+            title="موردی در انتظار بررسی نیست"
             description="تمام مراحل ارسالی بررسی شده‌اند یا فیلتر جست‌وجو نتیجه‌ای نداشت."
             icon={<CheckCircle2 className="h-8 w-8 text-[#087674]" />}
           />
@@ -299,8 +299,8 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
         )
       ) : filteredScenarios.length === 0 ? (
         <EmptyState
-          title="سناریویی در انتظار داوری نیست"
-          description="پس از ارسال سناریو توسط پژوهشگران منتسب، برای داوری در اینجا قرار می‌گیرد."
+          title="سناریویی در انتظار بررسی نیست"
+          description="پس از ارسال سناریو توسط پژوهشگران منتسب، برای بررسی در اینجا قرار می‌گیرد."
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -330,8 +330,8 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       <Modal
         isOpen={!!activeReview}
         onClose={() => { setActiveReview(null); setFeedbackFile(null); }}
-        title="داوری مرحله پژوهش"
-        subtitle="داوری روی آخرین نسخهٔ ارسال‌شده ثبت می‌شود."
+        title="بررسی مرحله پژوهش"
+        subtitle="بررسی روی آخرین نسخهٔ ارسال‌شده ثبت می‌شود."
       >
         {activeReview && (
           <div className="space-y-4 text-right">
@@ -339,7 +339,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
               {activeReview.caseTitle} · {stageLabelFa(activeReview.stageType)}
             </div>
             <label className="block text-xs font-medium text-[#162F48]">
-              نظر داوری
+              نظر بررسی
               <textarea
                 rows={4}
                 value={notes}
@@ -371,7 +371,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       <Modal
         isOpen={!!activeScenario}
         onClose={() => setActiveScenario(null)}
-        title="داوری سناریو"
+        title="بررسی سناریو"
         subtitle="در صورت تأیید نهایی، وضعیت سناریو در پرونده ثبت می‌شود و تاریخچه نسخه‌ها باقی می‌ماند."
       >
         {activeScenario && (
@@ -384,7 +384,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
               </pre>
             </div>
             <label className="block text-xs font-medium text-[#162F48]">
-              نظر داوری
+              نظر بررسی
               <textarea
                 rows={3}
                 required

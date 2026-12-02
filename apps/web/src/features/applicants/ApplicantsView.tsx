@@ -123,7 +123,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       await apiClient.post(`/applicants/${encodeURIComponent(id)}/submit`);
       onNotify(
         "success",
-        "ارسال به داوری علمی",
+        "ارسال به بررسی علمی",
         "پرونده جهت ارزیابی به داور علمی ارجاع شد.",
       );
       await loadApplicants();
@@ -179,7 +179,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     } catch (err) {
       onNotify(
         "error",
-        "خطا در ثبت تصمیم داوری",
+        "خطا در ثبت تصمیم بررسی",
         err instanceof Error ? err.message : undefined,
       );
     } finally {
@@ -232,7 +232,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       case "IN_REVIEW":
         return (
           <Badge variant="warning" dot>
-            در انتظار داوری علمی
+            در انتظار بررسی علمی
           </Badge>
         );
       case "PENDING":
@@ -351,7 +351,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         <div className="flex flex-wrap gap-1.5 text-xs">
           {[
             { key: "ALL", label: "همه پرونده‌ها" },
-            { key: "IN_REVIEW", label: "در انتظار داوری" },
+            { key: "IN_REVIEW", label: "در انتظار بررسی" },
             { key: "APPROVED", label: "تأییدشده (کارآموز)" },
             { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
             { key: "REJECTED", label: "ردشده" },

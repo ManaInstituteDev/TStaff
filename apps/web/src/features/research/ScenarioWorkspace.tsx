@@ -243,7 +243,7 @@ export const ScenarioWorkspace: React.FC<{
               />
             </label>
             {scenario?.status === "UNDER_REVIEW" ? (
-              <p className="text-xs font-semibold text-[#B83B2B]">سناریو در کارتابل مدیر علمی و منتظر داوری است.</p>
+              <p className="text-xs font-semibold text-[#B83B2B]">سناریو در کارتابل مدیر علمی و منتظر بررسی است.</p>
             ) : (
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" loading={busy} onClick={() => void save(false)}>ذخیره پیش‌نویس</Button>
@@ -272,7 +272,7 @@ export const ScenarioWorkspace: React.FC<{
 
       {scenario?.decisions && scenario.decisions.length > 0 && (
         <Card variant="default" className="space-y-2">
-          <h4 className="text-xs font-bold text-[#162F48]">سوابق داوری علمی سناریو ({scenario.decisions.length})</h4>
+          <h4 className="text-xs font-bold text-[#162F48]">سوابق بررسی علمی سناریو ({scenario.decisions.length})</h4>
           <ul className="divide-y divide-[#087674]/10 text-xs">
             {scenario.decisions.map((d) => (
               <li key={d.id} className="space-y-1 py-2">

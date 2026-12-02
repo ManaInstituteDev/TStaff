@@ -33,7 +33,7 @@ const displayCode = (code: string) =>
 const statusLabel: Record<StageStatus, string> = {
   PENDING: "شروع‌نشده",
   IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار داوری",
+  SUBMITTED: "در انتظار بررسی",
   REVIEW_REQUIRED: "نیازمند بازبینی",
   APPROVED: "تأییدشده",
   REVISION_REQUESTED: "نیازمند اصلاح",
@@ -636,7 +636,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                       <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
                         {stages.map(({ type, label: stageName }) => {
                           const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
-                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "PENDING" ? "bg-[#d6dddd]" : "bg-[#d3a12b]";
+                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "SUBMITTED" ? "bg-[#c97522]" : "bg-[#d6dddd]";
                           const description = `${stageName}: ${statusLabel[status]}`;
                           return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
                         })}
