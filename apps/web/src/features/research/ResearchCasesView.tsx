@@ -636,7 +636,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                       <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
                         {stages.map(({ type, label: stageName }) => {
                           const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
-                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "SUBMITTED" ? "bg-[#c97522]" : "bg-[#d6dddd]";
+                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "SUBMITTED" ? "bg-[#c97522]" : "bg-[#a0a9ad]";
                           const description = `${stageName}: ${statusLabel[status]}`;
                           return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
                         })}
