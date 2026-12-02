@@ -172,6 +172,58 @@ export function getDemoConversationContacts() {
     .map(({ id, fullName, phoneNumber, role, stage }) => ({ id, fullName, phoneNumber, role, stage }));
 }
 
+export function getDemoProvincialManagerAssignment(userId: string) {
+  const state = readDemoState();
+  const current = requireDemoSession(state);
+  if (current.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+  const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
+  if (!trainee) throw new Error("کارآموز یا کارورز پیدا نشد.");
+  const assignment = state.provincialManagerAssignments[userId];
+  const manager = assignment && state.users.find(({ id }) => id === assignment.managerId);
+  if (!assignment || !manager) return null;
+  return {
+    userId,
+    managerId: manager.id,
+    managerName: manager.fullName,
+    phoneNumber: manager.phoneNumber,
+    assignedById: assignment.assignedById,
+    assignedAt: assignment.assignedAt,
+  };
+}
+
+export function getDemoEligibleProvincialManagers(userId: string) {
+  const state = readDemoState();
+  const current = requireDemoSession(state);
+  if (current.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+  const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
+  if (!trainee?.provinceId) throw new Error("استان کاربر مشخص نیست.");
+  const scopedIds = new Set(state.scopes.filter(({ provinceId, revokedAt }) => provinceId === trainee.provinceId && !revokedAt).map(({ managerId }) => managerId));
+  return state.users
+    .filter(({ id, role, isSuspended }) => role === "PROVINCIAL_DIRECTOR" && !isSuspended && scopedIds.has(id))
+    .map(({ id, fullName, phoneNumber }) => ({ id, fullName, phoneNumber }));
+}
+
+export function assignDemoProvincialManager(userId: string, managerId: string) {
+  return updateDemoState((state) => {
+    const actor = requireDemoSession(state);
+    if (actor.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+    const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
+    const eligible = trainee && getEligibleProvincialManagersFromState(state, trainee.provinceId);
+    if (!trainee || !eligible?.some(({ id }) => id === managerId)) throw new Error("مدیر استانی برای استان کاربر مجاز نیست.");
+    const assignment = { managerId, assignedById: actor.id, assignedAt: new Date().toISOString() };
+    return {
+      state: { ...state, provincialManagerAssignments: { ...state.provincialManagerAssignments, [userId]: assignment } },
+      result: { status: "ASSIGNED", userId, managerId },
+    };
+  });
+}
+
+function getEligibleProvincialManagersFromState(state: ReturnType<typeof readDemoState>, provinceId?: string | null) {
+  if (!provinceId) return [];
+  const scopedIds = new Set(state.scopes.filter(({ provinceId: id, revokedAt }) => id === provinceId && !revokedAt).map(({ managerId }) => managerId));
+  return state.users.filter(({ id, role, isSuspended }) => role === "PROVINCIAL_DIRECTOR" && !isSuspended && scopedIds.has(id));
+}
+
 export function createDemoConversation(participantId: string, type: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
@@ -403,7 +455,9 @@ export function assignDemoSupervisor(id: string, supervisorId: string) {
     state: {
       ...current,
       applicants: current.applicants.map((a) =>
-        a.id === id ? { ...a, initialSupervisorId: supervisorId } : a,
+        a.id === id ? { ...a, initialSupervisorId: supervisorId,
+          ...(a.age === null ? { status: "IN_REVIEW" as const, submittedForReviewAt: new Date().toISOString() } : {}),
+        } : a,
       ),
     },
     result: {},

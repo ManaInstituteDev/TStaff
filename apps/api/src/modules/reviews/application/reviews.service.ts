@@ -53,7 +53,9 @@ export class ReviewsService {
     if (ownerCase.researcherId !== authorId) {
       throw new ReviewsDomainError("این پرونده متعلق به کاربر جاری نیست", "FORBIDDEN");
     }
-    if (!["IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
+    const isReport = stage.stageType === "EXPLANATION" || stage.stageType === "PRESCRIPTION";
+    const replacing = isReport && stage.status === "APPROVED";
+    if (!replacing && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
       throw new ReviewsDomainError("این مرحله هنوز برای ثبت یا اصلاح باز نشده است", "STAGE_LOCKED");
     }
     if ((stage.stageType === "EXPLANATION" || stage.stageType === "PRESCRIPTION") && !dto.fileId) {
@@ -129,6 +131,8 @@ export class ReviewsService {
       return { submission, decision: existingDecision };
     }
 
+    if (dto.feedbackFileId) await this.files.assertReadyForUse(dto.feedbackFileId, reviewerId);
+
     // 4. Apply decision using CAS and move the workflow only on scientific approval.
     let updatedSubmission: StageSubmission;
     if (dto.decision === "APPROVED") {
@@ -165,6 +169,7 @@ export class ReviewsService {
       actualVersion: submission.version,
       reason: dto.reason,
       idempotencyKey: dto.idempotencyKey,
+      ...(dto.feedbackFileId ? { feedbackFileId: dto.feedbackFileId } : {}),
     });
     await this.reviewRepo.saveDecision(decision);
     await this.audit?.recordEvent({ aggregateType: "ResearchCase", aggregateId: stage.researchCaseId, action: "STAGE_REVIEWED", actorId: reviewerId, payload: { submissionId, decision: dto.decision, previousVersion: dto.caseVersion, reason: dto.reason } });
@@ -176,6 +181,17 @@ export class ReviewsService {
     stageInstanceId: string,
   ): Promise<StageSubmission[]> {
     return this.reviewRepo.findSubmissionsByStageInstanceId(stageInstanceId);
+  }
+
+  async getStageSubmissionHistory(stageId: string) {
+    const submissions = await this.getSubmissionsForStage(stageId);
+    return Promise.all(submissions.map(async (submission) => ({
+      ...submission.toJSON(),
+      decisions: (await this.reviewRepo.findDecisionsBySubmissionId(submission.id)).map((item) => {
+        const { id, decision, reason, decidedAt, feedbackFileId } = item.toJSON();
+        return { id, decision, reason, decidedAt, feedbackFileId };
+      }),
+    })));
   }
 
   async getSubmissionById(id: string): Promise<StageSubmission> {

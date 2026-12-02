@@ -1,3 +1,4 @@
+import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, FolderGit2, History, Lock, Plus, RotateCcw, UserRound } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
@@ -28,7 +29,7 @@ const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
 };
 
 const ACTION_LABELS: Record<string, string> = {
-  STAGE_ROLLED_BACK: "بازگشت مرحله و علامت‌گذاری بازبینی (D-05)",
+  STAGE_ROLLED_BACK: "بازگشت مرحله و علامت‌گذاری بازبینی",
   CHANGE_REQUEST_CREATED: "ثبت درخواست بازگشایی مرحله تأییدشده",
   CHANGE_REQUEST_APPROVED: "تأیید بازگشایی مرحله و انتقال به REVISION_REQUESTED",
   CHANGE_REQUEST_REJECTED: "رد درخواست بازگشایی مرحله",
@@ -127,7 +128,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
       if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
         onNotify(
           "warning",
-          "تضاد هم‌زمان (409 STALE_REVISION)",
+          "تضاد هم‌زمان (نسخهٔ قدیمی)",
           "این درخواست یا نسخه پژوهش پیش‌تر توسط مدیر علمی دیگر تصمیم‌گیری شده است. فهرست به‌روزرسانی می‌شود.",
         );
         await load();
@@ -369,7 +370,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                         loading={busyKey === req.id}
                         onClick={() => void decideChangeRequest(req, "APPROVED")}
                       >
-                        تأیید و بازگشایی مرحله (D-05)
+                        تأیید و بازگشایی مرحله
                       </Button>
                     </div>
                   </div>
@@ -463,10 +464,10 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                 <li key={event.id} className="flex flex-col gap-1 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-0.5">
                     <div className="font-semibold text-[#162F48]">
-                      {ACTION_LABELS[event.action] ?? event.action}
+                      {ACTION_LABELS[event.action] ?? auditActionLabelFa(event.action)}
                     </div>
                     <div className="text-[#496479]">
-                      اقدام‌کننده: {event.actorName || "سامانه"} · موجودیت: {event.aggregateType}
+                      اقدام‌کننده: {event.actorName || "سامانه"} · موجودیت: {auditEntityLabelFa(event.aggregateType)}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 text-[11px] text-[#496479]">

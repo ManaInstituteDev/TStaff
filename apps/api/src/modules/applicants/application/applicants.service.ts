@@ -1,6 +1,6 @@
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import {
-  CreateApplicantDto,
+  ApplicantIntake,
   ReviewApplicantDecisionDto,
 } from "@tstaff/contracts";
 import { Applicant } from "../domain/applicant.entity.js";
@@ -9,6 +9,7 @@ import {
   ApplicantAlreadyExistsError,
   ApplicantNotAssignedToReviewerError,
   InvalidInitialSupervisorError,
+  InvalidInitialProvincialManagerError,
   ApplicantAllocationConflictError,
 } from "../domain/applicant-errors.js";
 import type { ApplicantFilter, ApplicantRepositoryPort } from "./ports/applicant.repository.port.js";
@@ -27,6 +28,8 @@ export interface ApplicantApprovedHook {
     id: string;
     fullName: string;
     phoneNumber: string;
+    createdById: string;
+    provinceId: string;
     initialSupervisorId?: string | null;
     assignedById?: string;
     studyDocumentIds?: string[] | undefined;
@@ -51,7 +54,7 @@ export class ApplicantsService {
   ) {}
 
   async createDraft(
-    dto: CreateApplicantDto,
+    dto: ApplicantIntake,
     createdById?: string,
   ): Promise<Applicant> {
     const existingByPhone = await this.applicantRepo.findByPhoneNumber(
@@ -119,24 +122,29 @@ export class ApplicantsService {
       throw new InvalidInitialSupervisorError();
     if (!this.applicantRepo.assignInitialSupervisor)
       throw new Error("Applicant allocation is unavailable");
-    const assignedAt = new Date();
-    if (
-      !(await this.applicantRepo.assignInitialSupervisor(
-        applicantId,
-        supervisorId,
+    const assign = this.applicantRepo.assignInitialSupervisor.bind(this.applicantRepo);
+    const allocate = async () => {
+      const assignedAt = new Date();
+      if (
+        !(await assign(
+          applicantId,
+          supervisorId,
+          actorId,
+          assignedAt,
+        ))
+      )
+        throw new ApplicantAllocationConflictError();
+      await this.auditService?.recordEvent({
+        aggregateType: "Applicant",
+        aggregateId: applicantId,
+        action: "APPLICANT_SUPERVISOR_ALLOCATED",
         actorId,
-        assignedAt,
-      ))
-    )
-      throw new ApplicantAllocationConflictError();
-    await this.auditService?.recordEvent({
-      aggregateType: "Applicant",
-      aggregateId: applicantId,
-      action: "APPLICANT_SUPERVISOR_ALLOCATED",
-      actorId,
-      payload: { supervisorId },
-    });
-    return (await this.applicantRepo.findById(applicantId))!;
+        payload: { supervisorId },
+      });
+      if (applicant.age === null) return this.submitForReview(applicantId, actorId, supervisorId);
+      return (await this.applicantRepo.findById(applicantId))!;
+    };
+    return this.transactions ? this.transactions.run(allocate) : allocate();
   }
 
   async submitForReview(
@@ -187,11 +195,16 @@ export class ApplicantsService {
     }
 
     if (dto.decision === "APPROVED") {
+      if (!applicant.createdById || !applicant.provinceId) {
+        throw new InvalidInitialProvincialManagerError();
+      }
       if (applicant.status === "APPROVED") {
         await this.approvedHook.onApplicantApproved({
           id: applicant.id,
           fullName: applicant.fullName,
           phoneNumber: applicant.phoneNumber,
+          createdById: applicant.createdById!,
+          provinceId: applicant.provinceId!,
           initialSupervisorId: applicant.initialSupervisorId ?? null,
           assignedById:
             applicant.initialSupervisorAssignedById ??
@@ -207,6 +220,8 @@ export class ApplicantsService {
           id: updated.id,
           fullName: updated.fullName,
           phoneNumber: updated.phoneNumber,
+          createdById: updated.createdById!,
+          provinceId: updated.provinceId!,
           studyDocumentIds: dto.studyDocumentIds,
           initialSupervisorId: updated.initialSupervisorId ?? null,
           assignedById:

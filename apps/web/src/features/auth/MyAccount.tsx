@@ -1,0 +1,169 @@
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { AccountProfileDetailsSchema, isAccountProfileComplete, type AccountProfile, type AccountProfileDetails } from "@tstaff/contracts";
+import { getRoleLabel } from "../../app/navigation.js";
+import { apiClient } from "../../shared/api-client.js";
+import { Button } from "../../shared/ui/Button.js";
+import { useAuth } from "./AuthContext.js";
+import { ProfileAvatarEditor } from "./ProfileAvatar.js";
+
+const personalFields = [
+  ["firstName", "نام", 100], ["lastName", "نام خانوادگی", 100],
+  ["birthPlace", "محل تولد", 150], ["landline", "شماره تلفن", 25],
+] as const;
+const backgroundFields = [
+  ["education", "تحصیلات", 500], ["experience", "سوابق اجرایی", 3000], ["skills", "توانمندی‌ها", 2000],
+] as const;
+
+export function MyAccount() {
+  const { currentUser, setUser } = useAuth();
+  const id = currentUser?.id;
+  const role = currentUser?.role;
+  const [profile, setProfile] = useState<AccountProfile>();
+  const [stats, setStats] = useState<{ label: string; value: number }[]>([]);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    void apiClient.get<AccountProfile>("/auth/profile").then(
+      (data) => { if (active) setProfile(data); },
+      () => { if (active) setError("دریافت اطلاعات حساب انجام نشد."); },
+    );
+    const metrics = [
+      apiClient.get<unknown[]>("/conversations").then((items) => [{ label: "گفت‌وگوها", value: items.length }]),
+    ];
+    if (role === "INTERN") {
+      metrics.push(apiClient.get<{ status: string }[]>(`/research-cases?researcherId=${encodeURIComponent(id)}`).then((items) => {
+        const archived = items.filter(({ status }) => status === "ARCHIVED").length;
+        const completed = items.filter(({ status }) => status === "COMPLETED").length;
+        return [
+          { label: "پژوهش‌های فعال", value: items.length - archived - completed },
+          { label: "تکمیل‌شده", value: completed }, { label: "بایگانی‌شده", value: archived },
+        ];
+      }));
+    }
+    if (role === "APPRENTICE") {
+      metrics.push(apiClient.get<{ currentVersion: { isRead: boolean } }[]>("/users/study-documents").then((items) => [
+        { label: "منابع الزامی", value: items.length },
+        { label: "منابع مطالعه‌شده", value: items.filter(({ currentVersion }) => currentVersion.isRead).length },
+      ]));
+    }
+    if (role === "SCIENTIFIC_SUPERVISOR") {
+      metrics.push(apiClient.get<unknown[]>("/scientific-supervisors/me/trainees").then((items) => [
+        { label: "کاربران منتسب", value: items.length },
+      ]));
+      metrics.push(apiClient.get<unknown[]>("/scientific-supervisors/me/reviews").then((items) => [
+        { label: "مرحله‌های در انتظار داوری", value: items.length },
+      ]));
+    }
+    if (role === "PROVINCIAL_DIRECTOR") {
+      metrics.push(apiClient.get<{ registeredPeople: number; reviewingPeople: number }>("/reporting/provincial-coverage").then((coverage) => [
+        { label: "افراد معرفی‌شده", value: coverage.registeredPeople },
+        { label: "پذیرش در حال بررسی", value: coverage.reviewingPeople },
+      ]));
+    }
+    void Promise.allSettled(metrics).then((results) => {
+      if (active) setStats(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
+    });
+    return () => { active = false; };
+  }, [id, role]);
+
+  if (!currentUser) return null;
+  const change = <K extends keyof AccountProfileDetails>(key: K, value: AccountProfileDetails[K]) => {
+    setSaved(false);
+    setProfile((previous) => previous ? { ...previous, [key]: value } : previous);
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!profile || busy) return;
+    setError("");
+    setSaved(false);
+    const { nationalId: _nationalId, ...details } = profile;
+    const parsed = AccountProfileDetailsSchema.safeParse(details);
+    if (!parsed.success) {
+      setError("مقادیر فرم را بررسی کنید. نام و نام خانوادگی الزامی است.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await apiClient.patch<AccountProfile>("/auth/profile", parsed.data);
+      setProfile(updated);
+      setUser({ ...currentUser, fullName: `${updated.firstName} ${updated.lastName}` });
+      setSaved(true);
+    } catch {
+      setError("ذخیرهٔ اطلاعات انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const control = "mt-1 block w-full rounded-lg border border-[var(--line)] bg-white p-2 text-sm";
+  return (
+    <div className="space-y-5">
+      <ProfileAvatarEditor />
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div><dt>کد کاربری</dt><dd><bdi>{currentUser.userCode ?? "ثبت نشده"}</bdi></dd></div>
+        <div><dt>شماره همراه حساب</dt><dd><bdi>{currentUser.phoneNumber}</bdi></dd></div>
+        <div><dt>نقش فعال</dt><dd>{role ? getRoleLabel(role) : "نامشخص"}</dd></div>
+      </dl>
+      {stats.length > 0 && (
+        <section>
+          <h3 className="mb-2 font-bold">آمار حساب</h3>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {stats.map(({ label, value }) => (
+              <div key={label} className="rounded-xl border border-[var(--line)] p-3">
+                <dt className="text-xs">{label}</dt><dd className="font-bold">{value.toLocaleString("fa-IR")}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {!profile && !error && <p role="status">در حال دریافت اطلاعات…</p>}
+      {profile && role === "APPRENTICE" && !isAccountProfileComplete(profile) && <p className="text-sm">برای درخواست ارتقا به کارورز، اطلاعات حساب را تکمیل و ذخیره کنید.</p>}
+      {profile && (
+        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+          <fieldset disabled={busy} className="grid gap-3 text-sm sm:grid-cols-2">
+            <legend className="mb-2 font-bold">اطلاعات شخصی</legend>
+            {personalFields.map(([key, label, max]) => (
+              <label key={key}>{label}<input className={control} value={profile[key]} maxLength={max}
+                required={key === "firstName" || key === "lastName"} type={key === "landline" ? "tel" : "text"}
+                onChange={(event) => change(key, event.target.value)} /></label>
+            ))}
+            <label>تاریخ تولد<input type="date" className={control} value={profile.birthDate}
+              max={new Date().toISOString().slice(0, 10)} onChange={(event) => change("birthDate", event.target.value)} /></label>
+            <label>وضعیت تأهل<select className={control} value={profile.maritalStatus}
+              onChange={(event) => change("maritalStatus", event.target.value as AccountProfile["maritalStatus"])}>
+              <option value="">انتخاب نشده</option><option value="SINGLE">مجرد</option><option value="MARRIED">متأهل</option><option value="OTHER">سایر</option>
+            </select></label>
+            <label>جنسیت<select className={control} value={profile.gender}
+              onChange={(event) => change("gender", event.target.value as AccountProfile["gender"])}>
+              <option value="">انتخاب نشده</option><option value="FEMALE">زن</option><option value="MALE">مرد</option><option value="OTHER">سایر</option>
+            </select></label>
+            <label>تعداد فرزند<input type="number" min={0} max={99} step={1} className={control}
+              value={profile.childrenCount ?? ""} onChange={(event) => change("childrenCount", event.target.value === "" ? null : event.target.valueAsNumber)} /></label>
+            {profile.nationalId ? <div>کد ملی پروندهٔ پذیرش <bdi className="block">{profile.nationalId}</bdi></div> :
+              <label>کد ملی<input className={control} inputMode="numeric" dir="ltr" maxLength={10} pattern="[0-9]{10}"
+                value={profile.reportedNationalId} onChange={(event) => change("reportedNationalId", event.target.value)} /></label>}
+            <label className="sm:col-span-2">آدرس<textarea className={control} rows={2} maxLength={500}
+              value={profile.address} onChange={(event) => change("address", event.target.value)} /></label>
+          </fieldset>
+          <fieldset disabled={busy} className="space-y-3 text-sm">
+            <legend className="mb-2 font-bold">اطلاعات تحصیلی و اجرایی</legend>
+            {backgroundFields.map(([key, label, max]) => (
+              <label key={key} className="block">{label}<textarea className={control} rows={2} maxLength={max}
+                value={profile[key]} onChange={(event) => change(key, event.target.value)} /></label>
+            ))}
+          </fieldset>
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="primary" loading={busy}>ذخیرهٔ اطلاعات</Button>
+            {saved && <span role="status" className="text-sm">اطلاعات ذخیره شد.</span>}
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

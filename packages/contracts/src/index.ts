@@ -90,6 +90,20 @@ export const CreateApplicantDtoSchema = z
   })
   .strict();
 export type CreateApplicantDto = z.infer<typeof CreateApplicantDtoSchema>;
+export const ApplicantReferralSchema = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  phoneNumber: z.string().regex(/^09\d{9}$/),
+  provinceId: z.string().uuid().optional(),
+}).strict();
+export const ApplicantIntakeSchema = z.union([
+  CreateApplicantDtoSchema,
+  ApplicantReferralSchema.transform(({ firstName, lastName, ...details }) => ({
+    ...details, fullName: `${firstName} ${lastName}`, age: null, nationalId: "",
+    education: undefined, fieldOfStudy: undefined, notes: undefined,
+  })),
+]);
+export type ApplicantIntake = z.infer<typeof ApplicantIntakeSchema>;
 
 export const AllocateApplicantSupervisorDtoSchema = z.object({
   supervisorId: z.string().uuid("شناسه مدیر علمی نامعتبر است"),
@@ -401,7 +415,7 @@ export const CreateResearchCaseDtoSchema = z.object({
   code: z
     .string()
     .min(2, "کد پرونده الزامی است")
-    .max(50, "کد پرونده حداکثر ۵۰ کاراکتر است"),
+    .max(50, "کد پرونده حداکثر ۵۰ کاراکتر است").optional(),
   subject: z
     .string()
     .min(2, "موضوع پژوهش الزامی است")
@@ -599,6 +613,7 @@ export type CreateStageSubmissionDto = z.infer<
 >;
 
 export const SubmitReviewDecisionDtoSchema = z.object({
+  feedbackFileId: z.string().uuid().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   reason: z
     .string()
@@ -1154,7 +1169,33 @@ export type ConversationContactDto = z.infer<
   typeof ConversationContactDtoSchema
 >;
 
+export const AccountProfileDetailsSchema = z.object({
+  reportedNationalId: z.union([z.literal(""), z.string().regex(/^\d{10}$/)]).default(""),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  birthDate: z.union([z.literal(""), z.string().date()]),
+  maritalStatus: z.enum(["", "SINGLE", "MARRIED", "OTHER"]),
+  gender: z.enum(["", "FEMALE", "MALE", "OTHER"]),
+  birthPlace: z.string().trim().max(150),
+  landline: z.string().trim().regex(/^[0-9+ ()-]{0,25}$/),
+  address: z.string().trim().max(500),
+  childrenCount: z.number().int().min(0).max(99).nullable(),
+  education: z.string().trim().max(500),
+  experience: z.string().trim().max(3000),
+  skills: z.string().trim().max(2000),
+}).strict();
+export type AccountProfileDetails = z.infer<typeof AccountProfileDetailsSchema>;
+export function isAccountProfileComplete(profile: AccountProfile): boolean {
+  return Boolean(profile.firstName.trim() && profile.lastName.trim() && profile.birthDate &&
+    profile.maritalStatus && profile.gender && profile.birthPlace && (profile.nationalId || profile.reportedNationalId) &&
+    profile.address && profile.childrenCount !== null && profile.education && profile.skills);
+}
+export interface AccountProfile extends AccountProfileDetails {
+  nationalId: string | null;
+}
+
 export const DirectoryUserDtoSchema = z.object({
+  userCode: z.string().regex(/^\d{13}$/).nullable().optional(),
   id: z.string().uuid(),
   fullName: z.string(),
   phoneNumber: z.string(),

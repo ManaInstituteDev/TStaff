@@ -21,7 +21,7 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
         <p>افراد نیازمند اقدام</p>
       </header>
       {rows.length ? (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول کارتابل" tabIndex={0}>
           <table>
             <thead>
               <tr>

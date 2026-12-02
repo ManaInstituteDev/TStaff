@@ -9,6 +9,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
@@ -25,6 +26,9 @@ const stages: Array<{ type: StageType; label: string }> = [
   { type: "PRESCRIPTION", label: "تجویز راهکار" },
   { type: "SCENARIO", label: "سناریونویسی" },
 ];
+
+const displayCode = (code: string) =>
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
 const statusLabel: Record<StageStatus, string> = {
   PENDING: "شروع‌نشده",
@@ -137,7 +141,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       onNotify(
         "success",
         "بازگشت مرحله ثبت شد",
-        "نسخه‌های گذشته حفظ شدند و مراحل وابسته برای بازبینی علامت خوردند (D-05 / AT-33).",
+        "نسخه‌های گذشته حفظ شدند و مراحل وابسته برای بازبینی علامت خوردند.",
       );
       setRollbackOpen(false);
       setRollbackReason("");
@@ -181,7 +185,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       await loadCases();
     } catch (error) {
       if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
-        onNotify("warning", "تضاد هم‌زمان (409 STALE_REVISION)", "این درخواست قبلاً تصمیم‌گیری شده است.");
+        onNotify("warning", "تضاد هم‌زمان (نسخهٔ قدیمی)", "این درخواست قبلاً تصمیم‌گیری شده است.");
         await loadCases();
       } else {
         onNotify("error", "ثبت تصمیم انجام نشد", error instanceof Error ? error.message : undefined);
@@ -193,23 +197,22 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
 
   if (selectedCase && selectedStage) {
     const canEdit =
-      !demoMode &&
+      (!demoMode || selectedStage.stageType === "SOURCES") &&
       selectedCase.researcherId === currentUser?.id &&
-      ["IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status);
+      selectedCase.status !== "COMPLETED" &&
+      ["PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status);
     const back = () => navigate(casePath(selectedCase.id));
-    const stageLabel = stages.find((stage) => stage.type === selectedStage.stageType)?.label ?? selectedStage.stageType;
+    const stageLabel = stages.find((stage) => stage.type === selectedStage.stageType)?.label ?? "مرحله پژوهش";
 
     return (
-      <div className="space-y-5">
+      <div className="research-detail space-y-3">
         <PageHeader
           title={stageLabel}
-          subtitle={`${selectedCase.code} · ${selectedCase.title} · ${statusLabel[selectedStage.status]}`}
           breadcrumbs={[
-            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "پژوهش‌ها", to: "/projects" }]),
+            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
             { label: selectedCase.title, to: casePath(selectedCase.id) },
             { label: stageLabel },
           ]}
-          backTo={{ label: "بازگشت به مراحل پرونده", to: casePath(selectedCase.id) }}
           actions={
             canReview && !demoMode ? (
               <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setRollbackOpen(true)}>
@@ -222,7 +225,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         {selectedStage.stageType === "SOURCES" && (
           <ResourcesManager
             caseId={selectedCase.id}
-            caseTitle={selectedCase.title}
+            canAddApproved={selectedCase.researcherId === currentUser?.id && selectedStage.status === "APPROVED" && selectedCase.status !== "COMPLETED"}
             caseVersion={selectedCase.version}
             canEdit={canEdit}
             stageStatus={selectedStage.status}
@@ -233,12 +236,12 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         )}
         {(selectedStage.stageType === "EXPLANATION" || selectedStage.stageType === "PRESCRIPTION") && (
           <StageSubmissionWorkspace
-            caseTitle={selectedCase.title}
+            stageStatus={selectedStage.status}
             caseVersion={selectedCase.version}
             stageId={selectedStage.id}
             stageType={selectedStage.stageType}
-            stageStatus={selectedStage.status}
-            canEdit={canEdit}
+            canEdit={selectedCase.researcherId === currentUser?.id &&
+              ["APPROVED", "PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status)}
             onWorkflowChanged={loadCases}
             onNotify={onNotify}
           />
@@ -246,9 +249,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         {selectedStage.stageType === "SCENARIO" && (
           <ScenarioWorkspace
             caseId={selectedCase.id}
-            caseTitle={selectedCase.title}
-            stageStatus={selectedStage.status}
-            canEdit={canEdit}
+            canEdit={canEdit || (!demoMode && selectedCase.researcherId === currentUser?.id &&
+              selectedCase.status === "ARCHIVED" && selectedStage.status === "APPROVED")}
             onNotify={onNotify}
           />
         )}
@@ -257,7 +259,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           isOpen={rollbackOpen}
           onClose={() => setRollbackOpen(false)}
           title="بازگردانی مرحله و بازبینی خروجی‌های وابسته"
-          subtitle="تاریخچه نسخه‌ها حذف نمی‌شود (D-05 / FR-061 / AT-33)."
+          subtitle="تاریخچه نسخه‌ها حذف نمی‌شود."
         >
           <form onSubmit={submitRollback} className="space-y-4 text-right">
             <label className="block text-xs font-medium text-[#162F48]">
@@ -297,13 +299,12 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
 
   if (selectedCase) {
     return (
-      <div className="space-y-5">
+      <div className="research-detail space-y-3">
         <PageHeader
           title={selectedCase.title}
-          subtitle={`${selectedCase.code} · موضوع: ${selectedCase.subject} · نسخه ${selectedCase.version}`}
           breadcrumbs={[
-            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "پژوهش‌ها", to: "/projects" }]),
-            { label: selectedCase.code },
+            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
+            { label: displayCode(selectedCase.code) || selectedCase.title },
           ]}
           backTo={{ label: researcherId ? "بازگشت به پروفایل پژوهشگر" : "بازگشت به پژوهش‌ها", to: parentPath }}
           actions={
@@ -337,17 +338,11 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                 >
                   <div className="text-xs font-bold text-[#162F48]">{label}</div>
                   <div className="mt-2 text-xs font-medium text-[#496479]">{statusLabel[stage.status]}</div>
-                  <div className="mt-1 text-[11px] text-[#536E84]">نسخه {stage.version}</div>
                 </button>
               );
             })}
           </div>
 
-          <p className="border-t border-[#087674]/10 pt-3 text-xs text-[#496479]">
-            {demoMode
-              ? "این پرونده نمونه در نسخه نمایشی فقط برای مشاهده در دسترس است."
-              : "برای بازکردن هر مرحله روی کارت آن کلیک کنید. مراحل تأییدشده با تمام نسخه‌ها برای مشاهده و پیگیری بازبینی باقی می‌مانند."}
-          </p>
         </Card>
 
         {selectedCase.researcherId === currentUser?.id &&
@@ -478,7 +473,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           isOpen={rollbackOpen}
           onClose={() => setRollbackOpen(false)}
           title="بازگردانی مرحله و بازبینی خروجی‌های وابسته"
-          subtitle="تاریخچه نسخه‌ها حذف نمی‌شود (D-05 / FR-061 / AT-33)."
+          subtitle="تاریخچه نسخه‌ها حذف نمی‌شود."
         >
           <form onSubmit={submitRollback} className="space-y-4 text-right">
             <label className="block text-xs font-medium text-[#162F48]">
@@ -537,12 +532,19 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     );
   }
 
+  const isIntern = currentUser?.role === "INTERN";
   const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
   const requestedState = query.get("state");
   const stateFilter = requestedState && Object.hasOwn(caseStates, requestedState) ? requestedState : "";
   const caseRows = cases.map((item) => ({ item, state: caseState(item) }));
-  const filteredCases = caseRows.filter(({ item, state }) => (
-    (!stateFilter || state === stateFilter) && `${item.title} ${item.code} ${item.subject}`.toLowerCase().includes(searchTerm)
+  const history = isIntern ? caseRows
+    .filter(({ state }) => state === "archived" || state === "completed")
+    .sort((a, b) => (b.item.updatedAt ?? b.item.createdAt ?? "").localeCompare(a.item.updatedAt ?? a.item.createdAt ?? ""))
+    : [];
+  const filteredCases = caseRows.filter(({ item, state }) => isIntern
+    ? state !== "archived" && state !== "completed"
+    : (
+    (!stateFilter || state === stateFilter) && `${item.title} ${displayCode(item.code)} ${item.subject}`.toLowerCase().includes(searchTerm)
   ));
   function setCaseFilter(key: "q" | "state", value: string) {
     const next = new URLSearchParams(query);
@@ -553,8 +555,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={currentUser?.role === "INTERN" ? "پژوهش‌های من" : "پرونده‌های پژوهش"}
+      {currentUser?.role === "INTERN" ? <DailyCalendar title="مسئله‌پژوهی" /> : <PageHeader
+        title="پرونده‌های پژوهش"
         subtitle="چرخه منابع، تبیین، تجویز و سناریو · پیشرفت بین مراحل با تأیید مدیر علمی"
         actions={
           canManage && ownerId && !demoMode ? (
@@ -567,9 +569,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             </Link>
           ) : undefined
         }
-      />
+      />}
 
-      {!loading && !loadError && cases.length > 0 && (
+      {currentUser?.role !== "INTERN" && !loading && !loadError && cases.length > 0 && (
         <div>
           <MetricStrip className="workspace-metrics" label="خلاصه پژوهش‌ها" items={[
             { label: "پژوهش‌های فعال", value: caseRows.filter(({ state }) => state === "active" || state === "waiting").length },
@@ -578,6 +580,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           ]} />
         </div>
       )}
+      {!isIntern && (
       <Card variant="default" padding="sm">
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-44 flex-1">
@@ -597,6 +600,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           </select>
         </div>
       </Card>
+      )}
 
       {!ownerId && canManage ? (
         <EmptyState title="پژوهشگری انتخاب نشده است" description="ابتدا از کارتابل پژوهشگران یک فرد را انتخاب کنید." />
@@ -606,14 +610,14 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         <ErrorState message={loadError} onRetry={() => void loadCases()} />
       ) : filteredCases.length === 0 ? (
         <EmptyState
-          title={cases.length === 0 ? "پرونده‌ای ثبت نشده است" : "پژوهشی با این فیلترها یافت نشد"}
-          description={cases.length === 0 ? "هنوز پروندهٔ پژوهشی برای این کاربر وجود ندارد." : "جست‌وجو یا وضعیت را تغییر دهید."}
+          title={isIntern ? "پژوهش فعالی وجود ندارد" : cases.length === 0 ? "پرونده‌ای ثبت نشده است" : "پژوهشی با این فیلترها یافت نشد"}
+          description={isIntern ? undefined : cases.length === 0 ? "هنوز پروندهٔ پژوهشی برای این کاربر وجود ندارد." : "جست‌وجو یا وضعیت را تغییر دهید."}
           icon={<FolderGit2 className="h-8 w-8 text-[#087674]" />}
         />
       ) : (
-        <Card title="پرونده‌ها" variant="default">
-          <div className="overflow-x-auto">
-            <table className="workspace-table">
+        <Card title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"} variant="default">
+          <div className="min-w-0 sm:overflow-x-auto">
+            <table className="workspace-table workspace-table--research" role="table">
               <thead>
                 <tr>
                   <th scope="col">عنوان پژوهش</th>
@@ -623,7 +627,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                   <th scope="col">پرونده</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {filteredCases.map(({ item, state }) => {
                   const currentStage = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
                     ?? item.stages.find(({ status }) => status === "PENDING")
@@ -632,25 +636,47 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                   const href = casePath(item.id);
                   const approved = item.stages.filter(({ status }) => status === "APPROVED").length;
                   return (
-                    <tr key={item.id}>
-                      <th scope="row">
+                    <tr key={item.id} role="row">
+                      <th scope="row" role="rowheader">
                         <Link to={href} className="font-bold hover:underline">{item.title}</Link>
-                        <span className="block text-xs font-normal text-[var(--muted)]">{item.subject}</span>
-                        <bdi className="text-xs font-normal text-[var(--muted)]">{item.code}</bdi>
+                        {!isIntern && (
+                          <>
+                            <span className="block text-xs font-normal text-[var(--muted)]">{item.subject}</span>
+                            <bdi className="text-xs font-normal text-[var(--muted)]">{displayCode(item.code)}</bdi>
+                          </>
+                        )}
                       </th>
-                      <td>
+                      <td role="cell" data-label="مرحله">
                         {stage?.label ?? "—"}
                         {currentStage && <span className="block text-xs text-[var(--muted)]">{statusLabel[currentStage.status]}</span>}
                       </td>
-                      <td>{approved.toLocaleString("fa-IR")} از {item.stages.length.toLocaleString("fa-IR")} مرحله</td>
-                      <td><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></td>
-                      <td><Link to={href} className="text-xs font-semibold hover:underline">مشاهدهٔ مراحل</Link></td>
+                      <td role="cell" data-label="پیشرفت">{approved.toLocaleString("fa-IR")} از {item.stages.length.toLocaleString("fa-IR")} مرحله</td>
+                      <td role="cell" data-label="وضعیت"><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></td>
+                      <td role="cell"><Link to={href} className="text-xs font-semibold hover:underline">مشاهدهٔ مراحل</Link></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+        </Card>
+      )}
+      {isIntern && !loading && !loadError && (
+        <Card title="تاریخچهٔ پژوهش‌ها" variant="default">
+          {history.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">هنوز پژوهشی در تاریخچه نیست.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--line)]">
+              {history.map(({ item, state }) => (
+                <li key={item.id}>
+                  <Link to={casePath(item.id)} className="flex items-center justify-between gap-3 py-3 text-sm hover:underline">
+                    <span className="min-w-0 truncate font-semibold" title={item.title}>{item.title}</span>
+                    <span className="shrink-0"><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
     </div>

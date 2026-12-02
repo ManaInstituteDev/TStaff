@@ -305,7 +305,7 @@ const MetadataFields: React.FC<{
 
 const FileField: React.FC<{ file: File | null; onChange: (file: File | null) => void }> = ({ file, onChange }) => (
   <label className="block space-y-1 text-xs font-medium text-[#162F48]">
-    فایل PDF یا DOCX (حداکثر ۲۵ مگابایت)
+    فایل پی‌دی‌اف یا ورد (حداکثر ۲۵ مگابایت)
     <input
       required
       type="file"

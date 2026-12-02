@@ -7,6 +7,7 @@ export interface ReviewDecisionProps {
   decision: ReviewDecisionChoice;
   expectedVersion: number;
   actualVersion: number;
+  feedbackFileId?: string | null;
   reason: string;
   idempotencyKey: string;
   decidedAt: Date;
@@ -22,6 +23,7 @@ export class ReviewDecision {
     decision: ReviewDecisionChoice;
     expectedVersion: number;
     actualVersion: number;
+    feedbackFileId?: string;
     reason: string;
     idempotencyKey: string;
   }): ReviewDecision {
@@ -80,6 +82,7 @@ export class ReviewDecision {
       expectedVersion: this.props.expectedVersion,
       actualVersion: this.props.actualVersion,
       reason: this.props.reason,
+      feedbackFileId: this.props.feedbackFileId ?? null,
       idempotencyKey: this.props.idempotencyKey,
       decidedAt: this.props.decidedAt.toISOString(),
     };

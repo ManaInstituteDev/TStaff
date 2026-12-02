@@ -1,3 +1,4 @@
+import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
@@ -314,9 +315,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   return (
     <div className="space-y-5">
       <PageHeader
-        roleLabel="مدیر پیگیری"
         title={trackingTitles[activeTab]}
-        subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت (D-04)"
+        subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {activeTab === "pipeline" && (
@@ -448,7 +448,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                 سلامت انتساب مدیران علمی
               </h2>
               <span className="text-xs text-[var(--muted)]">
-                بازبینی ناسازگاری‌های قدیمی (D-09)
+                بازبینی ناسازگاری‌های قدیمی
               </span>
             </div>
             <MetricStrip
@@ -692,10 +692,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="neutral" size="sm">
-                          {ev.action}
+                          {auditActionLabelFa(ev.action)}
                         </Badge>
                         <span className="font-semibold text-[#162F48]">
-                          {ev.aggregateType}
+                          {auditEntityLabelFa(ev.aggregateType)}
                         </span>
                         <span
                           dir="ltr"

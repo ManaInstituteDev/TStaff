@@ -17,7 +17,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
-  CreateApplicantDtoSchema,
+  ApplicantIntakeSchema,
   ReviewApplicantDecisionDtoSchema,
   ApplicantReopenRequestDtoSchema,
   AllocateApplicantSupervisorDtoSchema,
@@ -55,7 +55,12 @@ export class ApplicantsController {
     description: "پرونده متقاضی ایجاد شد (بدون ساخت حساب کاربر)",
   })
   async createApplicant(@Body() body: unknown, @Req() request: any) {
-    const validated = CreateApplicantDtoSchema.parse(body);
+    const input = ApplicantIntakeSchema.parse(body);
+    const scopes = this.organizationService && !input.provinceId
+      ? await this.organizationService.provinceIds(request.user.id) : [];
+    const provinceId = input.provinceId ?? (scopes.length === 1 ? scopes[0] : undefined);
+    if (!provinceId) throw new BadRequestException("استان معرفی را مشخص کنید");
+    const validated = { ...input, provinceId };
     if (this.organizationService) {
       const provinces = await this.organizationService.provinces();
       if (!provinces.some((province) => province.id === validated.provinceId)) {

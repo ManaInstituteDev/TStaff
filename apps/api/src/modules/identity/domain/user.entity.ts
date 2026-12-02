@@ -3,6 +3,7 @@ import { UserAlreadyPromotedError, UserSuspendedError } from "./user-errors.js";
 export type UserStageType = "APPRENTICE" | "INTERN";
 
 export interface UserProps {
+  userCode?: string | null;
   id: string;
   applicantId?: string | null | undefined;
   studyDocumentIds?: string[] | undefined;

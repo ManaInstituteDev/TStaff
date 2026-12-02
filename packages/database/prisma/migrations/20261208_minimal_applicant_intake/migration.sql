@@ -1,0 +1,1 @@
+ALTER TABLE "applicants" ALTER COLUMN "age" DROP NOT NULL;

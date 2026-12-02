@@ -154,7 +154,7 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(details.activity.account).toBeNull();
 
     const contacts = await requestDemo<ConversationContactDto[]>("/conversations/contacts");
-    expect(contacts.map(({ role }) => role).sort()).toEqual(["APPRENTICE", "INTERN", "SUPPORT_DIRECTOR", "TRACKING_DIRECTOR"]);
+    expect(contacts.map(({ role }) => role).sort()).toEqual(["APPRENTICE", "APPRENTICE", "INTERN", "SUPPORT_DIRECTOR", "TRACKING_DIRECTOR"]);
     const support = contacts.find(({ role }) => role === "SUPPORT_DIRECTOR")!;
     const thread = await requestDemo<{ id: string }>("/conversations", {
       method: "POST", body: JSON.stringify({ participantId: support.id }),

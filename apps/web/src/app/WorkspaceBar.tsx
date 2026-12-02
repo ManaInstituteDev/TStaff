@@ -1,7 +1,7 @@
 import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
-import { getHomePath, getNavigation, getRoleLabel } from "./navigation.js";
+import { getHomePath, getNavigation } from "./navigation.js";
 
 export function WorkspaceBar({ role }: { role: SystemRole }) {
   const { pathname } = useLocation();
@@ -12,11 +12,11 @@ export function WorkspaceBar({ role }: { role: SystemRole }) {
   return (
     <div className="workspace-bar">
       <nav aria-label="موقعیت در پنل">
-        <Link to={home}>
+        <Link to={home} aria-current={pathname === home ? "page" : undefined}>
           <LayoutGrid size={16} aria-hidden="true" />
-          {getRoleLabel(role)}
+          {role === "INTERN" ? "مسئله‌پژوهی" : "داشبورد"}
         </Link>
-        {current && (
+        {current && current.to !== home && (
           <>
             <ChevronLeft size={14} aria-hidden="true" />
             <Link

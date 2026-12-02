@@ -42,6 +42,20 @@ interface UserGrantRow {
   assignedAt: string;
 }
 
+interface ProvincialManagerAssignment {
+  userId: string;
+  managerId: string;
+  managerName: string;
+  phoneNumber: string;
+  assignedAt: string;
+}
+
+interface ProvincialManagerOption {
+  id: string;
+  fullName: string;
+  phoneNumber: string;
+}
+
 export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
   managers,
   onNotify,
@@ -59,6 +73,9 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     [],
   );
   const [newUserSupId, setNewUserSupId] = useState("");
+  const [provincialManager, setProvincialManager] = useState<ProvincialManagerAssignment | null>(null);
+  const [provincialManagerOptions, setProvincialManagerOptions] = useState<ProvincialManagerOption[]>([]);
+  const [newProvincialManagerId, setNewProvincialManagerId] = useState("");
 
   // Case-level scientific supervisors & atomic main replacement
   const [selectedCaseId, setSelectedCaseId] = useState("");
@@ -127,6 +144,26 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     [onNotify],
   );
 
+  const loadProvincialManager = useCallback(async (userId: string) => {
+    if (!userId) {
+      setProvincialManager(null);
+      setProvincialManagerOptions([]);
+      return;
+    }
+    try {
+      const [assignment, options] = await Promise.all([
+        apiClient.get<ProvincialManagerAssignment | null>(`/organization/provincial-manager?userId=${encodeURIComponent(userId)}`),
+        apiClient.get<ProvincialManagerOption[]>(`/organization/provincial-managers/eligible?userId=${encodeURIComponent(userId)}`),
+      ]);
+      setProvincialManager(assignment);
+      setProvincialManagerOptions(options);
+    } catch (error) {
+      setProvincialManager(null);
+      setProvincialManagerOptions([]);
+      onNotify("error", "دریافت مدیر استانی کاربر ناموفق بود", error instanceof Error ? error.message : undefined);
+    }
+  }, [onNotify]);
+
   useEffect(() => {
     if (
       !requestedUserId ||
@@ -135,7 +172,8 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
       return;
     setSelectedTraineeId(requestedUserId);
     void loadUserSupervisors(requestedUserId);
-  }, [directoryUsers, loadUserSupervisors, requestedUserId]);
+    void loadProvincialManager(requestedUserId);
+  }, [directoryUsers, loadProvincialManager, loadUserSupervisors, requestedUserId]);
 
   const loadCaseSupervisors = useCallback(
     async (caseId: string) => {
@@ -187,6 +225,24 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
         "ثبت انتساب کاربر انجام نشد",
         err instanceof Error ? err.message : undefined,
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assignProvincialManager = async () => {
+    if (!selectedTraineeId || !newProvincialManagerId) return;
+    setBusy(true);
+    try {
+      await apiClient.put("/organization/provincial-manager", {
+        userId: selectedTraineeId,
+        managerId: newProvincialManagerId,
+      });
+      setNewProvincialManagerId("");
+      onNotify("success", "مدیر استانی کاربر تغییر کرد");
+      await loadProvincialManager(selectedTraineeId);
+    } catch (error) {
+      onNotify("error", "تغییر مدیر استانی انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -266,7 +322,11 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
               value={selectedTraineeId}
               onChange={(e) => {
                 setSelectedTraineeId(e.target.value);
+                setProvincialManager(null);
+                setProvincialManagerOptions([]);
+                setNewProvincialManagerId("");
                 void loadUserSupervisors(e.target.value);
+                void loadProvincialManager(e.target.value);
               }}
               className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-sm text-[#162F48]"
             >
@@ -345,13 +405,65 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
         </div>
       </Card>
 
+      <Card
+        variant="default"
+        title="انتساب مدیر استانی در سطح کاربر"
+        subtitle="هر کارآموز و کارورز یک مدیر استانی جاری دارد. تغییر مسئول، سابقهٔ انتساب قبلی را حفظ می‌کند."
+      >
+        {!selectedTraineeId ? (
+          <p className="text-xs text-[#496479]">برای مشاهده یا تغییر مدیر استانی، ابتدا کاربر را در بخش انتساب مدیر علمی انتخاب کنید.</p>
+        ) : (
+          <div className="space-y-3">
+            {provincialManager ? (
+              <p className="text-sm text-[#162F48]">
+                مدیر استانی فعلی <strong>{provincialManager.managerName}</strong>
+                <span className="ms-2 text-xs text-[#496479]" dir="ltr">
+                  {provincialManager.phoneNumber}
+                </span>
+                <span className="ms-2 text-xs text-[#496479]">
+                  · از {new Date(provincialManager.assignedAt).toLocaleDateString("fa-IR")}
+                </span>
+              </p>
+            ) : (
+              <p className="text-sm text-amber-800">برای این کاربر مدیر استانی ثبت نشده است.</p>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-60 flex-1 text-xs font-medium text-[#162F48]">
+                تغییر مسئول استانی
+                <select
+                  value={newProvincialManagerId}
+                  onChange={(event) => setNewProvincialManagerId(event.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-xs text-[#162F48]"
+                >
+                  <option value="">انتخاب مدیر استانی فعال و هم‌قلمرو...</option>
+                  {provincialManagerOptions.map((manager) => (
+                    <option key={manager.id} value={manager.id}>
+                      {manager.fullName} · {manager.phoneNumber}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={busy}
+                disabled={!newProvincialManagerId || newProvincialManagerId === provincialManager?.managerId}
+                onClick={() => void assignProvincialManager()}
+              >
+                ثبت مسئول استانی
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+
       {/* D-09: case assignments are read-only and must match the owner's single supervisor. */}
       <Card
         variant="default"
         title={
           <span className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#087674]" />
-            مدیر علمی ثبت‌شده در پرونده پژوهش (D-09)
+            مدیر علمی ثبت‌شده در پرونده پژوهش
           </span>
         }
         subtitle="مدیر پرونده باید همان مدیر علمی مادام‌العمر پژوهشگر باشد؛ افزودن همکار یا جایگزین ممکن نیست."

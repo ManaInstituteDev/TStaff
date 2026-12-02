@@ -3,7 +3,6 @@ import { ScenariosService } from "./scenarios.service.js";
 import { Scenario } from "../domain/scenario.entity.js";
 import {
   ScenarioNotFoundError,
-  ScenarioPrerequisiteNotMetError,
   PrerequisiteStageReviewRequiredError,
   StaleScenarioRevisionError,
   UnauthorizedSupervisorError,
@@ -73,7 +72,7 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     );
   });
 
-  it("creates a scenario when prerequisite stages are approved (FR-021, AT-08)", async () => {
+  it("allows drafting before prerequisite approval (FR-021, AT-08)", async () => {
     const scenario = await scenariosService.createScenario(caseId, authorId, {
       title: "سناریوی ارتقای بهره‌وری",
       summary: "چکیده تفصیلی سناریوی اقدام راهبردی جهت حل مسئله.",
@@ -84,25 +83,7 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     expect(scenario.researchCaseId).toBe(caseId);
     expect(scenario.status).toBe("DRAFT");
     expect(scenario.version).toBe(1);
-    expect(
-      mockResearchService.assertPrerequisitesApprovedForScenario,
-    ).toHaveBeenCalledWith(caseId);
-  });
-
-  it("fails to create scenario if prerequisite stages are incomplete", async () => {
-    vi.mocked(
-      mockResearchService.assertPrerequisitesApprovedForScenario!,
-    ).mockRejectedValueOnce(
-      new ScenarioPrerequisiteNotMetError("مراحل پیش‌نیاز تکمیل نشده‌اند"),
-    );
-
-    await expect(
-      scenariosService.createScenario(caseId, authorId, {
-        title: "سناریو",
-        summary: "چکیده سناریو",
-        content: "متن سناریوی اقدام",
-      }),
-    ).rejects.toThrow(ScenarioPrerequisiteNotMetError);
+    expect(mockResearchService.assertPrerequisitesApprovedForScenario).not.toHaveBeenCalled();
   });
 
   it("updates scenario draft with version check (CAS)", async () => {
@@ -152,7 +133,7 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     expect(restored.version).toBe(3);
   });
 
-  it("blocks scenario submission while an upstream stage needs review (D-05, FR-061, AT-33)", async () => {
+  it("allows scenario submission while an upstream stage needs review (D-05, FR-061, AT-33)", async () => {
     const scenario = await scenariosService.createScenario(caseId, authorId, {
       title: "عنوان سناریو",
       summary: "چکیده سناریو با جزئیات کافی برای ارسال.",
@@ -163,8 +144,8 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     );
 
     await expect(scenariosService.submitScenarioForReview(scenario.id, authorId, 1))
-      .rejects.toThrow(PrerequisiteStageReviewRequiredError);
-    expect(mockResearchService.submitScenarioForReview).not.toHaveBeenCalled();
+      .resolves.toMatchObject({ status: "UNDER_REVIEW" });
+    expect(mockResearchService.submitScenarioForReview).toHaveBeenCalledWith(caseId, authorId);
   });
 
   it("allows supervisor to approve scenario into APPROVED_INTERNAL (internal bank AT-16)", async () => {

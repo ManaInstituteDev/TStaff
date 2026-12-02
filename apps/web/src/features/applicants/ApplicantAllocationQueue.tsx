@@ -130,7 +130,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
           description="متقاضی تازه‌ای در انتظار تعیین مدیر علمی نیست."
         />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول صف انتساب" tabIndex={0}>
           <table className="w-full min-w-[760px] border-collapse text-right text-xs">
             <thead>
               <tr className="border-b border-[#087674]/15 text-[#496479]">

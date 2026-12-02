@@ -6,6 +6,7 @@ import { ProvincialApplicantScope } from "../../applicants/application/provincia
 import { ApplicantNotFoundError } from "../../applicants/domain/applicant-errors.js";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { UserNotFoundError } from "../../identity/domain/user-errors.js";
+import { OrganizationService } from "../../organization/application/organization.service.js";
 
 type ContactAccount = {
   id: string;
@@ -60,6 +61,8 @@ export class ProvincialMessagingPolicy {
     @Inject(ProvincialApplicantScope) private readonly scope: ContactScope,
     @Optional() @Inject(AssignmentsService)
     private readonly assignments?: Pick<AssignmentsService, "getSupervisorsForUser" | "isSupervisorAssignedToUser">,
+    @Optional() @Inject(OrganizationService)
+    private readonly organization?: Pick<OrganizationService, "getProvincialManagerAssignment">,
   ) {}
 
   async canChat(
@@ -79,8 +82,8 @@ export class ProvincialMessagingPolicy {
         return await this.assignments?.isSupervisorAssignedToUser(trainee.id, peer.id) ?? false;
       }
       if (!hasRole(peer, "PROVINCIAL_DIRECTOR")) return false;
-      const applicant = await this.getApplicant(trainee.applicantId);
-      return applicant?.createdById === peer.id && await this.isRegisteredMember(peer.id, applicant);
+      const currentManager = await this.organization?.getProvincialManagerAssignment(trainee.id);
+      return currentManager?.managerId === peer.id;
     }
     const firstIsProvincial = first && hasRole(first, "PROVINCIAL_DIRECTOR");
     const secondIsProvincial = second && hasRole(second, "PROVINCIAL_DIRECTOR");
@@ -106,17 +109,15 @@ export class ProvincialMessagingPolicy {
   ): Promise<Set<string>> {
     const account = await this.getAccount(userId);
     if (account && isTrainee(account)) {
-      const [applicant, supervisors] = await Promise.all([
-        this.getApplicant(account.applicantId),
+      const [provincialManager, supervisors] = await Promise.all([
+        this.organization?.getProvincialManagerAssignment(userId),
         this.assignments?.getSupervisorsForUser(userId) ?? [],
       ]);
-      const managerId = applicant?.createdById;
-      const registrar = managerId && await this.isRegisteredMember(managerId, applicant) ? managerId : null;
       const activeSupervisors = new Set(supervisors.filter((item) => !item.revokedAt).map(({ supervisorId }) => supervisorId));
       return new Set(directory.filter((peer) =>
         !isTrainee(peer) && (hasRole(peer, "SUPPORT_DIRECTOR") ||
           (hasRole(peer, "SCIENTIFIC_SUPERVISOR") && activeSupervisors.has(peer.id)) ||
-          (hasRole(peer, "PROVINCIAL_DIRECTOR") && peer.id === registrar)),
+          (hasRole(peer, "PROVINCIAL_DIRECTOR") && peer.id === provincialManager?.managerId)),
       ).map(({ id }) => id));
     }
     const provincial = account && hasRole(account, "PROVINCIAL_DIRECTOR");
@@ -126,15 +127,21 @@ export class ProvincialMessagingPolicy {
         status === "APPROVED" && createdById === userId ? [id] : [],
       );
       const members = await this.identity.getUsersByApplicantIds(ids);
+      const currentAssignments = await Promise.all(
+        members.map((member) => this.organization?.getProvincialManagerAssignment(member.id)),
+      );
       return new Set([
-        ...members.filter(({ isActive }) => isActive).map(({ id }) => id),
+        ...members
+          .filter(({ isActive }, index) => isActive && currentAssignments[index]?.managerId === userId)
+          .map(({ id }) => id),
         ...directory.filter(isStaff).map(({ id }) => id),
       ]);
     }
-    const applicant = await this.getApplicant(account?.applicantId);
-    const managerId = applicant?.createdById;
-    const canMessageRegistrar =
-      managerId && (await this.isRegisteredMember(managerId, applicant));
+    const currentManager = account && isTrainee(account)
+      ? await this.organization?.getProvincialManagerAssignment(account.id)
+      : null;
+    const managerId = currentManager?.managerId;
+    const canMessageRegistrar = Boolean(managerId);
     return new Set(
       directory
         .filter((peer) =>

@@ -49,6 +49,7 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
     assignedAt: Date;
     revokedAt: Date | null;
   }> = [];
+  const provincialManagerAssignments = new Map<string, { userId: string; managerId: string; managerName: string; phoneNumber: string; assignedById: string; assignedAt: Date }>();
 
   beforeEach(() => {
     auditEvents.length = 0;
@@ -63,6 +64,7 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       },
     ];
     grantRows = [];
+    provincialManagerAssignments.clear();
   });
 
   beforeAll(async () => {
@@ -153,6 +155,20 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
           grantRows.filter(
             (g) => !g.revokedAt && (!managerId || g.managerId === managerId),
           ),
+        getProvincialManagerAssignment: async (userId: string) => provincialManagerAssignments.get(userId) ?? null,
+        listEligibleProvincialManagers: async () => [
+          { id: provId, fullName: "مدیر استان تهران", phoneNumber: "09120001004" },
+        ],
+        assignProvincialManager: async (userId: string, managerId: string, actorId: string) => {
+          provincialManagerAssignments.set(userId, {
+            userId,
+            managerId,
+            managerName: managerId === provId ? "مدیر استان تهران" : "مدیر استانی",
+            phoneNumber: "09120001004",
+            assignedById: actorId,
+            assignedAt: new Date(),
+          });
+        },
         setProvinceScope: async (
           managerId: string,
           provinceId: string,
@@ -306,6 +322,34 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       "USER_GRANT_ASSIGNED",
       "USER_GRANT_REVOKED",
     ]);
+  });
+
+  it("allows tracking to change one current provincial manager and denies other roles (FR-024, AT-10)", async () => {
+    const server = app.getHttpServer();
+    const forbidden = await request(server)
+      .put("/organization/provincial-manager")
+      .set("x-user-id", provId)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "PROVINCIAL_DIRECTOR")
+      .send({ userId: internId, managerId: provId });
+    expect(forbidden.status).toBe(HttpStatus.FORBIDDEN);
+
+    const changed = await request(server)
+      .put("/organization/provincial-manager")
+      .set("x-user-id", trackingId)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "TRACKING_DIRECTOR")
+      .send({ userId: internId, managerId: provId });
+    expect(changed.status).toBe(HttpStatus.OK);
+
+    const current = await request(server)
+      .get(`/organization/provincial-manager?userId=${internId}`)
+      .set("x-user-id", trackingId)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "TRACKING_DIRECTOR");
+    expect(current.status).toBe(HttpStatus.OK);
+    expect(current.body.managerId).toBe(provId);
+    expect(auditEvents.map((event) => event.action)).toContain("PROVINCIAL_MANAGER_REASSIGNED");
   });
 
   it("enforces provincial scope validation and reporting province boundaries (FR-026, AT-09)", async () => {

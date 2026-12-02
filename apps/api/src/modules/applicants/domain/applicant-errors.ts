@@ -47,6 +47,15 @@ export class InvalidInitialSupervisorError extends DomainError {
   }
 }
 
+export class InvalidInitialProvincialManagerError extends DomainError {
+  constructor() {
+    super(
+      "پروندهٔ تأییدشده باید مدیر استانیِ معرفی‌کننده و استان معتبر داشته باشد",
+      "BAD_REQUEST",
+    );
+  }
+}
+
 export class ApplicantAllocationConflictError extends DomainError {
   constructor() {
     super(

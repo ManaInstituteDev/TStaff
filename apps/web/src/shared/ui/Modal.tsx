@@ -73,21 +73,21 @@ export const Modal: React.FC<ModalProps> = ({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       <div
         className="fixed inset-0 bg-[#112A43]/45 backdrop-blur-sm transition-opacity animate-fade-in"
         onClick={onClose}
       />
 
       <div
-        className={`relative z-10 w-full ${maxWidthClasses} animate-scale-up overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-6 text-[#162F48] shadow-apple-elevated`}
+        className={`relative z-10 w-full ${maxWidthClasses} animate-scale-up flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-4 sm:p-6 text-[#162F48] shadow-apple-elevated`}
         ref={dialogRef}
         tabIndex={-1}
         aria-labelledby={title ? titleId : undefined}
         role="dialog"
         aria-modal="true"
       >
-        <div className="mb-5 flex items-start justify-between gap-4 border-b border-[#087674]/12 pb-3">
+        <div className="mb-3 flex shrink-0 items-start justify-between gap-4 border-b border-[#087674]/12 pb-3">
           <div>
             {title && (
               <h3
@@ -104,14 +104,14 @@ export const Modal: React.FC<ModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-[#3D576C] transition-all hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-95"
+            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full p-1.5 text-[#3D576C] transition-all hover:bg-[#087674]/10 hover:text-[#162F48] active:scale-95"
             aria-label="بستن"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="-mr-1 max-h-[75vh] overflow-y-auto pr-1">
+        <div className="-mr-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
           {children}
         </div>
       </div>

@@ -257,7 +257,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
             )}
           </Card>
 
-          {!scientific && <Card variant="default" title="مخاطبین مجاز برای شروع گفت‌وگو">
+          {!scientific && <Card variant="default" title="مخاطبین">
             {loadingList ? (
               <p className="text-xs text-[#496479]">در حال دریافت مخاطبین...</p>
             ) : freshContacts.length === 0 && conversations.length === 0 ? (
@@ -281,13 +281,13 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
               icon={<MessageSquare className="h-6 w-6" />}
             />
           ) : (
-            <Card variant="default" padding="none" className="flex h-[65vh] flex-col overflow-hidden">
-              <div className="flex items-center justify-between gap-2 border-b border-[#087674]/15 bg-[#EAF3FA]/60 px-4 py-3">
+            <Card variant="default" padding="none" className="flex h-[70dvh] flex-col sm:h-[65vh] overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-[#087674]/15 bg-[#EAF3FA]/60 px-2 py-2 sm:px-4 sm:py-3">
                 <div className="flex items-center gap-2.5">
                   <Link
                     to="/messages"
                     aria-label="بازگشت به فهرست گفت‌وگوها"
-                    className="rounded-lg p-1.5 text-[#087674] hover:bg-[#087674]/10 lg:hidden"
+                    className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-[#087674] hover:bg-[#087674]/10 lg:hidden"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -303,13 +303,13 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#087674]">
+                <div className="hidden items-center gap-1.5 text-[11px] text-[#087674] sm:flex">
                   <Shield className="h-3.5 w-3.5" />
                   <span>ارتباط دونفره ایمن</span>
                 </div>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-2 sm:p-4">
                 {loadingMessages ? (
                   <LoadingState message="در حال بارگذاری پیام‌ها..." />
                 ) : threadError ? (

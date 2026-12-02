@@ -233,7 +233,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         </div>
       ) : <PageHeader
         title={applicant.fullName}
-        subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age} سال`}
+        subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age === null ? "ثبت نشده" : `${applicant.age} سال`}`}
         breadcrumbs={provincialPerson ? undefined : [
           { label: "پذیرش متقاضیان", to: "/admissions" },
           { label: applicant.fullName },
@@ -266,7 +266,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
           <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
             <dt className="text-xs text-[#496479]">سن (عدد صحیح D-01)</dt>
             <dd className="mt-1 font-semibold text-[#162F48]">
-              {applicant.age} سال
+              {applicant.age === null ? "ثبت نشده" : `${applicant.age} سال`}
             </dd>
           </div>
           <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
@@ -312,7 +312,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             className="border-r-2 border-[var(--accent)] pr-3 text-sm text-[var(--muted)]"
           >
             پرونده برای تخصیص مدیر علمی به مدیر پیگیری رسیده است. تا پیش از
-            تخصیص، ارسال به داوری علمی ممکن نیست (D-09).
+            تخصیص، ارسال به داوری علمی ممکن نیست.
           </p>
         )}
 

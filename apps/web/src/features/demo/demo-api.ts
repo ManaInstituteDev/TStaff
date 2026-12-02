@@ -1,7 +1,10 @@
-import { CreateApplicantDtoSchema, ProfileAvatarDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
+import { AccountProfileDetailsSchema } from "@tstaff/contracts";
+import { demoSources } from "./demo-sources.js";
+import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
+  assignDemoProvincialManager,
   assignDemoSupervisor,
   demoSupervisorHealth,
   createDemoConversation,
@@ -11,10 +14,12 @@ import {
   getDemoConversationContacts,
   getDemoConversationMessages,
   getDemoConversations,
+  getDemoEligibleProvincialManagers,
   getDemoDirectoryUsers,
   getDemoGeneralSummary,
   getDemoHealth,
   getDemoOrganizationScopes,
+  getDemoProvincialManagerAssignment,
   getDemoProvincialMetrics,
   getDemoResourceBankItem,
   getDemoResourceBankPage,
@@ -92,6 +97,34 @@ export async function requestDemo<T>(
   const query = queryOf(endpoint);
   const body = bodyOf(options);
   let result: unknown;
+  const sources = demoSources(method, path, body);
+  if (sources) return sources.value as T;
+
+  if (path === "/auth/profile" && (method === "GET" || method === "PATCH")) {
+    const profile = (state: ReturnType<typeof readDemoState>) => {
+      const me = requireDemoSession(state);
+      const [firstName = "", ...surname] = me.fullName.trim().split(/\s+/);
+      const applicant = state.applicants.find((item) => item.phoneNumber === me.phoneNumber && item.status === "APPROVED");
+      return {
+        reportedNationalId: "", firstName, lastName: surname.join(" "), birthDate: "", maritalStatus: "", gender: "",
+        birthPlace: "", landline: "", address: "", childrenCount: null, experience: "", skills: "",
+        education: applicant?.educationLevel ?? "", ...state.accountProfiles?.[me.id],
+        nationalId: applicant?.nationalId ?? null,
+      };
+    };
+    if (method === "GET") return profile(readDemoState()) as T;
+    const details = AccountProfileDetailsSchema.parse(body);
+    return updateDemoState((state) => {
+      const me = requireDemoSession(state);
+      const next = {
+        ...state,
+        accountProfiles: { ...state.accountProfiles, [me.id]: details },
+        users: state.users.map((user) => user.id === me.id
+          ? { ...user, fullName: `${details.firstName} ${details.lastName}` } : user),
+      };
+      return { state: next, result: profile(next) as T };
+    });
+  }
 
   if (method === "GET" && path === "/auth/session") {
     result = { user: getDemoSession() };
@@ -165,7 +198,7 @@ export async function requestDemo<T>(
   } else if (method === "GET" && path === "/applicants") {
     result = getDemoApplicants();
   } else if (method === "POST" && path === "/applicants") {
-    result = createDemoApplicant(CreateApplicantDtoSchema.parse(body));
+    result = createDemoApplicant(ApplicantIntakeSchema.parse(body));
   } else if (method === "GET" && path === "/reporting/provincial-coverage") {
     result = getDemoProvincialCoverage();
   } else if (method === "GET" && path === "/reporting/provincial-people") {
@@ -187,6 +220,12 @@ export async function requestDemo<T>(
     result = IRAN_PROVINCES;
   } else if (method === "GET" && path === "/organization/scopes") {
     result = getDemoOrganizationScopes();
+  } else if (method === "GET" && path === "/organization/provincial-manager") {
+    result = getDemoProvincialManagerAssignment(query.get("userId") ?? "");
+  } else if (method === "GET" && path === "/organization/provincial-managers/eligible") {
+    result = getDemoEligibleProvincialManagers(query.get("userId") ?? "");
+  } else if (method === "PUT" && path === "/organization/provincial-manager") {
+    result = assignDemoProvincialManager(String(body.userId ?? ""), String(body.managerId ?? ""));
   } else if (method === "GET" && path === "/organization/user-grants") {
     result = [];
   } else if (method === "GET" && path === "/users") {
@@ -358,14 +397,27 @@ export async function downloadDemo(
   endpoint: string,
   filename: string,
 ): Promise<void> {
-  const match = pathname(endpoint).match(/^\/documents\/([^/]+)\/download$/);
-  if (!match) throw new Error("این فایل در نسخه نمایشی در دسترس نیست.");
-  const assetPath = getDemoAssetPath(match[1]!);
-  if (!assetPath) throw new Error("فایل نمونه پیدا نشد.");
-
-  const response = await fetch(assetPath, { credentials: "omit" });
-  if (!response.ok) throw new Error("فایل نمونه در دسترس نیست.");
-  const objectUrl = URL.createObjectURL(await response.blob());
+  const path = pathname(endpoint);
+  const sample = path.match(/^\/stages\/([^/]+)\/submissions\/([^/]+)\/sample-download$/);
+  let file: Blob;
+  if (sample) {
+    const item = getDemoStageSubmissions(sample[1]!).find(({ id }) => id === sample[2]);
+    if (!item) throw new Error("متن نمونه پیدا نشد.");
+    const response = "fileName" in item
+      ? await (await caches.open("tstaff-demo-stage-reports")).match(`/demo-stage-files/${item.id}`)
+      : await fetch(`/demo-documents/${encodeURIComponent(item.id)}.docx`, { credentials: "omit" });
+    if (!response?.ok) throw new Error("فایل پیوست در دسترس نیست.");
+    file = await response.blob();
+  } else {
+    const match = path.match(/^\/documents\/([^/]+)\/download$/);
+    if (!match) throw new Error("این فایل در نسخه نمایشی در دسترس نیست.");
+    const assetPath = getDemoAssetPath(match[1]!);
+    if (!assetPath) throw new Error("فایل نمونه پیدا نشد.");
+    const response = await fetch(assetPath, { credentials: "omit" });
+    if (!response.ok) throw new Error("فایل نمونه در دسترس نیست.");
+    file = await response.blob();
+  }
+  const objectUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = objectUrl;
   link.download = filename;

@@ -1,5 +1,6 @@
+import { submitDemoStageReport } from "../demo/demo-store.js";
+import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useState } from "react";
-import type { StageStatus } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -11,9 +12,17 @@ interface StageSubmission {
   id: string;
   version: number;
   content: string;
+  fileName?: string;
   storedObjectId?: string | null;
   status: string;
   submittedAt: string;
+  decisions?: {
+    id: string;
+    decision: string;
+    reason: string;
+    decidedAt: string;
+    feedbackFileId?: string | null;
+  }[];
 }
 
 interface UploadResponse {
@@ -25,15 +34,14 @@ interface UploadResponse {
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
 export const StageSubmissionWorkspace: React.FC<{
-  caseTitle: string;
+  stageStatus: string;
   caseVersion: number;
   stageId: string;
   stageType: "EXPLANATION" | "PRESCRIPTION";
-  stageStatus: StageStatus;
   canEdit: boolean;
   onWorkflowChanged: () => Promise<void>;
   onNotify: Notice;
-}> = ({ caseTitle, caseVersion, stageId, stageType, stageStatus, canEdit, onWorkflowChanged, onNotify }) => {
+}> = ({ stageStatus, caseVersion, stageId, stageType, canEdit, onWorkflowChanged, onNotify }) => {
   const [items, setItems] = useState<StageSubmission[]>([]);
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -65,17 +73,21 @@ export const StageSubmissionWorkspace: React.FC<{
     if (!content.trim() || (!file && !uploaded)) return;
     setBusy(true);
     try {
-      const fileInfo = uploaded ?? (await apiClient.upload<UploadResponse>("/files", file!));
-      setUploaded(fileInfo);
-      if (fileInfo.scanStatus !== "AVAILABLE") {
-        onNotify("warning", "فایل در قرنطینه است", "پس از پایان اسکن امنیتی، فرم را دوباره ارسال کنید.");
-        return;
+      if (isDemoMode()) {
+        await submitDemoStageReport(stageId, { content: content.trim(), expectedVersion: caseVersion }, file!);
+      } else {
+        const fileInfo = uploaded ?? (await apiClient.upload<UploadResponse>("/files", file!));
+        setUploaded(fileInfo);
+        if (fileInfo.scanStatus !== "AVAILABLE") {
+          onNotify("warning", "فایل در قرنطینه است", "پس از پایان اسکن امنیتی، فرم را دوباره ارسال کنید.");
+          return;
+        }
+        await apiClient.post(`/stages/${stageId}/submissions`, {
+          content: content.trim(),
+          fileId: fileInfo.id,
+          expectedVersion: caseVersion,
+        });
       }
-      await apiClient.post(`/stages/${stageId}/submissions`, {
-        content: content.trim(),
-        fileId: fileInfo.id,
-        expectedVersion: caseVersion,
-      });
       setContent("");
       setFile(null);
       setUploaded(null);
@@ -106,31 +118,67 @@ export const StageSubmissionWorkspace: React.FC<{
     }
   };
 
+  const ordered = [...items].sort((a, b) => b.version - a.version);
+  const latest = ordered[0];
+  const feedback = ordered.flatMap((item) => item.decisions ?? [])
+    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))[0];
+  const statuses: Record<string, string> = {
+    APPROVED: "تأییدشده", SUBMITTED: "در انتظار داوری", UNDER_REVIEW: "در انتظار داوری",
+    REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "برگشت برای اصلاح",
+    CHANGES_REQUESTED: "برگشت برای اصلاح", REVIEW_REQUIRED: "نیازمند بازبینی",
+    REJECTED: "ردشده", PENDING: "شروع‌نشده", IN_PROGRESS: "در حال تکمیل", DRAFT: "پیش‌نویس",
+  };
+  const download = (endpoint: string, buttonLabel: string, filename: string) => (
+    <Button variant="secondary" size="sm" onClick={() => {
+      void apiClient.download(endpoint, filename).catch((error: unknown) =>
+        onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined));
+    }}>{buttonLabel}</Button>
+  );
+  const submissionFile = (item: StageSubmission) => item.storedObjectId
+    ? download(`/files/${item.storedObjectId}/download`, "دریافت فایل", label)
+    : isDemoMode() && (item.fileName || item.id.startsWith("87000000-"))
+      ? download(`/stages/${stageId}/submissions/${item.id}/sample-download`, "دریافت فایل", item.fileName ?? `${label}.docx`)
+      : null;
+  const decisionFile = (id?: string | null) => id
+    ? download(`/files/${id}/download`, "دریافت فایل اصلاحی مدیر علمی", "فایل اصلاحی")
+    : null;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <UnsavedChangesDialog blocker={blocker} />
-      <div>
-        <h3 className="text-lg font-bold text-[#162F48]">{label}</h3>
-        <p className="mt-1 text-xs text-[#496479]">{caseTitle} · ارسال نسخه‌دار با فایل PDF/DOCX (سقف ۲۵ مگابایت)</p>
-      </div>
+      {loading ? <LoadingState message="در حال دریافت ارسال‌ها..." /> : latest ? (
+        <Card variant="default" className="space-y-3">
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
+            <h2 className="font-bold">آخرین ارسال</h2>
+            <strong>{statuses[stageStatus] ?? "نامشخص"}</strong>
+          </div>
+          <div><h3 className="font-bold">ملاحظات کارورز</h3><p className="whitespace-pre-wrap">{latest.content}</p></div>
+          {submissionFile(latest)}
+          <div className="border-t pt-3">
+            <h3 className="font-bold">آخرین بازخورد مدیر علمی</h3>
+            <p className="whitespace-pre-wrap text-sm">{feedback?.reason ?? "هنوز بازخوردی ثبت نشده است."}</p>
+            {decisionFile(feedback?.feedbackFileId)}
+          </div>
+        </Card>
+      ) : <EmptyState title="هنوز گزارشی در این مرحله ثبت نشده است" />}
 
       {canEdit && (
         <Card variant="default">
           <form onSubmit={submit} className="space-y-3 text-right">
             <label className="block text-xs font-medium text-[#162F48]">
-              توضیحات این نسخه
+              ملاحظات کارورز
               <textarea
                 required
                 minLength={5}
-                rows={5}
+                rows={4}
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
-                placeholder="خلاصه و توضیح نسخه ارسالی را بنویسید..."
+                placeholder="ملاحظات مربوط به فایل و تغییرات این ارسال را بنویسید..."
               />
             </label>
             <label className="block text-xs font-medium text-[#162F48]">
-              فایل سند (PDF یا DOCX)
+              فایل سند (پی‌دی‌اف یا ورد)
               <input
                 type="file"
                 required={!uploaded}
@@ -151,43 +199,34 @@ export const StageSubmissionWorkspace: React.FC<{
               </div>
             )}
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" loading={busy} disabled={stageStatus === "PENDING"}>
-                ارسال برای داوری
+              <Button type="submit" variant="primary" loading={busy}>
+                {stageStatus === "APPROVED" ? "ارسال فایل جدید برای داوری" : "ارسال برای داوری"}
               </Button>
             </div>
           </form>
         </Card>
       )}
 
-      {loading ? (
-        <LoadingState message="در حال دریافت سابقه نسخه‌ها..." />
-      ) : items.length === 0 ? (
-        <EmptyState title="هنوز گزارشی در این مرحله ثبت نشده است" />
-      ) : (
-        <div className="space-y-3">
-          {items.map((item) => (
-            <Card key={item.id} variant="default" className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <strong className="text-[#162F48]">نسخه {item.version}</strong>
-                <span className="text-[#496479]">
-                  {item.status} · {new Date(item.submittedAt).toLocaleString("fa-IR")}
-                </span>
-              </div>
-              <p className="whitespace-pre-wrap text-sm leading-7 text-[#162F48]">{item.content}</p>
-              {item.storedObjectId && (
-                <div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void apiClient.download(`/files/${item.storedObjectId}/download`, `${label}-v${item.version}`)}
-                  >
-                    دریافت فایل پیوست
-                  </Button>
-                </div>
-              )}
-            </Card>
-          ))}
-        </div>
+      {!loading && ordered.length > 0 && (
+        <Card variant="default" className="space-y-3">
+          <h2 className="font-bold">تاریخچه ارسال و داوری</h2>
+          <ol className="space-y-3">
+            {ordered.map((item) => (
+              <li key={item.id} className="space-y-2 border-t pt-3 text-sm">
+                <p>ارسال کارورز · {new Date(item.submittedAt).toLocaleString("fa-IR")}</p>
+                {item.id !== latest?.id && <p className="whitespace-pre-wrap">{item.content}</p>}
+                {submissionFile(item)}
+                {[...(item.decisions ?? [])].reverse().map((entry) => (
+                  <div key={entry.id} className="rounded-xl bg-[#EAF3FA]/60 p-3">
+                    <p className="font-semibold">{statuses[entry.decision] ?? "داوری"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
+                    <p className="whitespace-pre-wrap">{entry.reason}</p>
+                    {decisionFile(entry.feedbackFileId)}
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </Card>
       )}
     </div>
   );

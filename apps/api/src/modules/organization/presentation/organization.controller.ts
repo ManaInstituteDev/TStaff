@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Inject, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { ProvinceScopeDtoSchema, UserManagerGrantDtoSchema } from "@tstaff/contracts";
 import { OrganizationService } from "../application/organization.service.js";
@@ -44,6 +44,24 @@ export class OrganizationController {
     const dto = UserManagerGrantDtoSchema.parse(params);
     await this.organization.setUserGrant(dto.managerId, dto.userId, request.user.id, false);
     return { status: "REVOKED" };
+  }
+  @Get("provincial-manager") @RequireRoles("TRACKING_DIRECTOR")
+  async provincialManager(@Query("userId") userId: string) {
+    return this.organization.getProvincialManagerAssignment(userId);
+  }
+  @Get("provincial-managers/eligible") @RequireRoles("TRACKING_DIRECTOR")
+  async eligibleProvincialManagers(@Query("userId") userId: string) {
+    return this.organization.listEligibleProvincialManagers(userId);
+  }
+  @Put("provincial-manager") @RequireRoles("TRACKING_DIRECTOR")
+  async changeProvincialManager(@Body() body: unknown, @Req() request: any) {
+    const dto = UserManagerGrantDtoSchema.parse(body);
+    const user = await this.modules.get(IdentityService, { strict: false }).getById(dto.userId);
+    if (!["APPRENTICE", "INTERN"].includes(user.stage)) {
+      throw new ForbiddenException("انتساب مدیر استانی فقط برای کارآموز یا کارورز مجاز است");
+    }
+    await this.organization.assignProvincialManager(dto.userId, dto.managerId, request.user.id);
+    return { status: "ASSIGNED", userId: dto.userId, managerId: dto.managerId };
   }
   private roles(request: any): string[] { return request.user.roles ?? [request.user.role]; }
   private async assertManager(id: string, requiredRole?: string) {

@@ -280,7 +280,6 @@ const paths = [
   "/resource-bank",
   "/resource-bank/:resourceId",
   "/apprentice/dashboard",
-  "/apprentice/study",
   "/library",
   "/library/:documentId",
   "/messages",

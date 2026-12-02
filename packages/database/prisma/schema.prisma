@@ -36,7 +36,7 @@ model Applicant {
   fullName        String          @map("full_name")
   nationalId      String?         @map("national_id")
   phoneNumber     String          @map("phone_number")
-  age             Int             @map("age") // D-01, FR-056: Strict positive integer, never derived
+  age             Int?            @map("age") // D-01, FR-056: Strict positive integer, never derived
   provinceId      String?         @map("province_id")
   initialSupervisorId String?     @map("initial_supervisor_id")
   initialSupervisorAssignedById String? @map("initial_supervisor_assigned_by_id")
@@ -78,6 +78,7 @@ model AdmissionReview {
 // ----------------------------------------------------------------------------
 
 model User {
+  userCode String? @unique @map("user_code")
   id           String    @id @default(uuid())
   applicantId  String?   @unique @map("applicant_id") // Created ONLY after admission approval
   studyDocumentIds String[] @default([]) @map("study_document_ids")
@@ -99,6 +100,9 @@ model User {
   supervisedResearchers ScientificSupervisorAssignment[] @relation("ScientificSupervisorTrainee")
   supervisedUsers       ScientificSupervisorAssignment[] @relation("ScientificSupervisorManager")
   assignedApplicants     Applicant[] @relation("ApplicantInitialSupervisor")
+  provincialManagerAssignments ProvincialManagerAssignment[] @relation("ProvincialManagerTrainee")
+  provincialManagedUsers ProvincialManagerAssignment[] @relation("ProvincialManagerManager")
+  provincialScopes ProvincialScope[] @relation("ProvincialScopeManager")
   researchCases         ResearchCase[]
   uploadedLibraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentUploader")
   documentReadProgress DocumentReadProgress[] @relation("DocumentReadUser")
@@ -113,6 +117,7 @@ model Profile {
   lastName  String   @map("last_name")
   avatarUrl String?  @map("avatar_url")
   bio       String?  @db.Text
+  accountDetails Json? @map("account_details")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -473,11 +478,15 @@ model ReviewDecision {
   idempotencyKey    String             @unique @map("idempotency_key")
   decidedAt         DateTime           @default(now()) @map("decided_at")
 
+  feedbackFileId String? @map("feedback_file_id")
+  feedbackFile StoredObject? @relation(fields: [feedbackFileId], references: [id])
+
   stageSubmission StageSubmission? @relation(fields: [stageSubmissionId], references: [id], onDelete: SetNull)
   scenario        Scenario?        @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
 
   @@index([stageSubmissionId])
   @@index([scenarioId])
+  @@index([feedbackFileId])
   @@map("review_decisions")
 }
 
@@ -531,6 +540,7 @@ model StoredObject {
   uploadedById   String   @map("uploaded_by_id")
   createdAt      DateTime @default(now()) @map("created_at")
   stageSubmissions StageSubmission[] @relation("StageSubmissionObject")
+  reviewFeedbackFiles ReviewDecision[]
   interviewReports InterviewReport[] @relation("InterviewReportObject")
   libraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentObject")
 
@@ -741,9 +751,26 @@ model ProvincialScope {
   assignedById String @map("assigned_by_id")
   assignedAt DateTime @default(now()) @map("assigned_at")
   revokedAt DateTime? @map("revoked_at")
+  manager User @relation("ProvincialScopeManager", fields: [managerId], references: [id], onDelete: Cascade)
   @@unique([managerId, provinceId])
   @@index([managerId, revokedAt])
   @@map("provincial_scopes")
+}
+
+model ProvincialManagerAssignment {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  managerId    String    @map("manager_id")
+  assignedById String    @map("assigned_by_id")
+  assignedAt   DateTime  @default(now()) @map("assigned_at")
+  revokedAt    DateTime? @map("revoked_at")
+
+  trainee User @relation("ProvincialManagerTrainee", fields: [userId], references: [id], onDelete: Cascade)
+  manager User @relation("ProvincialManagerManager", fields: [managerId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, managerId])
+  @@index([managerId, revokedAt])
+  @@map("provincial_manager_assignments")
 }
 
 model UserManagerGrant {

@@ -1,3 +1,4 @@
+import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Building2, FileCheck2, FileText, Mic, Plus, UserRound } from "lucide-react";
@@ -22,9 +23,25 @@ interface UploadedFile {
   scanStatus: "AVAILABLE" | "QUARANTINED" | "REJECTED";
 }
 
+interface SourceHistoryEntry {
+  id: string;
+  action: string;
+  occurredAt: string;
+  decision?: string;
+  notes?: string;
+}
+
+const historyLabels: Record<string, string> = {
+  SOURCES_SUBMITTED: "ارسال برای تأیید",
+  STAGE_ROLLED_BACK: "بازگشت به مرحله منابع",
+  APPROVED: "تأیید مدیر علمی",
+  REVISION_REQUESTED: "درخواست اصلاح مدیر علمی",
+  REJECTED: "رد مدیر علمی",
+};
+
 export interface ResourcesManagerProps {
   caseId: string;
-  caseTitle: string;
+  canAddApproved?: boolean;
   onBack: () => void;
   onNotify: Notice;
   canEdit?: boolean;
@@ -37,14 +54,27 @@ const steps = ["اطلاعات فردی", "مجموعه وابسته", "اطلا
 
 export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   caseId,
-  caseTitle,
+  canAddApproved = false,
   onBack,
   onNotify,
-  canEdit = true,
+  canEdit: canEditStage = true,
   caseVersion,
   stageStatus,
   onWorkflowChanged,
 }) => {
+  const [history, setHistory] = useState<SourceHistoryEntry[]>([]);
+  const [historyError, setHistoryError] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setHistory([]);
+    setHistoryError(false);
+    void apiClient.get<SourceHistoryEntry[]>(`/research-cases/${caseId}/sources-history`).then(
+      (entries) => { if (current) setHistory(entries); },
+      () => { if (current) setHistoryError(true); },
+    );
+    return () => { current = false; };
+  }, [caseId, caseVersion]);
+
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const { resourceId } = useParams();
@@ -52,6 +82,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const wizardOpen = !!resourceId;
+  const canEdit = canEditStage || (canAddApproved && resourceId === "new");
   const wizardStep = Math.min(4, Math.max(1, Number(query.get("step")) || 1)) as WizardStep;
   const setWizardStep = (step: WizardStep) => {
     const next = new URLSearchParams(query);
@@ -296,7 +327,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       setWizardStep(4);
       await loadResources();
       await onWorkflowChanged();
-      onNotify("success", "اطلاعات مصاحبه ذخیره شد", "برای هر منبع حداکثر یک مصاحبه ثبت می‌شود (D-07).");
+      onNotify("success", "اطلاعات مصاحبه ذخیره شد", "برای هر منبع حداکثر یک مصاحبه ثبت می‌شود.");
     } catch (error) {
       onNotify("error", "ثبت مصاحبه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
@@ -309,7 +340,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     if (!selectedResource?.interview?.id || !reportFile) return;
     setBusy(true);
     try {
-      const uploaded =
+      const uploaded = isDemoMode() ? { id: crypto.randomUUID(), scanStatus: "AVAILABLE" as const, size: reportFile.size, originalName: reportFile.name } :
         uploadedFile?.scanStatus === "QUARANTINED"
           ? await apiClient.post<UploadedFile>(`/files/${uploadedFile.id}/rescan`)
           : await apiClient.upload<UploadedFile>("/files", reportFile);
@@ -336,7 +367,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <button type="button" onClick={wizardOpen ? () => navigate(sourcePath) : onBack} className="mb-1 text-xs font-semibold text-[#087674] hover:underline">
@@ -346,15 +377,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             <FileText className="h-5 w-5 text-[#087674]" />
             منابع و مصاحبه‌ها
           </h3>
-          <p className="mt-1 text-xs text-[#496479]">
-            {caseTitle} · ثبت مرحله‌ای منابع (D-07: حداکثر یک مصاحبه برای هر منبع)
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={!canEdit || resources.length === 0 || busy} onClick={() => void submitSources()}>
+          <Button variant="secondary" size="sm" disabled={!canEditStage || loading || resources.length === 0 || resources.some((resource) => !resource.interview?.hasReport) || busy} onClick={() => void submitSources()}>
             اتمام منابع و ارسال برای تأیید
           </Button>
-          <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canEdit} onClick={startNew}>
+          <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canEditStage && !canAddApproved} onClick={startNew}>
             افزودن منبع
           </Button>
         </div>
@@ -365,9 +393,29 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           {stageStatus === "SUBMITTED"
             ? "منابع برای داوری ارسال شده و در کارتابل مدیر علمی قرار دارد."
             : stageStatus === "APPROVED"
-              ? "مرحله منابع تأیید شده است و برای مشاهده سابقه فقط خواندنی است."
+              ? "مرحله منابع تأیید شده است."
               : "این مرحله فعلاً فقط برای مشاهده در دسترس است."}
         </div>
+      )}
+
+      {!wizardOpen && (
+        <section className="rounded-xl border border-[#087674]/20 bg-white p-3 text-sm text-[#496479]">
+          <h4 className="font-bold text-[#162F48]">تاریخچه ارسال و داوری</h4>
+          {historyError ? <p>دریافت تاریخچه ناموفق بود.</p> : history.length === 0 ? (
+            <p>هنوز سابقه‌ای ثبت نشده است.</p>
+          ) : (
+            <ol className="mt-2 space-y-2">
+              {history.map((entry) => (
+                <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
+                  <strong>{historyLabels[entry.decision ?? entry.action] ?? "داوری مدیر علمی"}</strong>
+                  {" · "}
+                  <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
+                  {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       )}
 
       {!wizardOpen && (
@@ -615,11 +663,11 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 </p>
               )}
               <p className="text-xs text-[#496479]">
-                گزارش مکتوب با محدودیت ۲۵ مگابایت و صرفاً در قالب PDF یا DOCX پذیرفته می‌شود. فایل تا تأیید اسکن در دسترس دانلود نیست.
+                گزارش مکتوب با محدودیت ۲۵ مگابایت و صرفاً در قالب پی‌دی‌اف یا ورد پذیرفته می‌شود. فایل تا تأیید اسکن در دسترس دانلود نیست.
               </p>
               <Input label="عنوان گزارش" value={reportTitle} onChange={(event) => setReportTitle(event.target.value)} placeholder="گزارش مصاحبه با ..." />
               <label className="block text-xs font-medium text-[#162F48]">
-                فایل گزارش (PDF یا DOCX)
+                فایل گزارش (پی‌دی‌اف یا ورد)
                 <input
                   required
                   type="file"

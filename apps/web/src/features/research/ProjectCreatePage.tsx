@@ -19,7 +19,6 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
   const [interns, setInterns] = useState<SupervisorWorkspaceUser[]>([]);
   const [researcherId, setResearcherId] = useState(preselectedResearcherId);
   const [title, setTitle] = useState("");
-  const [code, setCode] = useState(() => `CASE-${Math.floor(100 + Math.random() * 900)}`);
   const [subject, setSubject] = useState("");
   const [busy, setBusy] = useState(false);
   const [allowRedirect, setAllowRedirect] = useState(false);
@@ -67,16 +66,15 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
     try {
       const payload: CreateResearchCaseDto = {
         title: title.trim(),
-        code: code.trim(),
         subject: subject.trim(),
         researcherId,
       };
-      const created = await apiClient.post<{ id: string }>("/research-cases", payload);
+      const created = await apiClient.post<{ id: string; code: string }>("/research-cases", payload);
       setAllowRedirect(true);
       onNotify(
         "success",
         "پرونده پژوهشی ایجاد شد",
-        `پرونده با کد ${payload.code} در مرحله آغازین منابع ایجاد گردید.`,
+        `پرونده با کد ${created.code} در مرحله آغازین منابع ایجاد گردید.`,
       );
       navigate(`/projects/${encodeURIComponent(created.id)}?researcherId=${encodeURIComponent(researcherId)}`, { replace: true });
     } catch (err) {
@@ -127,15 +125,7 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
             required
           />
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Input
-              label="کد یکتای پرونده"
-              dir="ltr"
-              placeholder="CASE-204"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-            />
+          <div className="grid grid-cols-1 gap-3">
             <Input
               label="حوزه و موضوع کلی"
               placeholder="مثال: آسیب‌شناسی آموزش"

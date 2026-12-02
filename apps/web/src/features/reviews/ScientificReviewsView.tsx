@@ -1,3 +1,4 @@
+import { stageLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { CheckCircle2, FileCheck2, FolderGit2, RotateCcw, Search } from "lucide-react";
@@ -52,6 +53,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
   const activeTab = searchParams.get("tab") === "SCENARIOS" ? "SCENARIOS" : "WORKLIST";
   const q = searchParams.get("q") ?? "";
 
+  const [feedbackFile, setFeedbackFile] = useState<File | null>(null);
   const [activeReview, setActiveReview] = useState<PendingReview | null>(null);
   const [activeScenario, setActiveScenario] = useState<ScenarioReview | null>(null);
   const [notes, setNotes] = useState("");
@@ -95,10 +97,11 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
     if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
       onNotify(
         "warning",
-        "تضاد نسخه در داوری هم‌زمان (409 STALE_REVISION)",
+        "تضاد نسخه در داوری هم‌زمان",
         error.problem.detail || "مدیر علمی دیگر پیش‌تر درباره این نسخه تصمیم ثبت کرده است. کارتابل به‌روزرسانی شد.",
       );
       setActiveReview(null);
+      setFeedbackFile(null);
       setActiveScenario(null);
       await load();
       return;
@@ -121,9 +124,17 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
           expectedVersion: activeReview.caseVersion,
         });
       } else {
+        const attachment = feedbackFile
+          ? await apiClient.upload<{ id: string; scanStatus: string }>("/files", feedbackFile)
+          : undefined;
+        if (attachment && attachment.scanStatus !== "AVAILABLE") {
+          onNotify("warning", "فایل اصلاحی آماده نیست", "پس از تأیید اسکن، فایل را دوباره پیوست کنید.");
+          return;
+        }
         await apiClient.post(`/submissions/${activeReview.submissionId}/review`, {
           decision: decision === "APPROVED" ? "APPROVED" : "CHANGES_REQUESTED",
           reason: notes.trim() || "محتوا تأیید شد",
+          ...(attachment ? { feedbackFileId: attachment.id } : {}),
           expectedVersion: activeReview.version,
           caseVersion: activeReview.caseVersion,
           idempotencyKey: crypto.randomUUID(),
@@ -189,7 +200,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
     <div className="space-y-5">
       <PageHeader
         title="کارتابل داوری علمی"
-        subtitle="بررسی مراحل ارسالی پژوهشگران منتسب و ثبت تصمیم هم‌سطح مدیران علمی (D-02 / D-03 / AT-29)"
+        subtitle="بررسی مراحل ارسالی پژوهشگران منتسب و ثبت تصمیم هم‌سطح مدیران علمی"
       />
 
       <Card variant="default" padding="sm">
@@ -246,7 +257,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="info" size="sm">{item.caseCode}</Badge>
                       <Badge variant={item.kind === "SOURCE_STAGE" ? "danger" : "warning"} size="sm">
-                        {item.stageName}
+                        {stageLabelFa(item.stageType)}
                       </Badge>
                     </div>
                     <h2 className="mt-2 text-base font-bold text-[#162F48]">{item.caseTitle}</h2>
@@ -263,7 +274,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                       <FolderGit2 className="h-3.5 w-3.5" />
                       مشاهده در پرونده
                     </Link>
-                    <Button variant="primary" size="sm" icon={<FileCheck2 className="h-3.5 w-3.5" />} onClick={() => { setActiveReview(item); setNotes(""); }}>
+                    <Button variant="primary" size="sm" icon={<FileCheck2 className="h-3.5 w-3.5" />} onClick={() => { setActiveReview(item); setFeedbackFile(null); setNotes(""); }}>
                       بررسی و تصمیم
                     </Button>
                   </div>
@@ -276,7 +287,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => void apiClient.download(`/files/${item.storedObjectId}/download`, `${item.stageName}-v${item.version}`)}
+                      onClick={() => void apiClient.download(`/files/${item.storedObjectId}/download`, `${stageLabelFa(item.stageType)}-v${item.version}`)}
                     >
                       دریافت فایل پیوست
                     </Button>
@@ -318,14 +329,14 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
 
       <Modal
         isOpen={!!activeReview}
-        onClose={() => setActiveReview(null)}
+        onClose={() => { setActiveReview(null); setFeedbackFile(null); }}
         title="داوری مرحله پژوهش"
-        subtitle="تصمیم معتبر هر مدیر علمی منتسب کافی است؛ تصمیم مبتنی بر نسخه قدیمی با خطای 409 STALE_REVISION رد می‌شود."
+        subtitle="داوری روی آخرین نسخهٔ ارسال‌شده ثبت می‌شود."
       >
         {activeReview && (
           <div className="space-y-4 text-right">
             <div className="rounded-xl bg-[#EAF3FA]/60 p-3 text-xs font-medium text-[#162F48]">
-              {activeReview.caseTitle} · {activeReview.stageName}
+              {activeReview.caseTitle} · {stageLabelFa(activeReview.stageType)}
             </div>
             <label className="block text-xs font-medium text-[#162F48]">
               نظر داوری
@@ -337,8 +348,15 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                 placeholder="نکته‌های علمی یا دلیل نیاز به اصلاح..."
               />
             </label>
+            {activeReview.kind === "SUBMISSION" && (
+              <label className="block text-xs font-medium">
+                فایل اصلاحی برای کارورز (اختیاری، پی‌دی‌اف یا ورد)
+                <input type="file" accept=".pdf,.docx" disabled={busy} className="mt-2 block"
+                  onChange={(event) => setFeedbackFile(event.target.files?.[0] ?? null)} />
+              </label>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" onClick={() => setActiveReview(null)}>انصراف</Button>
+              <Button variant="ghost" onClick={() => { setActiveReview(null); setFeedbackFile(null); }}>انصراف</Button>
               <Button variant="secondary" loading={busy} icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => void decide("REVISION_REQUIRED")}>
                 درخواست اصلاح
               </Button>

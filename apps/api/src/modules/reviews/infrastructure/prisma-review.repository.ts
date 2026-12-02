@@ -10,7 +10,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async findStageIdsByFileId(fileId: string): Promise<string[]> {
-    return (await this.prisma.stageSubmission.findMany({ where: { storedObjectId: fileId }, select: { stageInstanceId: true } })).map((row) => row.stageInstanceId);
+    return (await this.prisma.stageSubmission.findMany({ where: { OR: [{ storedObjectId: fileId }, { decisions: { some: { feedbackFileId: fileId } } }] }, select: { stageInstanceId: true } })).map((row) => row.stageInstanceId);
   }
 
   async saveSubmission(submission: StageSubmission): Promise<void> {
@@ -85,6 +85,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
         expectedVersion: decision.expectedVersion,
         actualVersion: decision.actualVersion,
         reason: decision.reason,
+        feedbackFileId: decision.toJSON().feedbackFileId,
         idempotencyKey: decision.idempotencyKey,
         decidedAt: decision.decidedAt,
       },
@@ -107,6 +108,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       expectedVersion: raw.expectedVersion,
       actualVersion: raw.actualVersion,
       reason: raw.reason,
+      feedbackFileId: raw.feedbackFileId,
       idempotencyKey: raw.idempotencyKey,
       decidedAt: raw.decidedAt,
     });
@@ -129,6 +131,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
         expectedVersion: raw.expectedVersion,
         actualVersion: raw.actualVersion,
         reason: raw.reason,
+        feedbackFileId: raw.feedbackFileId,
         idempotencyKey: raw.idempotencyKey,
         decidedAt: raw.decidedAt,
       }),

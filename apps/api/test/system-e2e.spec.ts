@@ -69,6 +69,7 @@ class SystemMockRepositories {
     assignedById: string;
     isPrimary: boolean;
   }> = [];
+  provincialManagerAssignments = new Map<string, { userId: string; managerId: string; assignedById: string; assignedAt: Date }>();
   studyEvaluations = new Map<
     string,
     {
@@ -589,6 +590,24 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
         provinceIds: async (id: string) =>
           id === provincialDirectorId ? [tehranProvinceId] : [],
         hasUserGrant: async () => false,
+        getProvincialManagerAssignment: async (userId: string) => mocks.provincialManagerAssignments.get(userId) ?? null,
+        listEligibleProvincialManagers: async () => [{ id: provincialDirectorId, fullName: "مدیر استانی", phoneNumber: "09120000001" }],
+        assignInitialProvincialManager: async (userId: string, managerId: string) => {
+          mocks.provincialManagerAssignments.set(userId, {
+            userId,
+            managerId,
+            assignedById: managerId,
+            assignedAt: new Date(),
+          });
+        },
+        assignProvincialManager: async (userId: string, managerId: string, actorId: string) => {
+          mocks.provincialManagerAssignments.set(userId, {
+            userId,
+            managerId,
+            assignedById: actorId,
+            assignedAt: new Date(),
+          });
+        },
         scopes: async () => [],
         setProvinceScope: async () => {},
         setUserGrant: async () => {},
@@ -729,6 +748,7 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
     );
     expect(createdUser).toBeDefined();
     expect(createdUser!.stage).toBe("APPRENTICE");
+    expect(mocks.provincialManagerAssignments.get(createdUser!.id)?.managerId).toBe(provincialDirectorId);
     internUserId = createdUser!.id;
 
     // E: Negative check: Apprentice cannot access research system (AT-02)

@@ -14,6 +14,22 @@ export class OrganizationService {
   provinceIds(managerId: string) { return this.repository.provinceIds(managerId); }
   scopes(managerId?: string) { return this.repository.scopes(managerId); }
   userGrants(managerId?: string) { return this.repository.userGrants?.(managerId) ?? Promise.resolve([]); }
+  getProvincialManagerAssignment(userId: string) { return this.repository.getProvincialManagerAssignment?.(userId) ?? Promise.resolve(null); }
+  listEligibleProvincialManagers(userId: string) { return this.repository.listEligibleProvincialManagers?.(userId) ?? Promise.resolve([]); }
+  async assignProvincialManager(userId: string, managerId: string, actorId: string) {
+    if (!this.repository.assignProvincialManager) throw new Error("Provincial manager assignments are unavailable");
+    await this.atomic(async () => {
+      await this.repository.assignProvincialManager!(userId, managerId, actorId);
+      await this.audit?.recordEvent({ aggregateType: "User", aggregateId: userId, actorId, action: "PROVINCIAL_MANAGER_REASSIGNED", payload: { managerId } });
+    });
+  }
+  async assignInitialProvincialManager(userId: string, managerId: string, provinceId: string) {
+    if (!this.repository.assignInitialProvincialManager) throw new Error("Initial provincial manager assignments are unavailable");
+    await this.atomic(async () => {
+      await this.repository.assignInitialProvincialManager!(userId, managerId, provinceId);
+      await this.audit?.recordEvent({ aggregateType: "User", aggregateId: userId, actorId: managerId, action: "PROVINCIAL_MANAGER_ASSIGNED", payload: { managerId } });
+    });
+  }
   hasUserGrant(managerId: string, userId: string) { return this.repository.hasUserGrant(managerId, userId); }
   async canAccessProvince(managerId: string, provinceId: string | null) {
     return !!provinceId && (await this.provinceIds(managerId)).includes(provinceId);

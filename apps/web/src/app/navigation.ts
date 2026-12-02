@@ -16,8 +16,8 @@ export const ROLE_LABELS: Record<SystemRole, string> = {
   SYSTEM_ADMIN: "مدیر سامانه",
 };
 
-export function getRoleLabel(role: SystemRole): string {
-  return ROLE_LABELS[role] ?? role;
+export function getRoleLabel(role: string): string {
+  return (ROLE_LABELS as Partial<Record<string, string>>)[role] ?? "نقش نامشخص";
 }
 
 const userItems: NavigationItem[] = [
@@ -27,11 +27,9 @@ const userItems: NavigationItem[] = [
 const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: [
     { to: "/apprentice/dashboard", label: "داشبورد" },
-    { to: "/apprentice/study", label: "منابع آموزشی" },
-    { to: "/library", label: "کتابخانه" },
     userItems[1]!,
   ],
-  INTERN: [{ to: "/projects", label: "پژوهش‌های من" }, ...userItems],
+  INTERN: [{ to: "/projects", label: "مسئله‌پژوهی" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
     {
@@ -126,10 +124,10 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     pattern: /^\/resource-bank(?:\/[^/]+)?\/?$/,
     roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR"],
   },
-  { pattern: /^\/apprentice\/(?:dashboard|study)\/?$/, roles: ["APPRENTICE"] },
+  { pattern: /^\/apprentice\/dashboard\/?$/, roles: ["APPRENTICE"] },
   {
     pattern: /^\/library(?:\/[^/]+)?\/?$/,
-    roles: ["APPRENTICE", "INTERN", "SCIENTIFIC_SUPERVISOR"],
+    roles: ["INTERN", "SCIENTIFIC_SUPERVISOR"],
   },
   {
     pattern: /^\/messages(?:\/[^/]+)?\/?$/,

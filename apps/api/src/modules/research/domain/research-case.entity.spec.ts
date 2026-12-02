@@ -81,6 +81,24 @@ describe("ResearchCase Domain Entity (D-02, D-03, D-05, AT-29, AT-33)", () => {
     ).toThrow(InvalidStageTransitionError);
   });
 
+  it("resubmits an approved report and flags downstream work for review (D-05, FR-061, AT-33)", () => {
+    const research = ResearchCase.create({ id: "replacement", title: "عنوان", code: "RC-03", subject: "موضوع" });
+    const submitted = research.submitStageForReview("EXPLANATION", research.version);
+    const approved = submitted.applyReviewDecision("EXPLANATION", "APPROVED", submitted.version);
+    const revised = approved.submitStageForReview("EXPLANATION", approved.version);
+    expect(revised.getStage("EXPLANATION")?.status).toBe("SUBMITTED");
+    expect(revised.getStage("PRESCRIPTION")?.status).toBe("REVIEW_REQUIRED");
+    expect(approved.getStage("EXPLANATION")?.status).toBe("APPROVED");
+  });
+
+  it("preserves an independently submitted stage when sources are approved (D-02, AT-29)", () => {
+    const research = ResearchCase.create({ id: "parallel", title: "عنوان", code: "RC-02", subject: "موضوع" });
+    const explanation = research.submitStageForReview("EXPLANATION", research.version);
+    const sources = explanation.submitStageForReview("SOURCES", explanation.version);
+    const reviewed = sources.applyReviewDecision("SOURCES", "APPROVED", sources.version);
+    expect(reviewed.getStage("EXPLANATION")?.status).toBe("SUBMITTED");
+  });
+
   it("applies scientific evaluation decision with CAS version check (D-02, D-03, AT-29)", () => {
     const rCase = ResearchCase.create({
       id: "case-1",

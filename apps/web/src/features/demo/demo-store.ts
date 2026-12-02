@@ -1,15 +1,18 @@
+import { isAccountProfileComplete } from "@tstaff/contracts";
+import type { AccountProfileDetails } from "@tstaff/contracts";
+import { CreateStageSubmissionDtoSchema } from "@tstaff/contracts";
 import {
   IRAN_PROVINCES,
   provinceNameFromId,
   type ApplicantStatus,
-  type CreateApplicantDto,
+  type ApplicantIntake,
   type PublishedLibraryDocumentDto,
   type ResearchChangeRequestDto,
   type ResourceBankItem,
   type StudyEvaluationStatus,
   type SupervisorWorkspaceUser,
 } from "@tstaff/contracts";
-import type { ApplicantItem, CurrentUser, ResearchCaseItem } from "../../shared/types.js";
+import type { ApplicantItem, CurrentUser, ResearchCaseItem, ResourceItem } from "../../shared/types.js";
 import { safeStorage } from "../../shared/storage.js";
 import {
   DEMO_APPLICANTS,
@@ -24,6 +27,7 @@ import {
   DEMO_MESSAGES,
   DEMO_PENDING_EVALUATION,
   DEMO_PERSONAS,
+  DEMO_PROVINCIAL_ID,
   DEMO_PUBLISHED_DOCUMENTS,
   DEMO_RESEARCH_CASES,
   DEMO_RESOURCE_BANK,
@@ -58,7 +62,19 @@ export interface DemoConversation {
   participantIds: string[];
 }
 
+export interface DemoProvincialManagerAssignment {
+  managerId: string;
+  assignedById: string;
+  assignedAt: string;
+}
+
 export interface DemoState {
+  stageReports?: Record<string, {
+    id: string; version: number; content: string; status: string; submittedAt: string; fileName: string;
+  }[]>;
+  sourceResources?: ResourceItem[];
+  sourceHistory?: Record<string, { id: string; action: string; occurredAt: string; decision?: string; notes?: string }[]>;
+  accountProfiles?: Record<string, AccountProfileDetails>;
   version: 2;
   sessionUserId: string | null;
   users: CurrentUser[];
@@ -75,6 +91,7 @@ export interface DemoState {
   settings: typeof DEMO_SETTINGS;
   archiveJobs: typeof DEMO_ARCHIVE_JOBS;
   scopes: typeof DEMO_SCOPES;
+  provincialManagerAssignments: Record<string, DemoProvincialManagerAssignment>;
 }
 
 function initialState(): DemoState {
@@ -99,6 +116,15 @@ function initialState(): DemoState {
     settings: DEMO_SETTINGS.map((s) => ({ ...s })),
     archiveJobs: DEMO_ARCHIVE_JOBS.map((j) => ({ ...j })),
     scopes: DEMO_SCOPES.map((s) => ({ ...s })),
+    provincialManagerAssignments: Object.fromEntries(
+      DEMO_PERSONAS
+        .filter(({ user }) => user.role === "APPRENTICE" || user.role === "INTERN")
+        .map(({ user }) => [user.id, {
+          managerId: DEMO_PROVINCIAL_ID,
+          assignedById: DEMO_PROVINCIAL_ID,
+          assignedAt: "2026-11-01T09:00:00.000Z",
+        }]),
+    ),
   };
 }
 
@@ -112,12 +138,16 @@ export function readDemoState(): DemoState {
     return {
       ...seed,
       ...parsed,
-      users: Array.isArray(parsed.users) ? parsed.users : seed.users,
+      users: Array.isArray(parsed.users) ? parsed.users.map((user) => ({
+        ...user, userCode: user.userCode ?? seed.users.find(({ id }) => id === user.id)?.userCode,
+      })) : seed.users,
       applicants: Array.isArray(parsed.applicants)
         ? parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item }))
         : seed.applicants,
       evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : seed.evaluations,
-      researchCases: Array.isArray(parsed.researchCases) ? parsed.researchCases : seed.researchCases,
+      researchCases: Array.isArray(parsed.researchCases) ? [...parsed.researchCases.map((item) => (item.code === "TS-DEMO-001" || item.code === "20000000-0000-4000-8000-0000000000031")
+        ? { ...item, code: seed.researchCases.find(({ id }) => id === item.id)?.code ?? item.code }
+        : item), ...seed.researchCases.filter((item) => item.status === "ARCHIVED" && !parsed.researchCases!.some(({ id }) => id === item.id))] : seed.researchCases,
       changeRequests: Array.isArray(parsed.changeRequests) ? parsed.changeRequests : seed.changeRequests,
       resourceBank: Array.isArray(parsed.resourceBank) ? parsed.resourceBank : seed.resourceBank,
       supportTickets: Array.isArray(parsed.supportTickets) ? parsed.supportTickets : seed.supportTickets,
@@ -125,6 +155,10 @@ export function readDemoState(): DemoState {
       messages: Array.isArray(parsed.messages) ? parsed.messages : seed.messages,
       settings: Array.isArray(parsed.settings) ? parsed.settings : seed.settings,
       scopes: Array.isArray(parsed.scopes) ? parsed.scopes : seed.scopes,
+      provincialManagerAssignments:
+        parsed.provincialManagerAssignments && typeof parsed.provincialManagerAssignments === "object"
+          ? parsed.provincialManagerAssignments
+          : seed.provincialManagerAssignments,
       version: 2,
     };
   } catch {
@@ -249,6 +283,11 @@ export function requestDemoStudyEvaluation(notes?: string): StudyEvaluationStatu
     if (user.role !== "APPRENTICE") throw new Error("فقط کارآموز می‌تواند درخواست ارزیابی ثبت کند.");
     const existing = state.evaluations.find((e) => e.userId === user.id);
     if (existing?.status === "PENDING" || existing?.status === "APPROVED") return { state, result: existing };
+    const profile = state.accountProfiles?.[user.id];
+    const applicant = state.applicants.find((item) => item.phoneNumber === user.phoneNumber && item.status === "APPROVED");
+    if (!profile || !isAccountProfileComplete({ ...profile, nationalId: applicant?.nationalId || null })) {
+      throw new Error("پیش از درخواست ارتقا، اطلاعات حساب من را تکمیل کنید.");
+    }
     const reads = new Set(state.readVersions[user.id] ?? []);
     const required = DEMO_DOCUMENT_SEEDS.filter((d) => d.isRequired);
     if (required.length === 0 || required.some((d) => !reads.has(d.versionId))) {
@@ -430,19 +469,22 @@ export function getDemoApplicant(id: string): ApplicantItem {
   return found;
 }
 
-export function createDemoApplicant(input: CreateApplicantDto): ApplicantItem {
+export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
   return updateDemoState((state) => {
     const user = requireDemoSession(state);
-    const allowed = state.scopes.some((scope) => scope.managerId === user.id && !scope.revokedAt && scope.provinceId === input.provinceId);
-    if (user.role !== "PROVINCIAL_DIRECTOR" || !allowed) throw new Error("ثبت پرونده در این استان مجاز نیست.");
-    if (state.applicants.some((item) => item.phoneNumber === input.phoneNumber || item.nationalId === input.nationalId)) {
+    const scopes = state.scopes.filter((scope) => scope.managerId === user.id && !scope.revokedAt);
+    const provinceId = input.provinceId ?? (scopes.length === 1 ? scopes[0]?.provinceId : undefined);
+    const allowed = scopes.some((scope) => scope.provinceId === provinceId);
+    if (user.role !== "PROVINCIAL_DIRECTOR" || !allowed || !provinceId) throw new Error("ثبت پرونده در این استان مجاز نیست.");
+    if (state.applicants.some((item) => item.phoneNumber === input.phoneNumber || (!!input.nationalId && item.nationalId === input.nationalId))) {
       throw new Error("پرونده‌ای با این شماره تماس یا کد ملی ثبت شده است.");
     }
     const now = new Date().toISOString();
     const applicant: DemoApplicant = {
       ...input,
+      fieldOfStudy: input.fieldOfStudy ?? "",
       id: crypto.randomUUID(),
-      provinceId: input.provinceId,
+      provinceId,
       nationalId: input.nationalId,
       createdById: user.id,
       status: "PENDING",
@@ -455,13 +497,18 @@ export function createDemoApplicant(input: CreateApplicantDto): ApplicantItem {
 
 export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string): void {
   updateDemoState((state) => {
-    const role = requireDemoSession(state).role;
+    const actor = requireDemoSession(state);
+    const role = actor.role;
     if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(role)) {
       throw new Error("تغییر پرونده پذیرش برای این نقش مجاز نیست.");
     }
     const now = new Date().toISOString();
     const target = state.applicants.find((a) => a.id === id);
     if (!target) throw new Error("پرونده نمونه پیدا نشد.");
+    if (target.age === null && (status === "APPROVED" || status === "REJECTED") &&
+        (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id || target.status !== "IN_REVIEW")) {
+      throw new Error("فقط مدیر علمی منتسب می‌تواند دربارهٔ این معرفی تصمیم بگیرد.");
+    }
     const applicants = state.applicants.map((a) =>
       a.id === id ? {
         ...a,
@@ -472,8 +519,8 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
       } : a,
     );
     const exists = state.users.some((u) => u.phoneNumber === target.phoneNumber);
-    const users = status === "APPROVED" && !exists
-      ? [...state.users, {
+    const newUser = status === "APPROVED" && !exists
+      ? {
         id: globalThis.crypto?.randomUUID?.() ?? "70000000-0000-4000-8000-000000000001",
         phoneNumber: target.phoneNumber,
         fullName: target.fullName,
@@ -482,9 +529,20 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
         stage: "APPRENTICE" as const,
         isSuspended: false,
         provinceId: target.provinceId,
-      }]
-      : state.users;
-    return { state: { ...state, users, applicants }, result: undefined };
+      }
+      : null;
+    const users = newUser ? [...state.users, newUser] : state.users;
+    const provincialManagerAssignments = newUser && target.createdById
+      ? {
+          ...state.provincialManagerAssignments,
+          [newUser.id]: {
+            managerId: target.createdById,
+            assignedById: target.createdById,
+            assignedAt: now,
+          },
+        }
+      : state.provincialManagerAssignments;
+    return { state: { ...state, users, applicants, provincialManagerAssignments }, result: undefined };
   });
 }
 
@@ -526,14 +584,74 @@ export function getDemoResearchCase(caseId: string) {
 
 export function getDemoCaseResources(caseId: string) {
   if (!accessibleDemoCase(readDemoState(), caseId)) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
-  return DEMO_CASE_RESOURCES.filter((r) => r.researchCaseId === caseId);
+  return (readDemoState().sourceResources ?? DEMO_CASE_RESOURCES).filter((r) => r.researchCaseId === caseId);
 }
 
 export function getDemoStageSubmissions(stageId: string) {
   const state = readDemoState();
   const rc = state.researchCases.find((item) => item.stages.some((s) => s.id === stageId));
   if (!rc || !accessibleDemoCase(state, rc.id)) throw new Error("مرحله در این حساب نمایشی قابل مشاهده نیست.");
-  return DEMO_STAGE_SUBMISSIONS[stageId] ?? [];
+  const seeded = (DEMO_STAGE_SUBMISSIONS[stageId] ?? []).map((item) => ({
+    ...item,
+    decisions: item.status === "APPROVED" ? [{
+      id: `${item.id}-review`,
+      decision: "APPROVED",
+      reason: "بازخورد نمونه: گزارش بررسی و تأیید شد.",
+      decidedAt: new Date(Date.parse(item.submittedAt) + 3600000).toISOString(),
+    }] : [],
+  }));
+  return [...(state.stageReports?.[stageId] ?? []).map((item) => ({ ...item, decisions: [] })), ...seeded];
+}
+
+export async function submitDemoStageReport(stageId: string, input: { content: string; expectedVersion: number }, file: File) {
+  if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 25 * 1024 * 1024) {
+    throw new Error("فایل باید PDF یا DOCX و حداکثر ۲۵ مگابایت باشد.");
+  }
+  const id = crypto.randomUUID();
+  const data = CreateStageSubmissionDtoSchema.parse({ ...input, fileId: id });
+  const cache = await caches.open("tstaff-demo-stage-reports");
+  const filePath = `/demo-stage-files/${id}`;
+  await cache.put(filePath, new Response(file));
+  try {
+    updateDemoState((state) => {
+      const user = requireDemoSession(state);
+      const project = state.researchCases.find((item) => item.stages.some((stage) => stage.id === stageId));
+      const stage = project?.stages.find((item) => item.id === stageId);
+      if (!project || !stage || project.researcherId !== user.id ||
+          (stage.stageType !== "EXPLANATION" && stage.stageType !== "PRESCRIPTION") ||
+          !["APPROVED", "PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(stage.status)) {
+        throw new Error("ارسال گزارش برای این مرحله مجاز نیست.");
+      }
+      if (project.version !== data.expectedVersion) throw new Error("نسخه پرونده تغییر کرده است.");
+      const reports = state.stageReports?.[stageId] ?? [];
+      const version = Math.max(0, ...reports.map((item) => item.version), ...(DEMO_STAGE_SUBMISSIONS[stageId] ?? []).map((item) => item.version)) + 1;
+      const order = ["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"];
+      const replacing = stage.status === "APPROVED";
+      return {
+        state: {
+          ...state,
+          stageReports: { ...state.stageReports, [stageId]: [
+            { id, version, content: data.content, status: "SUBMITTED", submittedAt: new Date().toISOString(), fileName: file.name },
+            ...reports,
+          ] },
+          researchCases: state.researchCases.map((item) => item.id !== project.id ? item : {
+            ...item, version: data.expectedVersion + 1,
+            status: replacing || item.status === "ARCHIVED" ? `${stage.stageType}_STAGE` : item.status,
+            stages: item.stages.map((current) => current.id === stageId
+              ? { ...current, status: "SUBMITTED" }
+              : replacing && current.status !== "PENDING" && order.indexOf(current.stageType) > order.indexOf(stage.stageType)
+                ? { ...current, status: "REVIEW_REQUIRED" }
+                : current),
+          }),
+        },
+        result: undefined,
+      };
+    });
+  } catch (error) {
+    await cache.delete(filePath);
+    throw error;
+  }
+
 }
 
 export function getDemoCaseScenarios(caseId: string) {

@@ -58,8 +58,7 @@ export class ReviewsController {
   async getStageSubmissions(@Param("stageId") stageId: string, @Req() request: any) {
     const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
     await this.reviewsService.assertCanAccessStage(stageId, request.user.id, roles);
-    const list = await this.reviewsService.getSubmissionsForStage(stageId);
-    return list.map((s) => s.toJSON());
+    return this.reviewsService.getStageSubmissionHistory(stageId);
   }
 
   @Get("submissions/:id")

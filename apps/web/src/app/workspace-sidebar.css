@@ -209,6 +209,10 @@
   border-radius: 0.65rem;
 }
 
+.workspace-sidebar__collapse {
+  display: none;
+}
+
 
 @media (min-width: 900px) {
   .app-shell.figma-workspace {
@@ -252,6 +256,12 @@
 
   .workspace-sidebar__menu {
     display: none;
+  }
+
+  .workspace-sidebar__collapse {
+    display: inline-flex;
+    align-self: flex-end;
+    margin: 0.6rem 0.8rem 0;
   }
 
   .workspace-sidebar__navigation,
@@ -316,6 +326,54 @@
     color: #d7e7e7;
     font-size: 0.75rem;
   }
+
+  .app-shell.figma-workspace:has(.workspace-sidebar[data-collapsed="true"]) {
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__profile {
+    min-height: 7rem;
+    margin-inline: 0.35rem;
+    padding: 0.75rem 0.25rem;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__identity,
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__product,
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__actions select {
+    display: none;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__navigation {
+    padding-inline: 0.35rem;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link[aria-current="page"] {
+    border-radius: 999px;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link[aria-current="page"]::before,
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link[aria-current="page"]::after {
+    display: none;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link > span {
+    display: none;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__actions {
+    padding-inline: 0.35rem;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__collapse {
+    align-self: center;
+    margin-inline: 0;
+  }
 }
 
 .figma-workspace .workspace-metrics {
@@ -368,4 +426,193 @@
 
 .workspace-table tbody tr:is(:hover, :focus-within) {
   background: var(--surface-muted);
+}
+
+.workspace-sidebar__drawer { display: contents; }
+.workspace-sidebar__backdrop { display: none; }
+
+/* Shared narrow-screen layout across role workspaces. */
+@media (max-width: 899px) {
+  .figma-workspace > .app-main {
+    min-width: 0;
+    padding: 0.875rem 0.875rem calc(5rem + env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding: calc(0.625rem + env(safe-area-inset-top)) 0.875rem 0.625rem;
+  }
+
+  .workspace-sidebar__profile { grid-column: 1; grid-row: 1; }
+  .workspace-sidebar__menu { grid-column: 2; grid-row: 1; }
+  .workspace-sidebar__drawer,
+  .workspace-sidebar__backdrop {
+    display: none;
+    position: absolute;
+    inset-block-start: 100%;
+    block-size: calc(100dvh - 4rem - env(safe-area-inset-top));
+  }
+  .workspace-sidebar__drawer[data-open="true"] {
+    display: flex;
+    flex-direction: column;
+    inset-inline-end: 0;
+    inline-size: min(19rem, 85vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 0.875rem calc(1rem + env(safe-area-inset-bottom));
+    background: var(--figma-sidebar);
+    box-shadow: 0 0.5rem 1.5rem #10282b44;
+    animation: workspace-drawer-enter 180ms ease-out;
+  }
+  .workspace-sidebar__backdrop {
+    display: block;
+    inset-inline: 0;
+    background: #10282b66;
+  }
+  [dir="ltr"] .workspace-sidebar__drawer {
+    --workspace-drawer-offset: 100%;
+  }
+  .workspace-sidebar__navigation[data-open="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    order: 0;
+  }
+  .workspace-sidebar__actions {
+    margin-block-start: auto;
+    justify-content: flex-start;
+    border-block-start: 1px solid #ffffff26;
+    padding-block-start: 0.5rem;
+  }
+  .workspace-sidebar__link { min-width: 0; overflow-wrap: anywhere; }
+
+  .figma-workspace .app-main .workspace-bar nav { flex-wrap: wrap; }
+  .figma-workspace .app-main [data-card] { min-width: 0; }
+  .figma-workspace .app-main .overflow-x-auto { max-inline-size: 100%; }
+}
+
+@media (max-width: 639px) {
+  .figma-workspace .app-main [data-button] { min-height: 2.75rem; white-space: normal; }
+  .figma-workspace :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    max-inline-size: 100%;
+    font-size: 1rem;
+  }
+  .figma-workspace .scientific-dashboard__date {
+    gap: 0.75rem;
+    padding: 1rem;
+    min-height: 0;
+  }
+  .figma-workspace .scientific-dashboard__calendar-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+  }
+  .figma-workspace .scientific-dashboard__calendar-text time {
+    font-size: clamp(1.05rem, 5vw, 1.65rem);
+  }
+  .workspace-table--research,
+  .workspace-table--research tbody,
+  .workspace-table--research tr { display: block; }
+  .workspace-table--research {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 0.8125rem;
+  }
+  .workspace-table--research thead { display: none; }
+  .workspace-table--research tbody {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .workspace-table--research tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    padding: 0.375rem 0.75rem;
+  }
+  .workspace-table--research tbody th,
+  .workspace-table--research tbody td {
+    display: block;
+    padding: 0.375rem 0;
+    border: 0;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace-table--research td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-inline-end: 0.5rem;
+  }
+  .workspace-table--research td:last-child a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
+
+@keyframes workspace-drawer-enter {
+  from { transform: translateX(var(--workspace-drawer-offset, -100%)); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar__drawer[data-open="true"] { animation: none; }
+}
+
+/* Keep the Persian reading rhythm compact on phones. Editable text stays
+   at 16px so focusing a field does not cause unwanted zoom on iOS. */
+@media (max-width: 639px) {
+  .figma-workspace {
+    --mobile-text-size: 0.875rem;
+    --mobile-caption-size: 0.75rem;
+    --mobile-title-size: 1.125rem;
+  }
+
+  .figma-workspace :is(.app-main, [role="dialog"]) {
+    font-size: var(--mobile-text-size);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .figma-workspace .app-main .page-header h1 {
+    font-size: var(--mobile-title-size);
+    line-height: 1.45;
+  }
+
+  .figma-workspace :is(.app-main, [role="dialog"]) :is(h2, h3) {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .figma-workspace .page-breadcrumbs {
+    font-size: var(--mobile-caption-size);
+    column-gap: 0.25rem;
+    row-gap: 0.125rem;
+  }
+
+  .figma-workspace .page-breadcrumbs :is(a, span) { min-width: 0; }
+  .figma-workspace .page-breadcrumbs svg { flex: none; }
+
+  .figma-workspace :is(.app-main, [role="dialog"]) :is(form, fieldset, label, input, select, textarea) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .figma-workspace :is(.app-main, [role="dialog"]) input[type="file"] {
+    width: 100%;
+    font-size: var(--mobile-caption-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .figma-workspace :is(.app-main, [role="dialog"]) input[type="file"]::file-selector-button {
+    max-inline-size: 100%;
+    min-block-size: 2.75rem;
+    white-space: normal;
+  }
 }

@@ -9,6 +9,10 @@ import type { ResearchRepositoryPort } from "../application/ports/research.repos
 export class PrismaResearchRepository implements ResearchRepositoryPort {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  async lockProjectNumbering(researcherId: string): Promise<void> {
+    await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext('research-code:' || ${researcherId}))`;
+  }
+
   async create(researchCase: ResearchCase): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.researchCase.create({

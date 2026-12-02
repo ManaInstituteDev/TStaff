@@ -12,7 +12,7 @@ const gregorianDate = new Intl.DateTimeFormat("fa-IR-u-ca-gregory", {
   year: "numeric",
 });
 
-export function DailyCalendar({ title }: { title: string }) {
+export function DailyCalendar({ title, showTitle = true }: { title: string; showTitle?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -24,7 +24,7 @@ export function DailyCalendar({ title }: { title: string }) {
 
   return (
     <header className="scientific-dashboard__date">
-      <h1 className="sr-only">{title}</h1>
+      {showTitle && <h1 className="sr-only">{title}</h1>}
       <CalendarDays className="scientific-dashboard__calendar-icon" aria-hidden="true" />
       <div className="scientific-dashboard__calendar-text">
         <p>تقویم امروز · تهران</p>

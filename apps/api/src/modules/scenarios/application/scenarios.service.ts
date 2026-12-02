@@ -47,7 +47,6 @@ export class ScenariosService {
     dto: CreateScenarioDto,
   ): Promise<Scenario> {
     await this.researchService.assertOwnerCanEditStage(caseId, "SCENARIO", authorId);
-    await this.researchService.assertPrerequisitesApprovedForScenario(caseId);
 
     const scenario = Scenario.create({
       id: crypto.randomUUID(),
@@ -86,7 +85,6 @@ export class ScenariosService {
   private async submitScenarioWithinTransaction(id: string, actorId: string, expectedVersion: number): Promise<Scenario> {
     const scenario = await this.getScenarioById(id);
     await this.researchService.assertOwnerCanEditStage(scenario.researchCaseId, "SCENARIO", actorId);
-    await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId);
     const underReview = scenario.submitForReview(expectedVersion);
     await this.scenarioRepo.saveWithVersionCheck(underReview, expectedVersion);
     try {
@@ -140,9 +138,9 @@ export class ScenariosService {
 
     // Rule D-05 / FR-061 / AT-33:
     // Assert prerequisite stages are valid and none are in REVIEW_REQUIRED
-    await this.researchService.assertPrerequisitesApprovedForScenario(
-      scenario.researchCaseId,
-    );
+    if (dto.decision === "APPROVED") {
+      await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId);
+    }
 
     let updated: Scenario;
     if (dto.decision === "APPROVED") {

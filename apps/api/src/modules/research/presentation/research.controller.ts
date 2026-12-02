@@ -63,6 +63,15 @@ export class ResearchController {
     return cases.map((item) => item.toJSON());
   }
 
+  @Get(":id/sources-history")
+  async sourcesHistory(@Param("id") id: string, @Req() request: any) {
+    const roles = request.user.roles ?? [request.user.role];
+    if (!(await this.researchService.canUserAccessCase(id, request.user.id, roles))) {
+      throw new ForbiddenException("این پرونده خارج از قلمرو دسترسی شماست");
+    }
+    return this.researchService.sourcesHistory(id);
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "مشاهده مشخصات و مراحل پرونده پژوهشی" })
   async getCase(@Param("id") id: string, @Req() request: any) {

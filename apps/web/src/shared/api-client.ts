@@ -106,10 +106,16 @@ class ApiClient {
     headers.delete("Content-Type");
     const response = await fetch(url, { headers, credentials: "include" });
     if (!response.ok) throw new Error("دریافت فایل مجاز نیست یا فایل در دسترس نیست");
-    const objectUrl = URL.createObjectURL(await response.blob());
+    const file = await response.blob();
+    const extensions: Record<string, string> = {
+      "application/pdf": ".pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    };
+    const extension = extensions[file.type] ?? "";
+    const objectUrl = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = filename;
+    link.download = extension && !filename.toLowerCase().endsWith(extension) ? filename + extension : filename;
     link.click();
     URL.revokeObjectURL(objectUrl);
   }

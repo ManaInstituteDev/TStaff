@@ -41,6 +41,9 @@ export interface SupportTicketRecord {
 }
 
 export interface UserRepositoryPort {
+  getAccountProfile?(userId: string): Promise<import("@tstaff/contracts").AccountProfile>;
+  updateAccountProfile?(userId: string, details: import("@tstaff/contracts").AccountProfileDetails): Promise<void>;
+  ensureUserCode?(user: User): Promise<User>;
   findProvinceIdByUserId?(userId: string): Promise<string | null>;
   findApplicantDetailsByUserId?(
     userId: string,

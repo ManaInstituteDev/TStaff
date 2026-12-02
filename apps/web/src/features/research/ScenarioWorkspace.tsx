@@ -1,10 +1,10 @@
+import { statusLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   IRAN_PROVINCES,
   type ScenarioAudience,
   type ScenarioDecisionDto,
   type ScenarioVersionDto,
-  type StageStatus,
 } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
@@ -84,11 +84,9 @@ const toContent = (fields: ScenarioFields) =>
 
 export const ScenarioWorkspace: React.FC<{
   caseId: string;
-  caseTitle: string;
-  stageStatus: StageStatus;
   canEdit: boolean;
   onNotify: Notice;
-}> = ({ caseId, caseTitle, stageStatus, canEdit, onNotify }) => {
+}> = ({ caseId, canEdit, onNotify }) => {
   const [scenario, setScenario] = useState<ScenarioItem | null>(null);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -152,12 +150,6 @@ export const ScenarioWorkspace: React.FC<{
   return (
     <div className="space-y-4">
       <UnsavedChangesDialog blocker={blocker} />
-      <div>
-        <h3 className="text-lg font-bold text-[#162F48]">سناریونویسی</h3>
-        <p className="mt-1 text-xs text-[#496479]">
-          {caseTitle} · عنوان، شرح، مخاطب، استان، دسته‌بندی، کلیدواژه‌ها، مراحل اجرا، تاریخچه نسخه‌ها و تصمیم‌ها (FR-021 / AT-08)
-        </p>
-      </div>
 
       {loading ? (
         <LoadingState message="در حال دریافت سناریو..." />
@@ -166,7 +158,7 @@ export const ScenarioWorkspace: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-base font-bold text-[#162F48]">{scenario.title}</h4>
             <Badge variant={scenario.status === "APPROVED_INTERNAL" ? "success" : "warning"} size="sm">
-              {scenario.status} · نسخه {scenario.version}
+              {statusLabelFa(scenario.status)} · نسخه {scenario.version}
             </Badge>
           </div>
           <p className="text-sm leading-6 text-[#162F48]">{scenario.summary}</p>
@@ -255,7 +247,7 @@ export const ScenarioWorkspace: React.FC<{
             ) : (
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" loading={busy} onClick={() => void save(false)}>ذخیره پیش‌نویس</Button>
-                <Button variant="primary" loading={busy} disabled={stageStatus === "PENDING"} onClick={() => void save(true)}>
+                <Button variant="primary" loading={busy} onClick={() => void save(true)}>
                   ثبت و ارسال برای تأیید
                 </Button>
               </div>
@@ -271,7 +263,7 @@ export const ScenarioWorkspace: React.FC<{
             {scenario.versions.map((v) => (
               <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="font-semibold text-[#162F48]">نسخه {v.version}: {v.title}</span>
-                <span className="text-[#496479]">{v.status} · {new Date(v.createdAt).toLocaleString("fa-IR")}</span>
+                <span className="text-[#496479]">{statusLabelFa(v.status)} · {new Date(v.createdAt).toLocaleString("fa-IR")}</span>
               </li>
             ))}
           </ul>

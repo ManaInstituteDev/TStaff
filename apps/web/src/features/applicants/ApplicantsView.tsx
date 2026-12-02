@@ -164,7 +164,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         onNotify(
           "success",
           "تأیید علمی متقاضی",
-          "حساب کاربری کارآموز با موفقیت در ماژول هویت ایجاد شد (FR-001/002).",
+          "حساب کاربری کارآموز با موفقیت در ماژول هویت ایجاد شد.",
         );
       } else {
         onNotify(
@@ -205,7 +205,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       onNotify(
         "success",
         "درخواست بازگشایی",
-        "درخواست بررسی مجدد پرونده ثبت گردید (FR-033).",
+        "درخواست بررسی مجدد پرونده ثبت گردید.",
       );
       setReopenTarget(null);
       setReopenReason("");
@@ -299,7 +299,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     <div className="space-y-5">
       {!compact && <PageHeader
         title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
-        subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح (D-01) و ایجاد حساب کاربری فقط پس از تأیید علمی (FR-001/002)"}
+        subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"}
         actions={
           canCreate && !provincialPeople ? (
             <Link
@@ -420,7 +420,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                       <span>
                         سن:{" "}
                         <strong className="text-[#162F48]">
-                          {app.age} سال
+                          {app.age === null ? "سن ثبت نشده" : `${app.age} سال`}
                         </strong>
                       </span>
                     </div>

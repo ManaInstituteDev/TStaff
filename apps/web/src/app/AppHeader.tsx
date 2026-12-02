@@ -1,11 +1,11 @@
+import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, Menu, RotateCcw, Settings, UserRound, X } from "lucide-react";
+import { LogOut, Menu, PanelRightClose, PanelRightOpen, RotateCcw, Settings, UserRound, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";
 import {
   ProfileAvatar,
-  ProfileAvatarEditor,
 } from "../features/auth/ProfileAvatar.js";
 import { isDemoMode } from "../features/demo/demo-mode.js";
 import { resetDemoData } from "../features/demo/demo-store.js";
@@ -38,6 +38,9 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
   const { currentUser, logout, chooseRole } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" && window.localStorage.getItem("tstaff-sidebar-collapsed") === "true",
+  );
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -67,6 +70,7 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
     : [currentUser.role];
 
   function openProfile() {
+    setMenuOpen(false);
     setProfileOpen(true);
   }
 
@@ -78,7 +82,20 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
 
   return (
     <>
-      <header className="workspace-sidebar">
+      <header className="workspace-sidebar" data-collapsed={sidebarCollapsed}>
+        <button
+          type="button"
+          className="workspace-sidebar__collapse workspace-sidebar__icon-button"
+          aria-label={sidebarCollapsed ? "بازکردن منوی کناری" : "جمع‌کردن منوی کناری"}
+          aria-expanded={!sidebarCollapsed}
+          onClick={() => {
+            const nextCollapsed = !sidebarCollapsed;
+            setSidebarCollapsed(nextCollapsed);
+            window.localStorage.setItem("tstaff-sidebar-collapsed", String(nextCollapsed));
+          }}
+        >
+          {sidebarCollapsed ? <PanelRightOpen size={18} aria-hidden="true" /> : <PanelRightClose size={18} aria-hidden="true" />}
+        </button>
         <button
           type="button"
           className="workspace-sidebar__profile"
@@ -93,7 +110,6 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
           />
           <span className="workspace-sidebar__identity">
             <strong>{currentUser.fullName || "پروفایل من"}</strong>
-            <span>{getRoleLabel(currentUser.role)}</span>
           </span>
         </button>
 
@@ -102,13 +118,18 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
           className="workspace-sidebar__menu workspace-sidebar__icon-button"
           aria-label="فهرست بخش‌ها"
           aria-expanded={menuOpen}
-          aria-controls="workspace-navigation"
+          aria-controls="workspace-menu-panel"
           ref={menuButton}
           onClick={() => setMenuOpen((previous) => !previous)}
         >
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
 
+        {menuOpen && <div className="workspace-sidebar__backdrop" aria-hidden="true" onClick={() => {
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }} />}
+        <div id="workspace-menu-panel" className="workspace-sidebar__drawer" data-open={menuOpen}>
         <nav
           id="workspace-navigation"
           aria-label="منوی اصلی"
@@ -128,16 +149,19 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
                 aria-current={
                   isNavigationItemActive(pathname, item) ? "page" : undefined
                 }
+                aria-label={label}
+                title={label}
                 onClick={() => setMenuOpen(false)}
               >
                 <NavIcon path={item.to} />
-                {label}
+                <span>{label}</span>
               </Link>
             );
           })}
           <button
             type="button"
             className="workspace-sidebar__link"
+            title={isScientificHome ? "تنظیمات" : "حساب من"}
             aria-haspopup="dialog"
             onClick={openProfile}
           >
@@ -146,7 +170,7 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
             ) : (
               <UserRound size={17} aria-hidden="true" />
             )}
-            {isScientificHome ? "تنظیمات" : "حساب من"}
+            <span>{isScientificHome ? "تنظیمات" : "حساب من"}</span>
           </button>
         </nav>
 
@@ -193,31 +217,16 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
             <LogOut size={17} aria-hidden="true" />
           </button>
         </div>
+        </div>
       </header>
 
       <Modal
-        title="پروفایل من"
-        maxWidth="sm"
+        title="حساب من"
+        maxWidth="2xl"
         isOpen={profileOpen}
         onClose={() => setProfileOpen(false)}
       >
-        <ProfileAvatarEditor key={currentUser.id} />
-        <dl className="mt-4 space-y-4 text-sm">
-          <div>
-            <dt>نام و نام خانوادگی</dt>
-            <dd className="font-bold">{currentUser.fullName || "ثبت نشده"}</dd>
-          </div>
-          <div>
-            <dt>شماره همراه</dt>
-            <dd className="font-bold">
-              <bdi>{currentUser.phoneNumber}</bdi>
-            </dd>
-          </div>
-          <div>
-            <dt>نقش فعال</dt>
-            <dd className="font-bold">{getRoleLabel(currentUser.role)}</dd>
-          </div>
-        </dl>
+        {profileOpen && <MyAccount key={currentUser.id} />}
       </Modal>
     </>
   );

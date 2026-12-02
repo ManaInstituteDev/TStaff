@@ -43,20 +43,33 @@ export class ResearchService {
   ) {}
 
   async createCase(dto: CreateResearchCaseDto, actorId?: string): Promise<ResearchCase> {
-    const rCase = ResearchCase.create({
-      id: crypto.randomUUID(),
-      title: dto.title,
-      code: dto.code,
-      subject: dto.subject,
-      ...(dto.researcherId ? { researcherId: dto.researcherId } : {}),
-    });
-
+    const researcherId = dto.researcherId;
+    const owner = researcherId && this.identity
+      ? await this.identity.ensureUserCode(await this.identity.getById(researcherId))
+      : undefined;
+    const prefix = owner?.toJSON().userCode;
     const save = async () => {
-      await this.researchRepo.create(rCase);
-      if (actorId) await this.assignmentsService.assignSupervisorToCase(rCase.id, actorId, "MAIN_SUPERVISOR");
+      let code = dto.code ?? crypto.randomUUID();
+      if (researcherId) {
+        await this.researchRepo.lockProjectNumbering?.(researcherId);
+        const projects = await this.researchRepo.findAll([researcherId]);
+        const lastNumber = projects.reduce((highest, project) => {
+          const suffix = prefix && project.code.startsWith(prefix) ? project.code.slice(prefix.length) : "";
+          return /^[1-9]\d*$/.test(suffix) && Number.isSafeInteger(Number(suffix))
+            ? Math.max(highest, Number(suffix))
+            : highest;
+        }, projects.length);
+        code = `${prefix ?? "P-"}${prefix ? lastNumber + 1 : crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+      }
+      const researchCase = ResearchCase.create({
+        id: crypto.randomUUID(), title: dto.title, code, subject: dto.subject,
+        ...(researcherId ? { researcherId } : {}),
+      });
+      await this.researchRepo.create(researchCase);
+      if (actorId) await this.assignmentsService.assignSupervisorToCase(researchCase.id, actorId, "MAIN_SUPERVISOR");
+      return researchCase;
     };
-    if (this.transactions) await this.transactions.run(save); else await save();
-    return rCase;
+    return this.transactions ? this.transactions.run(save) : save();
   }
 
   async getCase(id: string): Promise<ResearchCase> {
@@ -105,12 +118,51 @@ export class ResearchService {
     return updated;
   }
 
+  async addSource<T>(caseId: string, ownerId: string, create: () => Promise<T>): Promise<T> {
+    const operation = async () => {
+      const researchCase = await this.getCase(caseId);
+      if (researchCase.researcherId !== ownerId) throw new UnauthorizedSupervisorError(ownerId, caseId);
+      if (researchCase.getStage("SOURCES")?.status === "APPROVED" &&
+          researchCase.status !== "COMPLETED") {
+        await this.rollbackStage(caseId, {
+          targetStage: "SOURCES",
+          reason: "افزودن منبع پس از تأیید",
+          expectedVersion: researchCase.version,
+        }, ownerId);
+      } else {
+        await this.markStageInProgress(caseId, "SOURCES", ownerId);
+      }
+      return create();
+    };
+    return this.transactions ? this.transactions.run(operation) : operation();
+  }
+
+  async sourcesHistory(caseId: string) {
+    const events = await this.audit?.queryEvents({ aggregateType: "ResearchCase", aggregateId: caseId, limit: 100 }) ?? [];
+    return events.map((event) => event.toJSON()).flatMap(({ id, action, payload, createdAt }) => {
+      if (payload?.stageType !== "SOURCES" && payload?.targetStage !== "SOURCES") return [];
+      if (action !== "STAGE_REVIEW_DECIDED" && action !== "STAGE_ROLLED_BACK" && action !== "SOURCES_SUBMITTED") return [];
+      return [{
+        id, action, occurredAt: createdAt,
+        decision: typeof payload?.decision === "string" ? payload.decision : undefined,
+        notes: typeof payload?.notes === "string" ? payload.notes : typeof payload?.reason === "string" ? payload.reason : undefined,
+      }];
+    });
+  }
+
   async submitSourcesForReview(caseId: string, ownerId: string, expectedVersion: number): Promise<ResearchCase> {
     await this.assertOwnerCanEditStage(caseId, "SOURCES", ownerId);
     await this.resourcesService.assertSourcesStageCompleteness(caseId);
     const researchCase = await this.getCase(caseId);
     const updated = researchCase.submitStageForReview("SOURCES", expectedVersion);
-    await this.researchRepo.saveWithVersionCheck(updated, expectedVersion);
+    const save = async () => {
+      await this.researchRepo.saveWithVersionCheck(updated, expectedVersion);
+      await this.audit?.recordEvent({
+        aggregateType: "ResearchCase", aggregateId: caseId, action: "SOURCES_SUBMITTED",
+        actorId: ownerId, payload: { stageType: "SOURCES", expectedVersion },
+      });
+    };
+    if (this.transactions) await this.transactions.run(save); else await save();
     return updated;
   }
 
@@ -118,8 +170,8 @@ export class ResearchService {
     if (stageType === "SOURCES" || stageType === "SCENARIO") {
       throw new InvalidStageTransitionError(`ارسال مرحله ${stageType} باید از مسیر اختصاصی همان مرحله انجام شود`);
     }
-    await this.assertOwnerCanEditStage(caseId, stageType, ownerId);
     const researchCase = await this.getCase(caseId);
+    if (researchCase.researcherId !== ownerId) throw new UnauthorizedSupervisorError(ownerId, caseId);
     const updated = researchCase.submitStageForReview(stageType, expectedVersion);
     await this.researchRepo.saveWithVersionCheck(updated, expectedVersion);
     return updated;
@@ -209,7 +261,8 @@ export class ResearchService {
     const researchCase = await this.getCase(caseId);
     if (researchCase.researcherId !== userId) throw new UnauthorizedSupervisorError(userId, caseId);
     const stage = researchCase.getStage(stageType);
-    if (!stage || !["IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
+    const archivedScenario = researchCase.status === "ARCHIVED" && stageType === "SCENARIO" && stage?.status === "APPROVED";
+    if (!stage || (!archivedScenario && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status))) {
       throw new InvalidStageTransitionError(`مرحله ${stageType} هنوز برای ویرایش باز نشده است`);
     }
   }

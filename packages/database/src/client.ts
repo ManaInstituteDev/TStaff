@@ -16,7 +16,7 @@ export class PrismaService extends PrismaClient {
     return new Proxy(this, {
       get: (target, property, receiver) => {
         const transaction = target.transactionContext.getStore();
-        if (transaction && typeof property === 'string' && !property.startsWith('$') && property in transaction) {
+        if (transaction && typeof property === 'string' && (!property.startsWith('$') || property === '$queryRaw') && property in transaction) {
           const member = Reflect.get(transaction, property);
           return typeof member === 'function' ? member.bind(transaction) : member;
         }

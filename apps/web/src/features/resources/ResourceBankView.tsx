@@ -320,7 +320,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
                         variant={ref.status === "CONVERTED" ? "success" : isActiveReferral(ref.status) ? "warning" : "neutral"}
                         size="sm"
                       >
-                        {REFERRAL_STATUS_LABELS[ref.status] ?? ref.status}
+                        {REFERRAL_STATUS_LABELS[ref.status] ?? "نامشخص"}
                       </Badge>
                       <span className="font-semibold text-[#162F48]">گیرنده: {managerName(ref.recipientId)}</span>
                     </div>

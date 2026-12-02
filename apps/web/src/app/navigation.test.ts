@@ -26,7 +26,13 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   });
   it("keeps apprentice research and bank routes inaccessible", () => {
     expect(getHomePath("APPRENTICE")).toBe("/apprentice/dashboard");
+    expect(getNavigation("APPRENTICE").map(({ label }) => label)).toEqual([
+      "داشبورد",
+      "گفت‌وگو",
+    ]);
     expect(routeAccess("INTERN", "/apprentice/dashboard")).toBe("forbidden");
+    expect(routeAccess("APPRENTICE", "/apprentice/study")).toBe("not-found");
+    expect(routeAccess("APPRENTICE", "/library")).toBe("forbidden");
     expect(routeAccess("APPRENTICE", "/projects/123")).toBe("forbidden");
     expect(routeAccess("INTERN", "/resource-bank/123")).toBe("forbidden");
   });
@@ -52,7 +58,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     expect(
       routeAccess("SCIENTIFIC_SUPERVISOR", "/projects/case-1/stages/SOURCES"),
     ).toBe("allowed");
-    expect(routeAccess("APPRENTICE", "/library/doc-1")).toBe("allowed");
+    expect(routeAccess("APPRENTICE", "/library/doc-1")).toBe("forbidden");
+    expect(routeAccess("INTERN", "/library/doc-1")).toBe("allowed");
     expect(routeAccess("INTERN", "/messages/conv-1")).toBe("allowed");
     expect(routeAccess("SUPPORT_DIRECTOR", "/support/users/user-1")).toBe(
       "allowed",

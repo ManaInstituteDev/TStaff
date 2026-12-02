@@ -1,3 +1,4 @@
+import { User } from "../src/modules/identity/domain/user.entity.js";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
@@ -328,7 +329,10 @@ describe("Research workflow acceptance (D-02, D-05, D-07, D-09, FR-045, FR-058, 
       .overrideProvider(USER_REPOSITORY)
       .useValue({
         findByPhoneNumber: async () => null,
-        findById: async () => null,
+        findById: async (id: string) => id === internId ? User.reconstitute({
+          id, userCode: "4050800001012", phoneNumber: "09000000001", stage: "INTERN",
+          isActive: true, isMfaEnabled: false, createdAt: new Date(), updatedAt: new Date(),
+        }) : null,
         findByApplicantId: async () => null,
         save: async () => {},
       })

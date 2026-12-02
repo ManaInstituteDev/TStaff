@@ -35,7 +35,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label="مسیر راهنما"
-          className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]"
+          className="page-breadcrumbs mb-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)] sm:mb-3"
         >
           {breadcrumbs.map((crumb, index) => (
             <React.Fragment key={`${crumb.label}-${index}`}>
@@ -62,7 +62,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </nav>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="space-y-1">
           {roleLabel && <span className="atlas-eyebrow">{roleLabel}</span>}
           <h1 className="text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
@@ -75,7 +75,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {(actions || backHref) && <div className="flex flex-wrap items-center gap-2">
           {actions}
           {backHref && (
             <Link
@@ -86,7 +86,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               <span>{backText}</span>
             </Link>
           )}
-        </div>
+        </div>}
       </div>
     </header>
   );

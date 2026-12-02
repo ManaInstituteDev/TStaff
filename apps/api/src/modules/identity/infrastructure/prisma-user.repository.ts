@@ -1,8 +1,12 @@
+import { randomInt } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { PrismaService } from "@tstaff/database";
 import type { Prisma } from "@tstaff/database";
 import {
   provinceNameFromId,
+  AccountProfileDetailsSchema,
+  type AccountProfileDetails,
+  type AccountProfile,
   StudyDocumentSnapshotSchema,
   type DirectoryUserDto,
   type StudyDocumentSnapshot,
@@ -19,6 +23,14 @@ import {
   ApprovedApplicantLifetimeSupervisorConflictError,
   InvalidApprovedApplicantSupervisorError,
 } from "../domain/user-errors.js";
+
+const roleDigits: Record<string, string> = {
+  APPRENTICE: "1", INTERN: "2", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
+  SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8",
+};
+const codeCalendar = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+  timeZone: "Asia/Tehran", year: "numeric", month: "2-digit",
+});
 
 type StudyEvaluationWithUser = Prisma.ApprenticeEvaluationGetPayload<{
   include: { user: { include: { profile: true } } };
@@ -99,6 +111,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       const domainUser = this.toDomain(row).toJSON();
       return {
         id: domainUser.id,
+        userCode: domainUser.userCode ?? null,
         fullName: domainUser.fullName ?? "کاربر",
         phoneNumber: domainUser.phoneNumber,
         stage: domainUser.stage,
@@ -124,6 +137,44 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
   async revokeSession(tokenHash: string): Promise<void> {
     await this.prisma.userSession.deleteMany({ where: { tokenHash } });
+  }
+
+  async getAccountProfile(userId: string): Promise<AccountProfile> {
+    const row = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { profile: true, applicant: { select: { nationalId: true, educationLevel: true } } },
+    });
+    const details = AccountProfileDetailsSchema.safeParse(row.profile?.accountDetails);
+    return {
+      reportedNationalId: "", birthDate: "", maritalStatus: "", gender: "", birthPlace: "", landline: "",
+      address: "", childrenCount: null, experience: "", skills: "",
+      education: row.applicant?.educationLevel ?? "",
+      ...(details.success ? details.data : {}),
+      firstName: row.profile?.firstName ?? "",
+      lastName: row.profile?.lastName ?? "",
+      nationalId: row.applicant?.nationalId ?? null,
+    };
+  }
+
+  async updateAccountProfile(userId: string, details: AccountProfileDetails): Promise<void> {
+    const { firstName, lastName } = details;
+    const data = { firstName, lastName, accountDetails: details };
+    await this.prisma.profile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+  }
+
+  async ensureUserCode(user: User): Promise<User> {
+    const data = user.toJSON();
+    if (data.userCode) return user;
+    const digits = data.phoneNumber.replace(/\D/g, "");
+    if (digits.length < 2) return user;
+    const date = codeCalendar.formatToParts(data.createdAt);
+    const year = date.find(({ type }) => type === "year")!.value.slice(-3).padStart(3, "0");
+    const month = date.find(({ type }) => type === "month")!.value.padStart(2, "0");
+    const role = roleDigits[data.role ?? ""] ?? roleDigits[data.stage]!;
+    const [row] = await this.prisma.$queryRaw<{ code: string | null }[]>`
+      SELECT issue_user_code(${user.id}, ${year + month}, ${digits.slice(-2) + role}, ${randomInt(100000)}::integer) AS code
+    `;
+    return row?.code ? User.reconstitute({ ...data, avatarUrl: user.avatarUrl, passwordHash: user.passwordHash, userCode: row.code }) : user;
   }
 
   async findById(id: string): Promise<User | null> {
@@ -237,7 +288,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       isMfaEnabled: user.isMfaEnabled,
     };
 
-    await this.prisma.user.upsert({
+    const account = await this.prisma.user.upsert({
       where: { id: user.id },
       create: {
         id: user.id,
@@ -245,6 +296,11 @@ export class PrismaUserRepository implements UserRepositoryPort {
       },
       update: data,
     });
+    if (!account.userCode) {
+      await this.ensureUserCode(User.reconstitute({
+        ...user.toJSON(), createdAt: account.createdAt,
+      }));
+    }
 
     if (user.fullName) {
       const parts = user.fullName.trim().split(" ");
@@ -322,7 +378,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       create: { name: "APPRENTICE" },
       update: {},
     });
-    await this.prisma.user.upsert({
+    const account = await this.prisma.user.upsert({
       where: { id: user.id },
       create: {
         id: user.id,
@@ -337,6 +393,11 @@ export class PrismaUserRepository implements UserRepositoryPort {
       },
       update: {},
     });
+    if (!account.userCode) {
+      await this.ensureUserCode(User.reconstitute({
+        ...user.toJSON(), createdAt: account.createdAt,
+      }));
+    }
     if (user.fullName) {
       const [firstName, ...rest] = user.fullName.trim().split(" ");
       await this.prisma.profile.upsert({
@@ -565,6 +626,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 
     return User.reconstitute({
       id: raw.id,
+      userCode: raw.userCode,
       applicantId: raw.applicantId,
       studyDocumentIds: raw.studyDocumentIds,
       phoneNumber: raw.phoneNumber,

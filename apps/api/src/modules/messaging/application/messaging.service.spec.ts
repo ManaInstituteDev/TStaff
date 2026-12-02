@@ -132,18 +132,20 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
   it("only permits the registering provincial director and approved members or tracking/support staff (AT-10)", async () => {
     const supportId = "44444444-4444-4444-8444-444444444444";
     const trackingId = "55555555-5555-4555-8555-555555555555";
-    const users = {
+    const otherProvincialId = "66666666-6666-4666-8666-666666666666";
+    const users: Record<string, { id: string; roles: string[]; applicantId?: string }> = {
       [userA]: { id: userA, roles: ["PROVINCIAL_DIRECTOR"] },
+      [otherProvincialId]: { id: otherProvincialId, roles: ["PROVINCIAL_DIRECTOR"] },
       [userB]: { id: userB, roles: ["APPRENTICE"], applicantId: "own" },
       [userC]: { id: userC, roles: ["APPRENTICE"], applicantId: "other" },
       [supportId]: { id: supportId, roles: ["SUPPORT_DIRECTOR"] },
       [trackingId]: { id: trackingId, roles: ["TRACKING_DIRECTOR"] },
     };
     const identity = {
-      getById: vi.fn(async (id: keyof typeof users) => ({
+      getById: vi.fn(async (id: string) => ({
         toJSON: () => ({ ...users[id], isActive: true }),
       })),
-      getUsersByApplicantIds: vi.fn().mockResolvedValue([]),
+      getUsersByApplicantIds: vi.fn(async (ids: string[]) => ids.includes("own") ? [{ id: userB, isActive: true }] : []),
     };
     const applicants = {
       getById: vi.fn(async (id: string) => ({
@@ -155,9 +157,20 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
     };
     const scope = {
       canRead: vi.fn(async (managerId, applicant) => managerId === applicant.createdById),
-      list: vi.fn().mockResolvedValue([]),
+      list: vi.fn().mockResolvedValue([{ id: "own", createdById: userA, status: "APPROVED" }]),
     };
-    const policy = new ProvincialMessagingPolicy(identity, applicants, scope);
+    let currentManagerId = userA;
+    const policy = new ProvincialMessagingPolicy(identity as never, applicants, scope, undefined, {
+      getProvincialManagerAssignment: vi.fn(async (id: string) =>
+        id === userB ? { managerId: currentManagerId } as never : null,
+      ),
+    });
+    await expect(
+      policy.contactIds(userA, [
+        { id: userB, roles: ["APPRENTICE"] },
+        { id: userC, roles: ["APPRENTICE"] },
+      ] as never, new Set()),
+    ).resolves.toEqual(new Set([userB]));
     const unauthorized = await service.createOrGetDirectConversation(userA, userC);
     const provincialService = new MessagingService(repo, undefined, undefined, undefined, undefined, policy);
 
@@ -177,6 +190,16 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
       await provincialService.sendMessage(thread.id, peer, { content: "سلام، پیام دریافت شد." });
       await expect(provincialService.getConversationMessages(thread.id, userA)).resolves.toHaveLength(1);
     }
+    currentManagerId = otherProvincialId;
+    await expect(
+      policy.contactIds(userA, [{ id: userB, roles: ["APPRENTICE"] }] as never, new Set()),
+    ).resolves.toEqual(new Set());
+    await expect(
+      provincialService.createOrGetDirectConversation(userA, userB),
+    ).rejects.toThrow(MessageUnauthorizedError);
+    await expect(
+      provincialService.createOrGetDirectConversation(userC, userA),
+    ).rejects.toThrow(MessageUnauthorizedError);
   });
 });
 

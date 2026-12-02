@@ -6,6 +6,7 @@ import {
   ApplicantAlreadyExistsError,
   ApplicantNotAssignedToReviewerError,
   InvalidInitialSupervisorError,
+  InvalidInitialProvincialManagerError,
 } from "../domain/applicant-errors.js";
 import type { ApplicantRepositoryPort } from "./ports/applicant.repository.port.js";
 import { ApplicantsService } from "./applicants.service.js";
@@ -183,8 +184,21 @@ describe("Applicant allocation and admission (FR-001, FR-002, FR-056, AT-01, AT-
     expect(approvedHookCalls).toHaveLength(1);
     expect(approvedHookCalls[0]).toMatchObject({
       initialSupervisorId: SUPERVISOR,
+      createdById: "provincial-user",
+      provinceId: PROVINCE,
       studyDocumentIds,
     });
+  });
+
+  it("blocks account creation when the applicant has no registering provincial director (FR-001, AT-01)", async () => {
+    const draft = await service.createDraft(dto);
+    await service.assignInitialSupervisor(draft.id, SUPERVISOR, TRACKING);
+    await service.submitForReview(draft.id);
+
+    await expect(
+      service.reviewDecision(draft.id, { decision: "APPROVED" }, SUPERVISOR),
+    ).rejects.toBeInstanceOf(InvalidInitialProvincialManagerError);
+    expect(approvedHookCalls).toHaveLength(0);
   });
 
   it("does not create an account for a rejected applicant (FR-001, AT-01)", async () => {

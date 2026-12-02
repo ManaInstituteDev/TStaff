@@ -16,7 +16,7 @@ export interface ApplicantProps {
   fullName: string;
   nationalId: string;
   phoneNumber: string;
-  age: number;
+  age: number | null;
   provinceId?: string | null | undefined;
   initialSupervisorId?: string | null | undefined;
   initialSupervisorAssignedById?: string | null | undefined;
@@ -34,7 +34,7 @@ export interface ApplicantProps {
 
 export class Applicant {
   private constructor(private readonly props: ApplicantProps) {
-    if (!Number.isInteger(props.age) || props.age <= 0) {
+    if (props.age !== null && (!Number.isInteger(props.age) || props.age <= 0)) {
       throw new InvalidAgeError(props.age);
     }
   }
@@ -73,7 +73,7 @@ export class Applicant {
     return this.props.phoneNumber;
   }
 
-  public get age(): number {
+  public get age(): number | null {
     return this.props.age;
   }
 

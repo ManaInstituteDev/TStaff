@@ -10,21 +10,32 @@ import { PrismaApplicantRepository } from "./infrastructure/prisma-applicant.rep
 import { IdentityModule, IdentityService } from "../identity/index.js";
 import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { OrganizationModule } from "../organization/organization.module.js";
+import { OrganizationService } from "../organization/application/organization.service.js";
 import { ResourcesModule } from "../resources/resources.module.js";
 import { AuditModule } from "../audit/audit.module.js";
 import { ProvincialApplicantScope } from "./application/provincial-applicant-scope.js";
 
 class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
-  constructor(private readonly identityService: IdentityService) {}
+  constructor(
+    private readonly identityService: IdentityService,
+    private readonly organizationService: OrganizationService,
+  ) {}
   async onApplicantApproved(applicant: {
     id: string;
     fullName: string;
     phoneNumber: string;
+    createdById: string;
+    provinceId: string;
     initialSupervisorId?: string | null;
     assignedById?: string;
     studyDocumentIds?: string[] | undefined;
   }): Promise<void> {
-    await this.identityService.createUserFromApprovedApplicant(applicant);
+    const user = await this.identityService.createUserFromApprovedApplicant(applicant);
+    await this.organizationService.assignInitialProvincialManager(
+      user.id,
+      applicant.createdById!,
+      applicant.provinceId!,
+    );
   }
 }
 
@@ -46,9 +57,9 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
     },
     {
       provide: APPLICANT_APPROVED_HOOK,
-      useFactory: (identityService: IdentityService) =>
-        new IdentityApprovedHookAdapter(identityService),
-      inject: [IdentityService],
+      useFactory: (identityService: IdentityService, organizationService: OrganizationService) =>
+        new IdentityApprovedHookAdapter(identityService, organizationService),
+      inject: [IdentityService, OrganizationService],
     },
   ],
   exports: [ApplicantsService, ProvincialApplicantScope],

@@ -112,17 +112,19 @@ export function canDemoUsersChat(
   if (isTrainee(first) || isTrainee(second)) {
     const [trainee, peer] = isTrainee(first) ? [first, second] : [second, first];
     if (peer.role === "SUPPORT_DIRECTOR") return true;
-    const applicant = state.applicants.find((item) => item.status === "APPROVED" && item.phoneNumber === trainee.phoneNumber);
     if (peer.role === "SCIENTIFIC_SUPERVISOR") {
+      const applicant = state.applicants.find((item) => item.status === "APPROVED" && item.phoneNumber === trainee.phoneNumber);
       return peer.id === (applicant?.initialSupervisorId ?? DEMO_SUPERVISOR_ID);
     }
-    return peer.role === "PROVINCIAL_DIRECTOR" && registeredPeople(state, peer.id).some(({ id }) => id === applicant?.id);
+    return peer.role === "PROVINCIAL_DIRECTOR" && state.provincialManagerAssignments[trainee.id]?.managerId === peer.id;
   }
   const [director, peer] =
     first.role === "PROVINCIAL_DIRECTOR" ? [first, second] : [second, first];
   if (director.role !== "PROVINCIAL_DIRECTOR") return true;
   if (peer.role === "SUPPORT_DIRECTOR" || peer.role === "TRACKING_DIRECTOR")
     return true;
+  if (isTrainee(peer))
+    return state.provincialManagerAssignments[peer.id]?.managerId === director.id;
   return registeredPeople(state, director.id).some(
     ({ phoneNumber, status }) =>
       status === "APPROVED" && phoneNumber === peer.phoneNumber,

@@ -155,12 +155,23 @@ export class ResearchCase {
       throw new StaleRevisionError(this.props.version, expectedVersion);
     }
     const stage = this.getStage(stageType);
-    if (!stage || !["IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
+    const reopening = this.props.status === "ARCHIVED";
+    const replacing = stage?.status === "APPROVED" &&
+      (stageType === "EXPLANATION" || stageType === "PRESCRIPTION" || (reopening && stageType === "SCENARIO"));
+    if (!stage || (!replacing && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status))) {
       throw new InvalidStageTransitionError(`مرحله ${stageType} برای ارسال به داوری باز نیست`);
     }
-    const updatedStages = this.props.stages.map((item) => item.stageType === stageType ? item.updateStatus("SUBMITTED") : item);
+    const index = STAGE_ORDER.indexOf(stageType);
+    const updatedStages = this.props.stages.map((item) => {
+      if (item.stageType === stageType) return item.updateStatus("SUBMITTED");
+      if (replacing && STAGE_ORDER.indexOf(item.stageType) > index && item.status !== "PENDING") {
+        return item.updateStatus("REVIEW_REQUIRED");
+      }
+      return item;
+    });
     return new ResearchCase({
       ...this.props,
+      status: replacing || reopening ? `${stageType}_STAGE` as ResearchStatus : this.props.status,
       version: this.props.version + 1,
       stages: updatedStages,
       updatedAt: new Date(),
@@ -172,7 +183,7 @@ export class ResearchCase {
       throw new StaleRevisionError(this.props.version, expectedVersion);
     }
     const stage = this.getStage(stageType);
-    if (!stage || !["REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
+    if (!stage || !["PENDING", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status)) {
       throw new InvalidStageTransitionError(`مرحله ${stageType} نیازمند بازگشایی برای اصلاح نیست`);
     }
     const updatedStages = this.props.stages.map((item) => item.stageType === stageType ? item.updateStatus("IN_PROGRESS") : item);
@@ -219,13 +230,14 @@ export class ResearchCase {
 
     const nextStageType = STAGE_ORDER[STAGE_ORDER.indexOf(stageType) + 1];
     const nextStages = updatedStages.map((stage) =>
-      stage.stageType === nextStageType && decision === "APPROVED"
+      stage.stageType === nextStageType && stage.status === "PENDING" && decision === "APPROVED"
         ? stage.updateStatus("IN_PROGRESS")
         : stage,
     );
-    const nextStatus: ResearchStatus = decision === "APPROVED" && nextStageType
-      ? (`${nextStageType}_STAGE` as ResearchStatus)
-      : decision === "APPROVED" ? "COMPLETED" : this.props.status;
+    const outstanding = nextStages.find((stage) => stage.status !== "APPROVED");
+    const nextStatus: ResearchStatus = outstanding
+      ? (`${outstanding.stageType}_STAGE` as ResearchStatus)
+      : "COMPLETED";
 
     return new ResearchCase({
       ...this.props,

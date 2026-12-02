@@ -50,8 +50,14 @@ function makeUser(
   stage: UserStage,
   provinceId?: string,
 ): CurrentUser {
+  const codes: Partial<Record<SystemRole, string>> = {
+    APPRENTICE: "1", INTERN: "2", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
+    SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8",
+  };
+  const slot = String(parseInt(id.slice(-2), 16) * 7919 % 100000).padStart(5, "0");
   return {
     id,
+    userCode: `40508${slot}${phoneNumber.slice(-2)}${codes[role]}`,
     fullName,
     phoneNumber,
     role,
@@ -367,7 +373,7 @@ const scenarioStageId = "81000000-0000-4000-8000-000000000004";
 export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
   {
     id: demoCaseId,
-    code: "TS-DEMO-001",
+    code: "40508237570321",
     title: "تقویت مشارکت دانش‌آموزان در فعالیت‌های مدرسه",
     subject:
       "شناسایی راهکارهای افزایش مشارکت دانش‌آموزان در برنامه‌های داوطلبانه",
@@ -412,6 +418,22 @@ export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
     createdAt,
     updatedAt: "2026-11-07T11:30:00.000Z",
   },
+  ...[
+    { number: 2, title: "بهبود همکاری گروهی در کلاس", subject: "بررسی روش‌های مشارکت در تکالیف گروهی", date: "2026-08-12" },
+    { number: 3, title: "افزایش علاقه به کتاب‌خوانی در مدرسه", subject: "بررسی تجربهٔ دانش‌آموزان در حلقه‌های مطالعه", date: "2026-09-10" },
+    { number: 4, title: "نقش بازخورد همسالان در یادگیری", subject: "بررسی روش‌های بازخورد در فعالیت‌های کلاسی", date: "2026-10-08" },
+  ].map(({ number, title, subject, date }): ResearchCaseItem => ({
+    id: `80000000-0000-4000-8000-00000000000${number}`,
+    code: `4050823757032${number}`,
+    researcherId: "20000000-0000-4000-8000-000000000003",
+    title, subject, status: "ARCHIVED", version: 1,
+    createdAt: `${date}T09:00:00.000Z`,
+    updatedAt: `${date}T12:00:00.000Z`,
+    stages: (["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"] as const).map((stageType, index) => ({
+      id: `81000000-0000-4000-8000-0000000000${number}${index}`,
+      stageType, status: "APPROVED", version: 1,
+    })),
+  })),
 ];
 
 export const DEMO_CASE_RESOURCES: ResourceItem[] = [
@@ -470,7 +492,7 @@ export const DEMO_STAGE_SUBMISSIONS: Record<
       id: "87000000-0000-4000-8000-000000000001",
       version: 1,
       content:
-        "پرسش پژوهش بر تجربه دانش‌آموزان از مشارکت داوطلبانه و عوامل تقویت‌کننده آن متمرکز است.",
+        "در فایل پیوست، پرسش اصلی پژوهش و عوامل مؤثر بر مشارکت داوطلبانهٔ دانش‌آموزان را توضیح دادم.",
       status: "APPROVED",
       submittedAt: "2026-11-04T10:00:00.000Z",
     },
@@ -480,7 +502,7 @@ export const DEMO_STAGE_SUBMISSIONS: Record<
       id: "87000000-0000-4000-8000-000000000002",
       version: 1,
       content:
-        "پیشنهاد نمونه: فعالیت‌های کوتاه و دانش‌آموزمحور طراحی شود و بازخورد شرکت‌کنندگان پس از هر نوبت ثبت گردد.",
+        "در فایل پیوست، زمان‌بندی اجرای فعالیت‌ها را مشخص کردم و روش ثبت بازخورد دانش‌آموزان را توضیح دادم.",
       status: "APPROVED",
       submittedAt: "2026-11-06T12:00:00.000Z",
     },
@@ -686,7 +708,7 @@ export const DEMO_AUDIT_EVENTS: AuditEventDto[] = [
     aggregateId: demoCaseId,
     action: "SCENARIO_SUBMITTED",
     actorId: "20000000-0000-4000-8000-000000000003",
-    payload: { code: "TS-DEMO-001", version: 4 },
+    payload: { code: "40508237570321", version: 4 },
     createdAt: "2026-11-07T11:30:00.000Z",
   },
 ];

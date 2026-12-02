@@ -1,3 +1,4 @@
+import { isAccountProfileComplete } from "@tstaff/contracts";
 import {
   Injectable,
   Inject,
@@ -191,6 +192,7 @@ export class IdentityService {
       throw new InvalidCredentialsError();
     }
 
+    const account = await this.ensureUserCode(user);
     const token = randomBytes(32).toString("base64url");
     if (this.userRepo.createSession) {
       await this.userRepo.createSession({
@@ -199,7 +201,22 @@ export class IdentityService {
         expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
       });
     }
-    return { user, token };
+    return { user: account, token };
+  }
+
+  async getAccountProfile(userId: string) {
+    if (!this.userRepo.getAccountProfile) throw new Error("پروفایل در دسترس نیست.");
+    return this.userRepo.getAccountProfile(userId);
+  }
+
+  async updateAccountProfile(userId: string, details: import("@tstaff/contracts").AccountProfileDetails) {
+    if (!this.userRepo.updateAccountProfile) throw new Error("پروفایل در دسترس نیست.");
+    await this.userRepo.updateAccountProfile(userId, details);
+    return this.getAccountProfile(userId);
+  }
+
+  async ensureUserCode(user: User): Promise<User> {
+    return this.userRepo.ensureUserCode?.(user) ?? user;
   }
 
   async getById(id: string): Promise<User> {
@@ -352,6 +369,9 @@ export class IdentityService {
       throw new UserNotFoundError(userId);
     }
     if (user.stage !== "APPRENTICE") throw new UserAlreadyPromotedError(userId);
+    if (this.userRepo.getAccountProfile && !isAccountProfileComplete(await this.userRepo.getAccountProfile(userId))) {
+      throw new BadRequestException("پیش از درخواست ارتقا، اطلاعات حساب من را تکمیل کنید.");
+    }
     if (!this.documentsService)
       throw new Error("DocumentsService is required for study evaluation");
     const studySnapshot = await this.documentsService.getStudySnapshot(userId, user.studyDocumentIds);

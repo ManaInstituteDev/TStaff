@@ -45,13 +45,10 @@ export class ResourcesController {
   @ApiOperation({ summary: "ثبت منبع پژوهشی جدید برای پرونده" })
   @ApiResponse({ status: 201, description: "منبع با موفقیت ثبت شد" })
   async createResource(@Param("caseId") caseId: string, @Body() body: unknown, @Req() request: any) {
-    await this.researchService.assertOwnerCanEditStage(caseId, "SOURCES", request.user.id);
     const validated = CreateResourceDtoSchema.parse(body);
-    const resource = await this.resourcesService.createResource(
-      caseId,
-      validated,
+    const resource = await this.researchService.addSource(caseId, request.user.id,
+      () => this.resourcesService.createResource(caseId, validated),
     );
-    await this.researchService.markStageInProgress(caseId, "SOURCES", request.user.id);
     return resource.toJSON();
   }
 

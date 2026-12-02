@@ -8,6 +8,7 @@ import type {
 } from "@tstaff/contracts";
 
 export interface CurrentUser {
+  userCode?: string | null;
   id: string;
   phoneNumber: string;
   fullName: string;
@@ -34,7 +35,7 @@ export interface ApplicantItem {
   fullName: string;
   nationalId: string;
   phoneNumber: string;
-  age: number;
+  age: number | null;
   provinceId: string;
   initialSupervisorId?: string | null;
   education?: string;

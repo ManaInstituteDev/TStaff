@@ -53,7 +53,7 @@ export function SupportRequest({
         aria-label="درخواست پشتیبانی"
         title="درخواست پشتیبانی"
         aria-haspopup="dialog"
-        className="fixed bottom-5 left-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-[var(--forest)] text-white shadow-lg transition-colors hover:bg-[var(--forest-deep)] focus-visible:outline focus-visible:outline-offset-4"
+        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-40 grid h-11 w-11 sm:bottom-5 sm:left-5 sm:h-14 sm:w-14 place-items-center rounded-full bg-[var(--forest)] text-white shadow-lg transition-colors hover:bg-[var(--forest-deep)] focus-visible:outline focus-visible:outline-offset-4"
         onClick={() => setShowSupportModal(true)}
       >
         <Headset size={25} aria-hidden="true" />

@@ -65,7 +65,7 @@ const ticketStatuses = {
 function TicketQueue({ tickets }: { tickets: SupportTicketItem[] }) {
   return (
     <Card id="ticket-queue" title="صف تیکت‌ها" variant="default">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول کاربران" tabIndex={0}>
         <table className="workspace-table">
           <thead>
             <tr>
@@ -274,7 +274,7 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
         onNotify(
           "warning",
           "حساب کاربر تعلیق شد",
-          "دسترسی کاربر تا زمان رفع تعلیق مسدود شد (FR-035).",
+          "دسترسی کاربر تا زمان رفع تعلیق مسدود شد.",
         );
       } else {
         await apiClient.post(
@@ -450,7 +450,7 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
               variant={activeUser.isActive ? "success" : "danger"}
               size="sm"
             >
-              {activeUser.isActive ? "حساب فعال" : "حساب معلق (FR-035)"}
+              {activeUser.isActive ? "حساب فعال" : "حساب معلق"}
             </Badge>
             <span className="text-xs text-[#496479]">
               عضویت:{" "}
@@ -557,7 +557,6 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
   return (
     <div className="space-y-5">
       <PageHeader
-        roleLabel="مدیر پشتیبانی"
         title={
           <span className="flex items-center gap-2">
             {activeTab === "tickets" ? (
@@ -567,7 +566,7 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
             )}
             {activeTab === "tickets"
               ? "درخواست‌های پشتیبانی"
-              : "مدیریت حساب کاربران (FR-035)"}
+              : "مدیریت حساب کاربران"}
           </span>
         }
         subtitle={

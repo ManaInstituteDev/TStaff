@@ -41,6 +41,8 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   );
   const [loadingInit, setLoadingInit] = useState(true);
 
+  const minimal = currentUser?.role === "PROVINCIAL_DIRECTOR" && !fromResourceId;
+  const [lastName, setLastName] = useState("");
   const [fullName, setFullName] = useState("");
   const [nationalId, setNationalId] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -133,6 +135,20 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (minimal) {
+      setBusy(true);
+      try {
+        const created = await apiClient.post<{ id: string }>("/applicants", {
+          firstName: fullName.trim(), lastName: lastName.trim(), phoneNumber: phoneNumber.trim(),
+          ...(allowedProvinceIds.length !== 1 ? { provinceId } : {}),
+        });
+        onNotify("success", "معرفی برای مدیر پیگیری ثبت شد");
+        setSavedPath(`/admissions/people/${encodeURIComponent(created.id)}`);
+      } catch (error) {
+        onNotify("error", "ثبت معرفی انجام نشد", error instanceof Error ? error.message : undefined);
+      } finally { setBusy(false); }
+      return;
+    }
     setAgeError(null);
 
     if (!/^\d+$/.test(ageRaw.trim())) {
@@ -188,7 +204,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
       onNotify(
         "success",
         "پرونده متقاضی ایجاد شد",
-        "پرونده بدون ساخت حساب کاربری در سامانه ثبت گردید (FR-001).",
+        "پرونده بدون ساخت حساب کاربری در سامانه ثبت گردید.",
       );
       const ownPerson = currentUser?.role === "PROVINCIAL_DIRECTOR" && !fromResourceId;
       setSavedPath(`/admissions/${ownPerson ? "people/" : ""}${encodeURIComponent(created.id)}`);
@@ -264,12 +280,14 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
       <Card variant="default" className="max-w-2xl">
         <form onSubmit={handleSubmit} className="space-y-4 text-right">
           <Input
-            label="نام و نام خانوادگی"
+            label={minimal ? "نام" : "نام و نام خانوادگی"}
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
           />
 
+          {minimal && <Input label="نام خانوادگی" required value={lastName} onChange={(e) => setLastName(e.target.value)} />}
+          {(!minimal || allowedProvinceIds.length !== 1) && (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="block text-xs font-medium text-[#162F48]">
               استان
@@ -289,15 +307,16 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
             </label>
           </div>
 
+          )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Input
+            {!minimal && <Input
               label="کد ملی (۱۰ رقم)"
               dir="ltr"
               placeholder="1234567890"
               value={nationalId}
               onChange={(e) => setNationalId(e.target.value)}
               required
-            />
+            />}
             <Input
               label="شماره تلفن همراه"
               dir="ltr"
@@ -308,6 +327,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
             />
           </div>
 
+          {!minimal && <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Input
               label="سن (فقط عدد صحیح مثبت - D-01)"
@@ -348,6 +368,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
               className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
             />
           </label>
+          </>}
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#087674]/10 pt-4">
             <Button

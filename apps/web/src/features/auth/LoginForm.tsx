@@ -1,3 +1,4 @@
+import { getRoleLabel } from "../../app/navigation.js";
 import React, { useState } from "react";
 import { Phone, Lock, ArrowLeft, ShieldCheck } from "lucide-react";
 import { Card } from "../../shared/ui/Card.js";
@@ -170,7 +171,7 @@ export const LoginForm: React.FC = () => {
                     className="rounded-xl border border-[#214E3A]/15 bg-[#F3EBDD]/55 px-3 py-2 text-right transition-colors hover:border-[#214E3A] hover:bg-[#214E3A]/10 disabled:cursor-wait disabled:opacity-50"
                   >
                     <span className="block text-xs font-semibold text-[#214031]">{user.label}</span>
-                    <span className="mt-1 block text-[10px] text-[#4F6659]">{user.role} · {user.phoneNumber}</span>
+                    <span className="mt-1 block text-[10px] text-[#4F6659]">{getRoleLabel(user.role)} · {user.phoneNumber}</span>
                   </button>
                 ))}
               </div>
@@ -179,7 +180,7 @@ export const LoginForm: React.FC = () => {
 
           <div className="mt-4 pt-4 border-t border-[#214E3A]/10 text-center">
             <p className="text-[11px] text-[#4F6659]">
-              {demoMode ? "نسخه‌ی نمایشی به API و حساب واقعی متصل نیست." : "احراز هویت فاز ۱ مبتنی بر گذرواژه امن (بدون ارسال پیامک OTP)"}
+              {demoMode ? "نسخهٔ نمایشی از داده‌های نمونه استفاده می‌کند." : "ورود با شمارهٔ همراه و گذرواژه"}
             </p>
           </div>
         </Card>

@@ -1,3 +1,4 @@
+import { statusLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
@@ -229,7 +230,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
       onNotify(
         "success",
         "تنظیمات زمان‌بندی ذخیره شد",
-        "مقادیر مهلت مراحل در پایگاه‌داده ثبت گردید (FR-052).",
+        "مقادیر مهلت مراحل در پایگاه‌داده ثبت گردید.",
       );
     } catch (err) {
       onNotify(
@@ -313,7 +314,6 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
     <div className="space-y-5">
       <UnsavedChangesDialog blocker={blocker} />
       <PageHeader
-        roleLabel="مدیر سامانه"
         title={managementTitles[activeTab]}
         subtitle={
           activeTab === "overview"
@@ -412,7 +412,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                         {item.caseCode} · {item.subject}
                       </span>
                       <span className="text-[var(--muted)]">
-                        {item.daysInCurrentStage} روز · {item.status}
+                        {item.daysInCurrentStage} روز · {statusLabelFa(item.status)}
                       </span>
                     </Link>
                   ))}
@@ -437,7 +437,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
           >
             <span className="font-semibold">سلامت سامانه</span>
             <span className="inline-flex items-center gap-2">
-              API{" "}
+              سرویس سامانه{" "}
               <Badge
                 variant={health.status === "ok" ? "success" : "danger"}
                 size="sm"
@@ -557,7 +557,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
         <div className="space-y-4">
           <Card
             variant="default"
-            title="پیکربندی مهلت استاندارد مراحل پژوهش (FR-052)"
+            title="پیکربندی مهلت استاندارد مراحل پژوهش"
           >
             <form
               onSubmit={(e) => void handleSaveDeadlines(e)}
@@ -715,7 +715,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                           }
                           size="sm"
                         >
-                          {job.status}
+                          {statusLabelFa(job.status)}
                         </Badge>
                         <span className="font-semibold text-[#162F48]">
                           {job.targetType}
@@ -806,7 +806,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                         {m.isActive ? "فعال" : "معلق"}
                       </strong>
                     </span>
-                    <span>سطح: {m.stage}</span>
+                    <span>سطح: {statusLabelFa(m.stage)}</span>
                   </div>
                 </Card>
               ))}
@@ -819,7 +819,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
             <div className="flex items-center gap-2">
               <Database className="h-5 w-5 text-[#087674]" />
               <h3 className="text-sm font-bold text-[#162F48]">
-                وضعیت پایگاه‌داده و هسته API
+                وضعیت پایگاه‌داده و سرویس سامانه
               </h3>
             </div>
             <div className="flex items-center gap-2 text-xs">

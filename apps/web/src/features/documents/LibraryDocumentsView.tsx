@@ -14,6 +14,7 @@ import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 
 interface LibraryDocumentsViewProps {
   isApprentice: boolean;
+  showHeader?: boolean;
   onNotify: (
     type: "success" | "error" | "info" | "warning",
     title: string,
@@ -21,7 +22,7 @@ interface LibraryDocumentsViewProps {
   ) => void;
 }
 
-export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isApprentice, onNotify }) => {
+export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isApprentice, onNotify, showHeader = true }) => {
   const { documentId } = useParams();
   const [documents, setDocuments] = useState<PublishedLibraryDocumentDto[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<PublishedLibraryDocumentDto | null>(null);
@@ -206,8 +207,18 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   }
 
   return (
-    <section className="space-y-5" aria-labelledby="library-title">
-      <PageHeader title={<span id="library-title" className="flex items-center gap-2"><BookOpen size={20} aria-hidden="true" />{isApprentice ? "منابع آموزشی" : "کتابخانه"}</span>} />
+    <section className="space-y-5" aria-labelledby={showHeader ? "library-title" : undefined}>
+      {showHeader && <PageHeader title={<span id="library-title" className="flex items-center gap-2"><BookOpen size={20} aria-hidden="true" />{isApprentice ? "منابع آموزشی" : "کتابخانه"}</span>} />}
+      {isApprentice && !isLoading && !loadError && (
+        <Card variant="default" title="پیشرفت مطالعه">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#162F48]">
+            <p>{progress.readRequiredCount} از {progress.requiredCount} منبع الزامی مطالعه شده</p>
+            <Badge variant={approved ? "success" : pending ? "warning" : progress.canRequestEvaluation ? "info" : "neutral"}>
+              {approved ? "ارزیابی تأیید شد" : pending ? "در انتظار ارزیابی" : evaluation?.status === "REVISION_REQUIRED" ? "نیازمند بازبینی" : progress.canRequestEvaluation ? "آمادهٔ درخواست ارزیابی" : "در حال مطالعه"}
+            </Badge>
+          </div>
+        </Card>
+      )}
       {isLoading ? (
         <LoadingState message="در حال دریافت منابع..." />
       ) : loadError ? (
@@ -223,6 +234,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             </Button>
           )
         )}>
+          <div className="overflow-x-auto" role="region" aria-label="جدول منابع آموزشی" tabIndex={0}>
           <table className="w-full text-start text-sm">
             <thead><tr><th scope="col" className="p-3 text-start">عنوان</th><th scope="col" className="p-3 text-end">فایل</th></tr></thead>
             <tbody className="divide-y divide-[var(--line)]">
@@ -236,6 +248,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
               ))}
             </tbody>
           </table>
+          </div>
           {isApprentice && evaluation?.status === "REVISION_REQUIRED" && evaluation.feedback && (
             <p className="mt-4 text-sm text-[var(--muted)]">{evaluation.feedback}</p>
           )}

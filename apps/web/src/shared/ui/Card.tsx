@@ -21,8 +21,8 @@ export const Card: React.FC<CardProps> = ({
   const paddingStyle = {
     none: "p-0",
     sm: "p-3.5 md:p-4",
-    md: "p-5 md:p-6",
-    lg: "p-6 md:p-8",
+    md: "p-3.5 sm:p-5 md:p-6",
+    lg: "p-4 sm:p-6 md:p-8",
   }[padding];
 
   const variantStyle = {
@@ -30,14 +30,14 @@ export const Card: React.FC<CardProps> = ({
     solid: `bg-[#FFFFFF] border border-[#087674]/15 rounded-apple-xl ${paddingStyle} shadow-apple-card`,
     default: `bg-[#FFFFFF] border border-[#087674]/15 rounded-apple-xl ${paddingStyle} shadow-apple-card`,
     outlined: `bg-[#FFFFFF] border border-[#087674]/25 rounded-apple-xl ${paddingStyle}`,
-    elevated: `apple-glass-card shadow-apple-elevated border border-[#087674]/20 rounded-apple-2xl ${padding === "md" ? "p-6" : paddingStyle}`,
+    elevated: `apple-glass-card shadow-apple-elevated border border-[#087674]/20 rounded-apple-2xl ${padding === "md" ? "p-3.5 sm:p-6" : paddingStyle}`,
   }[variant];
 
   return (
     <div data-card={variant} className={`${variantStyle} ${className}`} {...props}>
       {(title || action) && (
-        <div className="mb-4 flex items-start justify-between gap-4 border-b border-[#087674]/10 pb-3">
-          <div>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[#087674]/10 pb-2 sm:mb-4 sm:flex-nowrap sm:gap-4 sm:pb-3">
+          <div className="min-w-0">
             {title && (
               <h3 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
                 {title}
@@ -49,7 +49,7 @@ export const Card: React.FC<CardProps> = ({
               </p>
             )}
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {action && <div className="max-w-full sm:shrink-0">{action}</div>}
         </div>
       )}
       {children}

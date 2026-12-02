@@ -64,7 +64,7 @@ function currentStageSummary(user: SupervisorWorkspaceUser): string {
 
 function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول پژوهشگران" tabIndex={0}>
       <table className="w-full min-w-[35rem] text-start text-sm">
         <thead className="text-xs text-[var(--muted)]">
           <tr>

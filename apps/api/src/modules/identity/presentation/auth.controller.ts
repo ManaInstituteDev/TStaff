@@ -1,8 +1,8 @@
-import { Controller, Post, Get, Body, HttpCode, HttpStatus, Inject, Req, Res, UseGuards } from "@nestjs/common";
+import { Controller, Post, Get, Patch, Body, HttpCode, HttpStatus, Inject, Req, Res, UseGuards } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
-import { LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
+import { AccountProfileDetailsSchema, LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
 import { IdentityService } from "../application/identity.service.js";
 import { StageGuard } from "../../../platform/security/stage.guard.js";
 
@@ -40,7 +40,20 @@ export class AuthController {
   @UseGuards(StageGuard)
   async session(@Req() request: Request & { user?: { id: string } }) {
     const user = await this.identityService.getById(request.user!.id);
-    return { user: { ...user.toJSON(), avatarUrl: user.avatarUrl } };
+    const account = await this.identityService.ensureUserCode(user);
+    return { user: { ...account.toJSON(), avatarUrl: account.avatarUrl } };
+  }
+
+  @Get("profile")
+  @UseGuards(StageGuard)
+  profile(@Req() request: Request & { user?: { id: string } }) {
+    return this.identityService.getAccountProfile(request.user!.id);
+  }
+
+  @Patch("profile")
+  @UseGuards(StageGuard)
+  updateProfile(@Req() request: Request & { user?: { id: string } }, @Body() body: unknown) {
+    return this.identityService.updateAccountProfile(request.user!.id, AccountProfileDetailsSchema.parse(body));
   }
 
   @Post("avatar")
