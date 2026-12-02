@@ -35,18 +35,16 @@ interface ScenarioFields {
   audience: ScenarioAudience;
   province: string;
   category: string;
-  keywords: string;
-  implementationSteps: string;
   fileId?: string;
   fileName?: string;
 }
+
+const categories = ["درسی", "تربیتی", "انتخاب رشته"] as const;
 
 const empty: ScenarioFields = {
   audience: "OTHER",
   province: "",
   category: "",
-  keywords: "",
-  implementationSteps: "",
 };
 
 const audienceLabel: Record<ScenarioAudience, string> = {
@@ -63,8 +61,6 @@ const parseContent = (content?: string): ScenarioFields => {
       audience?: ScenarioAudience;
       province?: string;
       category?: string;
-      keywords?: string[];
-      implementationSteps?: string[];
       fileId?: string;
       fileName?: string;
     };
@@ -72,8 +68,6 @@ const parseContent = (content?: string): ScenarioFields => {
       audience: value.audience ?? "OTHER",
       province: value.province ?? "",
       category: value.category ?? "",
-      keywords: value.keywords?.join(", ") ?? "",
-      implementationSteps: value.implementationSteps?.join("\n") ?? "",
       fileId: value.fileId, fileName: value.fileName,
     };
   } catch {
@@ -87,8 +81,6 @@ const toContent = (fields: ScenarioFields) =>
     fileId: fields.fileId, fileName: fields.fileName,
     province: fields.province.trim(),
     category: fields.category.trim(),
-    keywords: fields.keywords.split(/[,،]/).map((item) => item.trim()).filter(Boolean),
-    implementationSteps: fields.implementationSteps.split("\n").map((item) => item.trim()).filter(Boolean),
   });
 
 export const ScenarioWorkspace: React.FC<{
@@ -123,7 +115,9 @@ export const ScenarioWorkspace: React.FC<{
     setScenario(item);
     setTitle(item?.title ?? "");
     setSummary(item?.summary ?? "");
-    setFields(parseContent(item?.content));
+    const previous = parseContent(item?.content);
+    setFields(edit && !categories.some((category) => category === previous.category)
+      ? { ...previous, category: "" } : previous);
     setFile(null);
     setEditing(edit);
   };
@@ -160,6 +154,7 @@ export const ScenarioWorkspace: React.FC<{
           attachment = { fileId: uploaded.id, fileName: uploaded.originalName };
         }
       }
+      if (!attachment.fileId) throw new Error("فایل سناریو را پیوست کنید.");
       const data = { title: title.trim(), summary: summary.trim(), content: toContent({ ...fields, ...attachment }) };
       saved = scenario
         ? await apiClient.patch<ScenarioItem>(`/scenarios/${scenario.id}`, { ...data, expectedVersion: scenario.version })
@@ -223,11 +218,6 @@ export const ScenarioWorkspace: React.FC<{
             <div><dt className="text-[#496479]">مخاطب</dt><dd className="mt-1 font-semibold text-[#162F48]">{audienceLabel[parsedCurrent.audience]}</dd></div>
             <div><dt className="text-[#496479]">استان</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.province || "-"}</dd></div>
             <div><dt className="text-[#496479]">دسته‌بندی</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.category || "-"}</dd></div>
-            <div><dt className="text-[#496479]">کلیدواژه‌ها</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.keywords || "-"}</dd></div>
-            <div className="sm:col-span-2">
-              <dt className="text-[#496479]">مراحل اجرا</dt>
-              <dd className="mt-1 whitespace-pre-wrap leading-6 text-[#162F48]">{parsedCurrent.implementationSteps || "-"}</dd>
-            </div>
           </dl>
         </Card>
       ) : null}
@@ -242,12 +232,12 @@ export const ScenarioWorkspace: React.FC<{
             <p className="text-xs">ثبت‌کننده: {currentUser?.fullName}</p>
             <Input label="عنوان سناریو" minLength={3} maxLength={255} required value={title} onChange={(event) => setTitle(event.target.value)} />
             <label className="block text-xs font-medium text-[#162F48]">
-              شرح کامل سناریو
+              توضیح کوتاه سناریو
               <textarea
                 required
                 minLength={10}
-                maxLength={2000}
-                rows={4}
+                maxLength={500}
+                rows={3}
                 value={summary}
                 onChange={(event) => setSummary(event.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
@@ -282,36 +272,19 @@ export const ScenarioWorkspace: React.FC<{
                 </select>
               </label>
 
-              <Input
-                label="دسته‌بندی"
-                list="scenario-categories"
-                required
-                value={fields.category}
-                onChange={(event) => setFields((current) => ({ ...current, category: event.target.value }))}
-              />
-              <datalist id="scenario-categories">
-                <option value="درسی" /><option value="تربیتی" /><option value="انتخاب رشته" />
-              </datalist>
-              <Input
-                label="کلیدواژه‌ها (با ویرگول جدا کنید)"
-                required
-                value={fields.keywords}
-                onChange={(event) => setFields((current) => ({ ...current, keywords: event.target.value }))}
-              />
+              <label className="block text-xs font-medium text-[#162F48]">
+                دسته‌بندی
+                <select required value={fields.category}
+                  onChange={(event) => setFields((current) => ({ ...current, category: event.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-white p-2.5 text-sm">
+                  <option value="">انتخاب دسته‌بندی</option>
+                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </label>
             </div>
-            <label className="block text-xs font-medium text-[#162F48]">
-              مراحل پیشنهادی اجرا (هر مرحله در یک خط)
-              <textarea
-                required
-                rows={5}
-                value={fields.implementationSteps}
-                onChange={(event) => setFields((current) => ({ ...current, implementationSteps: event.target.value }))}
-                className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
-              />
-            </label>
             <label className="block text-xs font-medium">
-              فایل سناریو (پی‌دی‌اف یا ورد)
-              <input type="file" accept=".pdf,.docx" className="mt-2 block"
+              فایل سناریو (الزامی، پی‌دی‌اف یا ورد)
+              <input type="file" required={!fields.fileId} accept=".pdf,.docx" className="mt-2 block"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
             </label>
             {fields.fileName && !file && <p className="break-words text-xs">{fields.fileName}</p>}

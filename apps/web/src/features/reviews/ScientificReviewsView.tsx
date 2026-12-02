@@ -391,10 +391,6 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
               {scenarioDetails ? (
                 <div className="mt-3 space-y-2 text-sm">
                   <p>{scenarioDetails.province} · {scenarioDetails.category}</p>
-                  <p>{scenarioDetails.keywords.join("، ")}</p>
-                  <ol className="list-inside list-decimal">
-                    {scenarioDetails.implementationSteps.map((step, index) => <li key={index}>{step}</li>)}
-                  </ol>
                   {scenarioDetails.fileId && <Button variant="secondary" size="sm" onClick={() => {
                     void apiClient.download(`/scenarios/${activeScenario.id}/file`, scenarioDetails.fileName ?? "فایل سناریو")
                       .catch(() => onNotify("error", "دریافت فایل انجام نشد"));

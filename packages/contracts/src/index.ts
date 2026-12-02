@@ -656,9 +656,17 @@ export const ScenarioStructuredContentSchema = z.object({
   fileName: z.string().max(255).optional(),
   province: z.string().min(2).max(120),
   category: z.string().min(2).max(120),
-  keywords: z.array(z.string().min(2).max(80)).min(1).max(30),
-  implementationSteps: z.array(z.string().min(5).max(3000)).min(1).max(30),
+  keywords: z.array(z.string().min(2).max(80)).min(1).max(30).optional(),
+  implementationSteps: z.array(z.string().min(5).max(3000)).min(1).max(30).optional(),
+}).superRefine((data, context) => {
+  // Existing versions can still be read and reviewed.
+  if (data.keywords && data.implementationSteps) return;
+  if (!data.fileId) context.addIssue({ code: z.ZodIssueCode.custom, path: ["fileId"], message: "فایل سناریو الزامی است" });
+  if (!["درسی", "تربیتی", "انتخاب رشته"].includes(data.category)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["category"], message: "دسته‌بندی سناریو معتبر نیست" });
+  }
 });
+
 export type ScenarioStructuredContent = z.infer<
   typeof ScenarioStructuredContentSchema
 >;
@@ -674,7 +682,7 @@ const ScenarioContentJsonSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          "محتوای سناریو باید شامل مخاطب، استان، دسته‌بندی، کلیدواژه و مراحل اجرا باشد",
+          "اطلاعات سناریو یا فایل پیوست معتبر نیست",
       });
     }
   });
