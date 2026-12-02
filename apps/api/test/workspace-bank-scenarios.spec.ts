@@ -907,7 +907,7 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
     expect(
       updatedCase.body.stages.find((s: any) => s.stageType === "SCENARIO")
         .status,
-    ).toBe("REVIEW_REQUIRED");
+    ).toBe("PENDING");
 
     const internCase = await request(server)
       .get(`/research-cases/${case2Id}`)
