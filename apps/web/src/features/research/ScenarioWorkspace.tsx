@@ -1,3 +1,5 @@
+import { useAuth } from "../auth/AuthContext.js";
+import { isDemoMode } from "../demo/demo-mode.js";
 import { statusLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -35,6 +37,8 @@ interface ScenarioFields {
   category: string;
   keywords: string;
   implementationSteps: string;
+  fileId?: string;
+  fileName?: string;
 }
 
 const empty: ScenarioFields = {
@@ -49,6 +53,7 @@ const audienceLabel: Record<ScenarioAudience, string> = {
   TEACHER: "معلم",
   STUDENT: "دانش‌آموز",
   MENTOR: "مربی",
+  COUNSELOR: "مشاور",
   OTHER: "سایر",
 };
 
@@ -60,6 +65,8 @@ const parseContent = (content?: string): ScenarioFields => {
       category?: string;
       keywords?: string[];
       implementationSteps?: string[];
+      fileId?: string;
+      fileName?: string;
     };
     return {
       audience: value.audience ?? "OTHER",
@@ -67,6 +74,7 @@ const parseContent = (content?: string): ScenarioFields => {
       category: value.category ?? "",
       keywords: value.keywords?.join(", ") ?? "",
       implementationSteps: value.implementationSteps?.join("\n") ?? "",
+      fileId: value.fileId, fileName: value.fileName,
     };
   } catch {
     return empty;
@@ -76,17 +84,24 @@ const parseContent = (content?: string): ScenarioFields => {
 const toContent = (fields: ScenarioFields) =>
   JSON.stringify({
     audience: fields.audience,
+    fileId: fields.fileId, fileName: fields.fileName,
     province: fields.province.trim(),
     category: fields.category.trim(),
-    keywords: fields.keywords.split(",").map((item) => item.trim()).filter(Boolean),
+    keywords: fields.keywords.split(/[,،]/).map((item) => item.trim()).filter(Boolean),
     implementationSteps: fields.implementationSteps.split("\n").map((item) => item.trim()).filter(Boolean),
   });
 
 export const ScenarioWorkspace: React.FC<{
   caseId: string;
   canEdit: boolean;
+  canSubmit: boolean;
+  onWorkflowChanged: () => Promise<void>;
   onNotify: Notice;
-}> = ({ caseId, canEdit, onNotify }) => {
+}> = ({ caseId, canEdit, canSubmit, onWorkflowChanged, onNotify }) => {
+  const { currentUser } = useAuth();
+  const [list, setList] = useState<ScenarioItem[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [editing, setEditing] = useState(false);
   const [scenario, setScenario] = useState<ScenarioItem | null>(null);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -95,54 +110,75 @@ export const ScenarioWorkspace: React.FC<{
   const [busy, setBusy] = useState(false);
 
   const dirty =
+    editing &&
     canEdit &&
     !busy &&
     !loading &&
-    (title !== (scenario?.title ?? "") ||
+    (!!file || title !== (scenario?.title ?? "") ||
       summary !== (scenario?.summary ?? "") ||
       JSON.stringify(fields) !== JSON.stringify(parseContent(scenario?.content)));
   const blocker = useUnsavedChanges(dirty);
 
-  const load = useCallback(async () => {
+  const select = (item: ScenarioItem | null, edit = false) => {
+    setScenario(item);
+    setTitle(item?.title ?? "");
+    setSummary(item?.summary ?? "");
+    setFields(parseContent(item?.content));
+    setFile(null);
+    setEditing(edit);
+  };
+
+  const load = useCallback(async (selectedId?: string) => {
     setLoading(true);
     try {
-      const list = await apiClient.get<ScenarioItem[]>(`/research-cases/${caseId}/scenarios`);
-      const current = list.at(-1) ?? null;
-      setScenario(current);
-      setTitle(current?.title ?? "");
-      setSummary(current?.summary ?? "");
-      setFields(parseContent(current?.content));
+      const items = await apiClient.get<ScenarioItem[]>(`/research-cases/${caseId}/scenarios`);
+      setList(items);
+      select(items.find((item) => item.id === selectedId) ?? items[0] ?? null);
     } catch (error) {
-      setScenario(null);
-      onNotify("error", "سناریو بارگذاری نشد", error instanceof Error ? error.message : undefined);
-    } finally {
-      setLoading(false);
-    }
+      onNotify("error", "سناریوها بارگذاری نشدند", error instanceof Error ? error.message : undefined);
+    } finally { setLoading(false); }
   }, [caseId, onNotify]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const save = async (submit: boolean) => {
     setBusy(true);
+    let saved: ScenarioItem | undefined;
     try {
-      const data = { title: title.trim(), summary: summary.trim(), content: toContent(fields) };
-      let saved: ScenarioItem;
-      if (!scenario) saved = await apiClient.post<ScenarioItem>(`/research-cases/${caseId}/scenarios`, data);
-      else saved = await apiClient.patch<ScenarioItem>(`/scenarios/${scenario.id}`, { ...data, expectedVersion: scenario.version });
-      if (submit) {
-        await apiClient.post<ScenarioItem>(`/scenarios/${saved.id}/submit`, { expectedVersion: saved.version });
-        onNotify("success", "سناریو برای بررسی ارسال شد", "پس از تأیید مدیر علمی، وضعیت آن در سابقه پرونده ثبت می‌شود.");
-      } else {
-        onNotify("success", "پیش‌نویس سناریو ذخیره شد");
+      let attachment = { fileId: fields.fileId, fileName: fields.fileName };
+      if (file) {
+        if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 25 * 1024 * 1024) {
+          throw new Error("فایل سناریو باید پی‌دی‌اف یا ورد و حداکثر ۲۵ مگابایت باشد.");
+        }
+        if (isDemoMode()) {
+          const id = crypto.randomUUID();
+          await (await caches.open("tstaff-demo-stage-reports")).put(`/demo-stage-files/${id}`, new Response(file));
+          attachment = { fileId: id, fileName: file.name };
+        } else {
+          const uploaded = await apiClient.upload<{ id: string; originalName: string; scanStatus: string }>("/files", file);
+          if (uploaded.scanStatus !== "AVAILABLE") throw new Error("فایل هنوز برای پیوست آماده نیست.");
+          attachment = { fileId: uploaded.id, fileName: uploaded.originalName };
+        }
       }
-      await load();
+      const data = { title: title.trim(), summary: summary.trim(), content: toContent({ ...fields, ...attachment }) };
+      saved = scenario
+        ? await apiClient.patch<ScenarioItem>(`/scenarios/${scenario.id}`, { ...data, expectedVersion: scenario.version })
+        : await apiClient.post<ScenarioItem>(`/research-cases/${caseId}/scenarios`, data);
+      if (submit) await apiClient.post(`/scenarios/${saved.id}/submit`, { expectedVersion: saved.version });
+      onNotify("success", submit ? "سناریو برای بررسی ارسال شد" : "پیش‌نویس سناریو ذخیره شد");
+      await load(saved.id);
+      await onWorkflowChanged();
     } catch (error) {
-      onNotify("error", "ذخیره سناریو انجام نشد", error instanceof Error ? error.message : undefined);
-    } finally {
-      setBusy(false);
-    }
+      if (saved) await load(saved.id);
+      onNotify("error", saved ? "پیش‌نویس ذخیره شد، اما ارسال انجام نشد" : "ذخیره سناریو انجام نشد",
+        error instanceof Error ? error.message : undefined);
+    } finally { setBusy(false); }
+  };
+
+  const download = (item: ScenarioItem, version?: ScenarioVersionDto) => {
+    const attachment = parseContent(version?.content ?? item.content);
+    void apiClient.download(`/scenarios/${item.id}/file${version ? `?version=${version.version}` : ""}`,
+      attachment.fileName ?? "فایل سناریو").catch(() => onNotify("error", "دریافت فایل انجام نشد"));
   };
 
   const parsedCurrent = parseContent(scenario?.content);
@@ -151,9 +187,26 @@ export const ScenarioWorkspace: React.FC<{
     <div className="space-y-4">
       <UnsavedChangesDialog blocker={blocker} />
 
+      <Card variant="default" title="سناریوهای پژوهش" action={canEdit && (
+        <Button size="sm" variant="primary" disabled={busy || dirty} onClick={() => select(null, true)}>افزودن سناریو</Button>
+      )}>
+        <ul className="space-y-2">
+          {list.map((item) => (
+            <li key={item.id}>
+              <button type="button" disabled={busy || dirty} aria-pressed={scenario?.id === item.id && !editing}
+                className="motion-control flex w-full flex-wrap justify-between gap-2 rounded-xl border p-3 text-start hover:bg-[var(--surface-muted)]"
+                onClick={() => select(item)}>
+                <span className="break-words font-bold">{item.title}</span><span>{statusLabelFa(item.status)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!list.length && !loading && <p className="text-sm">هنوز سناریویی ثبت نشده است.</p>}
+      </Card>
+
       {loading ? (
         <LoadingState message="در حال دریافت سناریو..." />
-      ) : scenario && !canEdit ? (
+      ) : scenario && !editing ? (
         <Card variant="default" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-base font-bold text-[#162F48]">{scenario.title}</h4>
@@ -161,6 +214,10 @@ export const ScenarioWorkspace: React.FC<{
               {statusLabelFa(scenario.status)} · نسخه {scenario.version}
             </Badge>
           </div>
+          {canEdit && ["DRAFT", "APPROVED_INTERNAL"].includes(scenario.status) && (
+            <Button size="sm" variant="secondary" onClick={() => select(scenario, true)}>ویرایش سناریو</Button>
+          )}
+          {parsedCurrent.fileId && <Button size="sm" variant="secondary" onClick={() => download(scenario)}>دریافت فایل سناریو</Button>}
           <p className="text-sm leading-6 text-[#162F48]">{scenario.summary}</p>
           <dl className="grid gap-3 rounded-xl bg-[#EAF3FA]/60 p-4 text-xs sm:grid-cols-2">
             <div><dt className="text-[#496479]">مخاطب</dt><dd className="mt-1 font-semibold text-[#162F48]">{audienceLabel[parsedCurrent.audience]}</dd></div>
@@ -175,10 +232,15 @@ export const ScenarioWorkspace: React.FC<{
         </Card>
       ) : null}
 
-      {!loading && canEdit && (
+      {!loading && canEdit && editing && (
         <Card variant="default">
-          <div className="space-y-3 text-right">
-            <Input label="عنوان سناریو" required value={title} onChange={(event) => setTitle(event.target.value)} />
+          <form className="space-y-3 text-right" onSubmit={(event) => {
+            event.preventDefault();
+            const button = (event.nativeEvent as SubmitEvent).submitter;
+            void save(button instanceof HTMLButtonElement && button.value === "review");
+          }}>
+            <p className="text-xs">ثبت‌کننده: {currentUser?.fullName}</p>
+            <Input label="عنوان سناریو" minLength={3} maxLength={255} required value={title} onChange={(event) => setTitle(event.target.value)} />
             <label className="block text-xs font-medium text-[#162F48]">
               شرح کامل سناریو
               <textarea
@@ -222,10 +284,14 @@ export const ScenarioWorkspace: React.FC<{
 
               <Input
                 label="دسته‌بندی"
+                list="scenario-categories"
                 required
                 value={fields.category}
                 onChange={(event) => setFields((current) => ({ ...current, category: event.target.value }))}
               />
+              <datalist id="scenario-categories">
+                <option value="درسی" /><option value="تربیتی" /><option value="انتخاب رشته" />
+              </datalist>
               <Input
                 label="کلیدواژه‌ها (با ویرگول جدا کنید)"
                 required
@@ -236,23 +302,26 @@ export const ScenarioWorkspace: React.FC<{
             <label className="block text-xs font-medium text-[#162F48]">
               مراحل پیشنهادی اجرا (هر مرحله در یک خط)
               <textarea
+                required
                 rows={5}
                 value={fields.implementationSteps}
                 onChange={(event) => setFields((current) => ({ ...current, implementationSteps: event.target.value }))}
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
               />
             </label>
-            {scenario?.status === "UNDER_REVIEW" ? (
-              <p className="text-xs font-semibold text-[#B83B2B]">سناریو در کارتابل مدیر علمی و منتظر بررسی است.</p>
-            ) : (
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="secondary" loading={busy} onClick={() => void save(false)}>ذخیره پیش‌نویس</Button>
-                <Button variant="primary" loading={busy} onClick={() => void save(true)}>
-                  ثبت و ارسال برای تأیید
-                </Button>
-              </div>
-            )}
-          </div>
+            <label className="block text-xs font-medium">
+              فایل سناریو (پی‌دی‌اف یا ورد)
+              <input type="file" accept=".pdf,.docx" className="mt-2 block"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            </label>
+            {fields.fileName && !file && <p className="break-words text-xs">{fields.fileName}</p>}
+            {!canSubmit && <p className="text-xs">پس از بررسی سناریوی فعلی، می‌توانید این پیش‌نویس را ارسال کنید.</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => select(scenario)}>انصراف</Button>
+              <Button type="submit" variant="secondary" loading={busy}>ذخیره پیش‌نویس</Button>
+              <Button type="submit" value="review" variant="primary" loading={busy} disabled={!canSubmit}>ثبت و ارسال برای تأیید</Button>
+            </div>
+          </form>
         </Card>
       )}
 
@@ -263,6 +332,7 @@ export const ScenarioWorkspace: React.FC<{
             {scenario.versions.map((v) => (
               <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="font-semibold text-[#162F48]">نسخه {v.version}: {v.title}</span>
+                {parseContent(v.content).fileId && <Button size="sm" variant="secondary" onClick={() => download(scenario, v)}>دریافت فایل نسخه</Button>}
                 <span className="text-[#496479]">{statusLabelFa(v.status)} · {new Date(v.createdAt).toLocaleString("fa-IR")}</span>
               </li>
             ))}

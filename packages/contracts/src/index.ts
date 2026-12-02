@@ -645,12 +645,15 @@ export const ScenarioAudienceSchema = z.enum([
   "TEACHER",
   "STUDENT",
   "MENTOR",
+  "COUNSELOR",
   "OTHER",
 ]);
 export type ScenarioAudience = z.infer<typeof ScenarioAudienceSchema>;
 
 export const ScenarioStructuredContentSchema = z.object({
   audience: ScenarioAudienceSchema,
+  fileId: z.string().uuid().optional(),
+  fileName: z.string().max(255).optional(),
   province: z.string().min(2).max(120),
   category: z.string().min(2).max(120),
   keywords: z.array(z.string().min(2).max(80)).min(1).max(30),

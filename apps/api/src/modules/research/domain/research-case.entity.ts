@@ -157,7 +157,7 @@ export class ResearchCase {
     const stage = this.getStage(stageType);
     const reopening = this.props.status === "ARCHIVED";
     const replacing = stage?.status === "APPROVED" &&
-      (stageType === "EXPLANATION" || stageType === "PRESCRIPTION" || (reopening && stageType === "SCENARIO"));
+      (stageType === "EXPLANATION" || stageType === "PRESCRIPTION" || stageType === "SCENARIO");
     if (!stage || (!replacing && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status))) {
       throw new InvalidStageTransitionError(`مرحله ${stageType} برای ارسال به داوری باز نیست`);
     }

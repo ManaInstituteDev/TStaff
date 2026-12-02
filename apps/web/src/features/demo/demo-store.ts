@@ -69,6 +69,7 @@ export interface DemoProvincialManagerAssignment {
 }
 
 export interface DemoState {
+  caseScenarios?: typeof DEMO_CASE_SCENARIOS;
   stageReports?: Record<string, {
     id: string; version: number; content: string; status: string; submittedAt: string; fileName: string;
   }[]>;
@@ -155,7 +156,7 @@ export function readDemoState(): DemoState {
             const hasPriorOutput = stage.stageType === "SOURCES"
               ? (parsed.sourceResources ?? DEMO_CASE_RESOURCES).some((resource) => resource.researchCaseId === item.id)
               : stage.stageType === "SCENARIO"
-                ? DEMO_CASE_SCENARIOS.some((scenario) => scenario.researchCaseId === item.id)
+                ? (parsed.caseScenarios ?? DEMO_CASE_SCENARIOS).some((scenario) => scenario.researchCaseId === item.id)
                 : Boolean(parsed.stageReports?.[stage.id]?.length || DEMO_STAGE_SUBMISSIONS[stage.id]?.length);
             return hasPriorOutput ? stage : { ...stage, status: "PENDING" as const };
           }),
@@ -450,7 +451,7 @@ export function getDemoSupervisorReviews() {
 export function getDemoSupervisorScenarios() {
   const state = readDemoState();
   if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") return [];
-  return DEMO_CASE_SCENARIOS.filter((sc) => sc.status === "UNDER_REVIEW").map((sc) => {
+  return (state.caseScenarios ?? DEMO_CASE_SCENARIOS).filter((sc) => sc.status === "UNDER_REVIEW").map((sc) => {
     const researchCase = state.researchCases.find((c) => c.id === sc.researchCaseId);
     const intern = state.users.find((u) => u.id === researchCase?.researcherId);
     return {
@@ -669,8 +670,9 @@ export async function submitDemoStageReport(stageId: string, input: { content: s
 }
 
 export function getDemoCaseScenarios(caseId: string) {
-  if (!accessibleDemoCase(readDemoState(), caseId)) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
-  return DEMO_CASE_SCENARIOS.filter((s) => s.researchCaseId === caseId);
+  const state = readDemoState();
+  if (!accessibleDemoCase(state, caseId)) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
+  return (state.caseScenarios ?? DEMO_CASE_SCENARIOS).filter((s) => s.researchCaseId === caseId);
 }
 
 export function getDemoCaseChangeRequests(caseId: string) {

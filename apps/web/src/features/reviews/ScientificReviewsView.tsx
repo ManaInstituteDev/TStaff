@@ -1,3 +1,4 @@
+import { ScenarioStructuredContentSchema } from "@tstaff/contracts";
 import { stageLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
@@ -45,6 +46,13 @@ interface ScenarioReview {
   internName: string;
 }
 
+function scenarioMetadata(content?: string) {
+  try {
+    const parsed = ScenarioStructuredContentSchema.safeParse(JSON.parse(content ?? ""));
+    return parsed.success ? parsed.data : undefined;
+  } catch { return undefined; }
+}
+
 export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const [items, setItems] = useState<PendingReview[]>([]);
   const [scenarios, setScenarios] = useState<ScenarioReview[]>([]);
@@ -56,6 +64,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
   const [feedbackFile, setFeedbackFile] = useState<File | null>(null);
   const [activeReview, setActiveReview] = useState<PendingReview | null>(null);
   const [activeScenario, setActiveScenario] = useState<ScenarioReview | null>(null);
+  const scenarioDetails = scenarioMetadata(activeScenario?.content);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -379,9 +388,19 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
             <div>
               <h3 className="font-semibold text-[#162F48]">{activeScenario.title}</h3>
               <p className="mt-2 text-xs text-[#496479]">{activeScenario.summary}</p>
-              <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/55 p-3 text-xs text-[#162F48]">
-                {activeScenario.content}
-              </pre>
+              {scenarioDetails ? (
+                <div className="mt-3 space-y-2 text-sm">
+                  <p>{scenarioDetails.province} · {scenarioDetails.category}</p>
+                  <p>{scenarioDetails.keywords.join("، ")}</p>
+                  <ol className="list-inside list-decimal">
+                    {scenarioDetails.implementationSteps.map((step, index) => <li key={index}>{step}</li>)}
+                  </ol>
+                  {scenarioDetails.fileId && <Button variant="secondary" size="sm" onClick={() => {
+                    void apiClient.download(`/scenarios/${activeScenario.id}/file`, scenarioDetails.fileName ?? "فایل سناریو")
+                      .catch(() => onNotify("error", "دریافت فایل انجام نشد"));
+                  }}>دریافت فایل سناریو</Button>}
+                </div>
+              ) : <p className="mt-3 whitespace-pre-wrap text-sm">{activeScenario.content}</p>}
             </div>
             <label className="block text-xs font-medium text-[#162F48]">
               نظر بررسی
