@@ -490,7 +490,3 @@
 .app-main:has(> .research-detail) > .workspace-bar {
   display: none;
 }
-
-.app-main > .research-detail {
-  margin-block-start: 0;
-}

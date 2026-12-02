@@ -13,12 +13,24 @@
   --figma-blue: #0e7ca1;
   --figma-teal: #0e9fa8;
   --figma-content-padding: clamp(1rem, 2.45vw, 2.625rem);
+  --workspace-section-gap: 1.25rem;
 }
 
 .figma-workspace > .app-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--workspace-section-gap);
   width: min(100%, 1500px);
   margin-inline: auto;
   padding: clamp(1rem, 1.65vw, 1.5rem) var(--figma-content-padding) 1.5rem;
+}
+
+.figma-workspace > .app-main > * {
+  min-inline-size: 0;
+}
+
+.figma-workspace .app-main > :is(.space-y-4, .space-y-5, .space-y-6) > :not([hidden]) ~ :not([hidden]) {
+  margin-block-start: var(--workspace-section-gap);
 }
 
 .figma-workspace .app-main [data-card] {
@@ -42,10 +54,14 @@
 }
 
 .figma-workspace.atlas .app-main .page-header {
-  padding: 0.3rem 0 0.75rem;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.figma-workspace .page-header:has(> .page-breadcrumbs:only-child) .page-breadcrumbs {
+  margin-block-end: 0;
 }
 
 .figma-workspace.atlas-home .app-main .page-header h1 {
@@ -435,11 +451,12 @@
 @media (max-width: 899px) {
   .app-shell.figma-workspace {
     overflow-x: clip;
+    --workspace-section-gap: 0.75rem;
   }
 
   .figma-workspace > .app-main {
     min-width: 0;
-    padding: 0.875rem 0.875rem calc(5rem + env(safe-area-inset-bottom));
+    padding: 0.75rem 0.875rem calc(4rem + env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
   }
 
@@ -537,6 +554,13 @@
 
 @media (max-width: 639px) {
   .figma-workspace .app-main [data-button] { min-height: 2.75rem; white-space: normal; }
+  .figma-workspace :is(.app-main, [role="dialog"]) form.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: var(--workspace-section-gap);
+  }
+  .figma-workspace .app-main table:not(.workspace-table--research) :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .figma-workspace :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
     max-inline-size: 100%;
     font-size: 1rem;
