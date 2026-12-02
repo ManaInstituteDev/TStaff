@@ -433,6 +433,10 @@
 
 /* Shared narrow-screen layout across role workspaces. */
 @media (max-width: 899px) {
+  .app-shell.figma-workspace {
+    overflow-x: clip;
+  }
+
   .figma-workspace > .app-main {
     min-width: 0;
     padding: 0.875rem 0.875rem calc(5rem + env(safe-area-inset-bottom));
@@ -440,15 +444,18 @@
   }
 
   .workspace-sidebar {
+    --mobile-header-gutter: 0.625rem;
+    --mobile-header-border: 1px;
+    --mobile-drawer-edge: calc(-1 * (var(--mobile-header-gutter) + var(--mobile-header-border)));
     position: sticky;
     inset-block-start: 0.5rem;
     z-index: 45;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 0.5rem;
-    margin: 0.5rem 0.625rem 0;
+    margin: 0.5rem var(--mobile-header-gutter) 0;
     padding: calc(0.625rem + env(safe-area-inset-top)) 0.875rem 0.625rem;
-    border: 1px solid #ffffff36;
+    border: var(--mobile-header-border) solid #ffffff36;
     border-radius: 1.25rem;
     background: var(--figma-sidebar);
     box-shadow: inset 0 1px 0 #ffffff20, 0 0.35rem 1rem #17383d29;
@@ -462,8 +469,14 @@
     }
   }
 
-  .workspace-sidebar__profile { grid-column: 1; grid-row: 1; }
-  .workspace-sidebar__menu { grid-column: 2; grid-row: 1; }
+  .workspace-sidebar__profile {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row-reverse;
+    justify-self: end;
+    max-inline-size: 100%;
+  }
+  .workspace-sidebar__menu { grid-column: 1; grid-row: 1; }
   .workspace-sidebar__drawer,
   .workspace-sidebar__backdrop {
     position: absolute;
@@ -478,18 +491,18 @@
   .workspace-sidebar__drawer {
     display: flex;
     flex-direction: column;
-    inset-inline-end: 0;
+    inset-inline-start: var(--mobile-drawer-edge);
     inline-size: min(19rem, 85vw);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.75rem 0.875rem calc(1rem + env(safe-area-inset-bottom));
     background: var(--figma-sidebar);
     box-shadow: 0 0.5rem 1.5rem #10282b44;
-    transform: translateX(var(--workspace-drawer-offset, -100%));
+    transform: translateX(var(--workspace-drawer-offset, 100%));
   }
   .workspace-sidebar__backdrop {
     display: block;
-    inset-inline: -0.625rem;
+    inset-inline: var(--mobile-drawer-edge);
     background: #10282b66;
     opacity: 0;
   }
@@ -502,7 +515,7 @@
   .workspace-sidebar__drawer[data-open="true"] { transform: translateX(0); }
   .workspace-sidebar__backdrop[data-open="true"] { opacity: 1; }
   [dir="ltr"] .workspace-sidebar__drawer {
-    --workspace-drawer-offset: 100%;
+    --workspace-drawer-offset: -100%;
   }
   .workspace-sidebar__drawer .workspace-sidebar__navigation {
     display: grid;
