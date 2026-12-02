@@ -29,7 +29,9 @@ export function MyAccount() {
     if (!id) return;
     let active = true;
     void apiClient.get<AccountProfile>("/auth/profile").then(
-      (data) => { if (active) setProfile(data); },
+      (data) => {
+        if (active) setProfile({ ...data, reportedNationalId: data.reportedNationalId || data.nationalId || "" });
+      },
       () => { if (active) setError("دریافت اطلاعات حساب انجام نشد."); },
     );
     const metrics = [
@@ -56,7 +58,7 @@ export function MyAccount() {
         { label: "کاربران منتسب", value: items.length },
       ]));
       metrics.push(apiClient.get<unknown[]>("/scientific-supervisors/me/reviews").then((items) => [
-        { label: "مرحله‌های در انتظار داوری", value: items.length },
+        { label: "مرحله‌های در انتظار بررسی", value: items.length },
       ]));
     }
     if (role === "PROVINCIAL_DIRECTOR") {
@@ -145,9 +147,8 @@ export function MyAccount() {
             </select></label>
             <label>تعداد فرزند<input type="number" min={0} max={99} step={1} className={control}
               value={profile.childrenCount ?? ""} onChange={(event) => change("childrenCount", event.target.value === "" ? null : event.target.valueAsNumber)} /></label>
-            {profile.nationalId ? <div>کد ملی پروندهٔ پذیرش <bdi className="block">{profile.nationalId}</bdi></div> :
-              <label>کد ملی<input className={control} inputMode="numeric" dir="ltr" maxLength={10} pattern="[0-9]{10}"
-                value={profile.reportedNationalId} onChange={(event) => change("reportedNationalId", event.target.value)} /></label>}
+            <label>کد ملی<input className={control} inputMode="numeric" dir="ltr" maxLength={10} pattern="[0-9]{10}"
+              value={profile.reportedNationalId} onChange={(event) => change("reportedNationalId", event.target.value)} /></label>
             <label className="sm:col-span-2">آدرس<textarea className={control} rows={2} maxLength={500}
               value={profile.address} onChange={(event) => change("address", event.target.value)} /></label>
           </fieldset>

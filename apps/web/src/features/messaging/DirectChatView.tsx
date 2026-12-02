@@ -188,24 +188,20 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const freshContacts = contacts.filter((c) => !existingParticipantIds.has(c.id));
 
   const contactRows = freshContacts.map((contact) => (
-                  <div
-                    key={contact.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/40 p-2.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-[#162F48]">{contact.fullName}</div>
-                      <div className="text-[11px] text-[#496479]">{getRoleLabel(contact.role)}</div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      loading={startingWithId === contact.id}
-                      onClick={() => void openOrStartConversation(contact.id)}
-                    >
-                      گفت‌وگو
-                    </Button>
-                  </div>
-                ));
+    <button
+      key={contact.id}
+      type="button"
+      disabled={startingWithId !== null}
+      aria-busy={startingWithId === contact.id}
+      onClick={() => void openOrStartConversation(contact.id)}
+      className="motion-control block min-h-11 w-full rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/40 p-3 text-start enabled:hover:border-[#087674]/40 enabled:hover:bg-[#087674]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#087674]"
+    >
+      <span className="block break-words text-sm font-bold text-[#162F48]">{contact.fullName}</span>
+      <span className="block text-xs text-[#496479]">
+        {startingWithId === contact.id ? "در حال باز کردن…" : getRoleLabel(contact.role)}
+      </span>
+    </button>
+  ));
 
   return (
     <div className="space-y-5">

@@ -29,7 +29,7 @@ const STATUS_BADGES: Record<
   }
 > = {
   APPROVED: { label: "تأیید علمی (کارآموز فعال)", variant: "success" },
-  IN_REVIEW: { label: "در انتظار داوری علمی", variant: "warning" },
+  IN_REVIEW: { label: "در انتظار بررسی علمی", variant: "warning" },
   PENDING: { label: "پیش‌نویس استانی", variant: "neutral" },
   REJECTED: { label: "ردشده (بدون حساب)", variant: "danger" },
   ARCHIVED: { label: "بایگانی‌شده", variant: "neutral" },
@@ -109,7 +109,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
       );
       onNotify(
         "success",
-        "ارسال به داوری علمی",
+        "ارسال به بررسی علمی",
         "پرونده به کارتابل داور علمی منتسب ارسال شد.",
       );
       await load();
@@ -301,7 +301,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
         {applicant.rejectionReason && (
           <div className="rounded-xl border border-[#B43A31]/30 bg-[#B43A31]/10 p-3 text-xs leading-6 text-[#B83B2B]">
-            <strong>دلیل / وضعیت داوری: </strong>
+            <strong>دلیل / وضعیت بررسی: </strong>
             {applicant.rejectionReason}
           </div>
         )}
@@ -312,7 +312,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             className="border-r-2 border-[var(--accent)] pr-3 text-sm text-[var(--muted)]"
           >
             پرونده برای تخصیص مدیر علمی به مدیر پیگیری رسیده است. تا پیش از
-            تخصیص، ارسال به داوری علمی ممکن نیست.
+            تخصیص، ارسال به بررسی علمی ممکن نیست.
           </p>
         )}
 

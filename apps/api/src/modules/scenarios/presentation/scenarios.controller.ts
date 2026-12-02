@@ -11,7 +11,12 @@ import {
   Inject,
   ForbiddenException,
   Req,
+  Res,
+  Query,
+  ParseIntPipe,
+  StreamableFile,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   CreateScenarioDtoSchema,
@@ -79,6 +84,21 @@ export class ScenariosController {
   @RequireRoles("SCIENTIFIC_SUPERVISOR")
   async getPendingScenarios(@Req() request: any) {
     return this.scenariosService.getPendingForSupervisor(request.user.id);
+  }
+
+  @Get("scenarios/:id/file")
+  async downloadAttachment(@Param("id") id: string, @Req() request: any,
+    @Query("version", new ParseIntPipe({ optional: true })) version: number | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const scenario = await this.scenariosService.getScenarioById(id);
+    const roles = request.user.roles ?? [request.user.role];
+    if (!(await this.researchService.canUserAccessCase(scenario.researchCaseId, request.user.id, roles))) {
+      throw new ForbiddenException("دسترسی به این سناریو مجاز نیست");
+    }
+    const file = await this.scenariosService.getAttachment(scenario, version);
+    response.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    return new StreamableFile(file.stream, { type: file.mimeType });
   }
 
   @Get("scenarios/:id/versions")

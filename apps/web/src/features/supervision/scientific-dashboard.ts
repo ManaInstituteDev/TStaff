@@ -10,7 +10,7 @@ const people = [
   { stage: "APPRENTICE", label: "کارآموز" },
 ] as const;
 const researchStatuses = [
-  { key: "review", label: "نیازمند داوری", color: "var(--figma-gold)" },
+  { key: "review", label: "نیازمند بررسی", color: "var(--figma-gold)" },
   { key: "completed", label: "تکمیل‌شده", color: "var(--figma-blue)" },
   { key: "inactive", label: "تعلیق یا بایگانی", color: "var(--figma-teal)" },
   { key: "ongoing", label: "در حال پیشرفت", color: "var(--figma-sidebar)" },

@@ -257,12 +257,12 @@ export class ResearchService {
     return this.assignmentsService.isSupervisorAssignedToCase(caseId, supervisorId);
   }
 
-  async assertOwnerCanEditStage(caseId: string, stageType: StageType, userId: string): Promise<void> {
+  async assertOwnerCanEditStage(caseId: string, stageType: StageType, userId: string, allowScenarioDraft = false): Promise<void> {
     const researchCase = await this.getCase(caseId);
     if (researchCase.researcherId !== userId) throw new UnauthorizedSupervisorError(userId, caseId);
     const stage = researchCase.getStage(stageType);
-    const archivedScenario = researchCase.status === "ARCHIVED" && stageType === "SCENARIO" && stage?.status === "APPROVED";
-    if (!stage || (!archivedScenario && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status))) {
+    const additionalScenario = stageType === "SCENARIO" && (stage?.status === "APPROVED" || (allowScenarioDraft && stage?.status === "SUBMITTED"));
+    if (!stage || (!additionalScenario && !["PENDING", "IN_PROGRESS", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(stage.status))) {
       throw new InvalidStageTransitionError(`مرحله ${stageType} هنوز برای ویرایش باز نشده است`);
     }
   }

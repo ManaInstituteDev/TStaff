@@ -8,7 +8,7 @@ export interface BreadcrumbItem {
 }
 
 export interface PageHeaderProps {
-  title: React.ReactNode;
+  title?: React.ReactNode;
   roleLabel?: string;
   subtitle?: React.ReactNode;
   breadcrumbs?: BreadcrumbItem[];
@@ -65,9 +65,9 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="space-y-1">
           {roleLabel && <span className="atlas-eyebrow">{roleLabel}</span>}
-          <h1 className="text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
+          {title && <h1 className="text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
             {title}
-          </h1>
+          </h1>}
           {subtitle && (
             <p className="text-xs leading-relaxed text-[var(--muted)] md:text-sm">
               {subtitle}

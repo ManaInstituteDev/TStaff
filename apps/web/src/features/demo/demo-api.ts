@@ -1,3 +1,4 @@
+import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
 import { AccountProfileDetailsSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
@@ -96,6 +97,8 @@ export async function requestDemo<T>(
   const path = pathname(endpoint);
   const query = queryOf(endpoint);
   const body = bodyOf(options);
+  const scenarioRequest = demoScenarioRequest(method, path, body);
+  if (scenarioRequest) return scenarioRequest.value as T;
   let result: unknown;
   const sources = demoSources(method, path, body);
   if (sources) return sources.value as T;
@@ -399,8 +402,12 @@ export async function downloadDemo(
 ): Promise<void> {
   const path = pathname(endpoint);
   const sample = path.match(/^\/stages\/([^/]+)\/submissions\/([^/]+)\/sample-download$/);
+  const scenario = path.match(/^\/scenarios\/([^/]+)\/file$/);
   let file: Blob;
-  if (sample) {
+  if (scenario) {
+    const version = new URLSearchParams(endpoint.split("?")[1]).get("version");
+    file = await getDemoScenarioAttachment(scenario[1]!, version === null ? undefined : Number(version));
+  } else if (sample) {
     const item = getDemoStageSubmissions(sample[1]!).find(({ id }) => id === sample[2]);
     if (!item) throw new Error("متن نمونه پیدا نشد.");
     const response = "fileName" in item

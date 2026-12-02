@@ -30,13 +30,27 @@ const stages: Array<{ type: StageType; label: string }> = [
 const displayCode = (code: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
+const projectBreadcrumb = (code: string) => {
+  const ordinal = /^(?:\d{13}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})([1-9]\d*)$/i.exec(code)?.[1];
+  return ordinal ? `پژوهش ${BigInt(ordinal).toLocaleString("fa-IR")}` : "پژوهش";
+};
+
 const statusLabel: Record<StageStatus, string> = {
-  PENDING: "شروع‌نشده",
+  PENDING: "انجام نشده",
   IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار داوری",
-  REVIEW_REQUIRED: "نیازمند بازبینی",
+  SUBMITTED: "در انتظار بازبینی",
+  REVIEW_REQUIRED: "نیازمند بررسی",
   APPROVED: "تأییدشده",
-  REVISION_REQUESTED: "نیازمند اصلاح",
+  REVISION_REQUESTED: "نیازمند بررسی",
+};
+
+const stageAppearance: Record<StageStatus, { marker: string; tile: string }> = {
+  PENDING: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
+  IN_PROGRESS: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
+  SUBMITTED: { marker: "bg-[#d3a12b]", tile: "border-[#bb8a22]/50 bg-[#efc551]/15" },
+  REVIEW_REQUIRED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
+  REVISION_REQUESTED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
+  APPROVED: { marker: "bg-[#368253]", tile: "border-[#368253]/45 bg-[#368253]/10" },
 };
 
 const caseStates = {
@@ -201,16 +215,15 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       selectedCase.researcherId === currentUser?.id &&
       selectedCase.status !== "COMPLETED" &&
       ["PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status);
-    const back = () => navigate(casePath(selectedCase.id));
     const stageLabel = stages.find((stage) => stage.type === selectedStage.stageType)?.label ?? "مرحله پژوهش";
 
     return (
       <div className="research-detail space-y-3">
         <PageHeader
-          title={stageLabel}
+          title={["SOURCES", "SCENARIO"].includes(selectedStage.stageType) ? undefined : stageLabel}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
-            { label: selectedCase.title, to: casePath(selectedCase.id) },
+            { label: projectBreadcrumb(selectedCase.code), to: casePath(selectedCase.id) },
             { label: stageLabel },
           ]}
           actions={
@@ -230,7 +243,6 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             canEdit={canEdit}
             stageStatus={selectedStage.status}
             onWorkflowChanged={loadCases}
-            onBack={back}
             onNotify={onNotify}
           />
         )}
@@ -249,8 +261,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         {selectedStage.stageType === "SCENARIO" && (
           <ScenarioWorkspace
             caseId={selectedCase.id}
-            canEdit={canEdit || (!demoMode && selectedCase.researcherId === currentUser?.id &&
-              selectedCase.status === "ARCHIVED" && selectedStage.status === "APPROVED")}
+            canEdit={selectedCase.researcherId === currentUser?.id}
+            canSubmit={selectedStage.status !== "SUBMITTED"}
+            onWorkflowChanged={loadCases}
             onNotify={onNotify}
           />
         )}
@@ -304,7 +317,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           title={selectedCase.title}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
-            { label: displayCode(selectedCase.code) || selectedCase.title },
+            { label: projectBreadcrumb(selectedCase.code) },
           ]}
           backTo={{ label: researcherId ? "بازگشت به پروفایل پژوهشگر" : "بازگشت به پژوهش‌ها", to: parentPath }}
           actions={
@@ -321,14 +334,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             {stages.map(({ type, label }) => {
               const stage = selectedCase.stages.find((item) => item.stageType === type);
               if (!stage) return null;
-              const tileStyle =
-                stage.status === "APPROVED"
-                  ? "border-[#087674]/40 bg-[#087674]/10"
-                  : stage.status === "IN_PROGRESS"
-                    ? "border-[#087674] bg-[#FFFFFF] shadow-sm"
-                    : stage.status === "SUBMITTED" || stage.status === "REVIEW_REQUIRED" || stage.status === "REVISION_REQUESTED"
-                      ? "border-[#B43A31]/45 bg-[#B43A31]/10"
-                      : "border-[#087674]/15 bg-[#EAF3FA]/50";
+              const tileStyle = stageAppearance[stage.status].tile;
               return (
                 <button
                   type="button"
@@ -616,7 +622,38 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         />
       ) : (
         <Card title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"} variant="default">
-          <div className="min-w-0 sm:overflow-x-auto">
+          {isIntern && (
+            <ul className="grid gap-3 sm:hidden">
+              {filteredCases.map(({ item, state }) => {
+                const current = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
+                  ?? item.stages.find(({ status }) => status === "PENDING")
+                  ?? item.stages.at(-1);
+                const label = stages.find(({ type }) => type === current?.stageType)?.label;
+                return (
+                  <li key={item.id} className="min-w-0">
+                    <Link to={casePath(item.id)} className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]">
+                      <h4 className="break-words font-bold">{item.title}</h4>
+                      {current && label && (
+                        <p className="text-sm text-[var(--muted)]">
+                          {label} <strong aria-hidden="true">•</strong> {statusLabel[current.status]}
+                        </p>
+                      )}
+                      <Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge>
+                      <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
+                        {stages.map(({ type, label: stageName }) => {
+                          const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
+                          const color = stageAppearance[status].marker;
+                          const description = `${stageName}: ${statusLabel[status]}`;
+                          return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
+                        })}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className={`min-w-0 sm:overflow-x-auto ${isIntern ? "hidden sm:block" : ""}`}>
             <table className="workspace-table workspace-table--research" role="table">
               <thead>
                 <tr>

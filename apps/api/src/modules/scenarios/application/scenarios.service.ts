@@ -1,5 +1,7 @@
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
+import { FilesService } from "../../files/application/files.service.js";
+import { ScenarioStructuredContentSchema } from "@tstaff/contracts";
 import { AuditService } from "../../audit/application/audit.service.js";
 import type {
   CreateScenarioDto,
@@ -34,6 +36,7 @@ export class ScenariosService {
     private readonly assignmentsService: AssignmentsService,
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
+    @Optional() @Inject(FilesService) private readonly files?: FilesService,
   ) {}
 
   /**
@@ -46,7 +49,8 @@ export class ScenariosService {
     authorId: string,
     dto: CreateScenarioDto,
   ): Promise<Scenario> {
-    await this.researchService.assertOwnerCanEditStage(caseId, "SCENARIO", authorId);
+    await this.researchService.assertOwnerCanEditStage(caseId, "SCENARIO", authorId, true);
+    await this.validateAttachment(dto.content, authorId);
 
     const scenario = Scenario.create({
       id: crypto.randomUUID(),
@@ -67,7 +71,9 @@ export class ScenariosService {
     dto: UpdateScenarioDto,
   ): Promise<Scenario> {
     const scenario = await this.getScenarioById(id);
-    await this.researchService.assertOwnerCanEditStage(scenario.researchCaseId, "SCENARIO", actorId);
+    await this.researchService.assertOwnerCanEditStage(scenario.researchCaseId, "SCENARIO", actorId, true);
+    if (scenario.status === "UNDER_REVIEW") throw new ScenariosDomainError("سناریو در انتظار بررسی است", "BAD_REQUEST");
+    if (dto.content !== undefined) await this.validateAttachment(dto.content, actorId);
     const updated = scenario.status === "APPROVED_INTERNAL" ? scenario.startRevision(dto, dto.expectedVersion) : scenario.update(dto, dto.expectedVersion);
     await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
     return updated;
@@ -199,6 +205,27 @@ export class ScenariosService {
       throw new ScenarioNotFoundError(id);
     }
     return scenario;
+  }
+
+  private async validateAttachment(content: string, authorId: string) {
+    const fileId = this.attachmentId(content);
+    if (!fileId) return;
+    if (!this.files) throw new ScenariosDomainError("فایل سناریو در دسترس نیست", "BAD_REQUEST");
+    await this.files.assertReadyForUse(fileId, authorId);
+  }
+
+  private attachmentId(content: string) {
+    try {
+      const result = ScenarioStructuredContentSchema.safeParse(JSON.parse(content));
+      return result.success ? result.data.fileId : undefined;
+    } catch { return undefined; }
+  }
+
+  async getAttachment(scenario: Scenario, version?: number) {
+    const content = version === undefined ? scenario.content : (await this.getVersions(scenario.id)).find((item) => item.version === version)?.content;
+    const fileId = content && this.attachmentId(content);
+    if (!fileId || !this.files) throw new ScenarioNotFoundError(scenario.id);
+    return this.files.getReadyFileForLibrary(fileId);
   }
 
   async getVersions(id: string) {

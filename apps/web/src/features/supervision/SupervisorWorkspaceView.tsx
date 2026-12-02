@@ -38,7 +38,7 @@ const STAGE_LABELS: Record<StageType, string> = {
 const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
   PENDING: "شروع‌نشده",
   IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار داوری",
+  SUBMITTED: "در انتظار بررسی",
   REVIEW_REQUIRED: "نیازمند بازبینی",
   APPROVED: "تأییدشده",
   REVISION_REQUESTED: "نیازمند اصلاح",

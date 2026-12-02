@@ -123,9 +123,9 @@ export const StageSubmissionWorkspace: React.FC<{
   const feedback = ordered.flatMap((item) => item.decisions ?? [])
     .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))[0];
   const statuses: Record<string, string> = {
-    APPROVED: "تأییدشده", SUBMITTED: "در انتظار داوری", UNDER_REVIEW: "در انتظار داوری",
-    REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "برگشت برای اصلاح",
-    CHANGES_REQUESTED: "برگشت برای اصلاح", REVIEW_REQUIRED: "نیازمند بازبینی",
+    APPROVED: "تأییدشده", SUBMITTED: "در انتظار بازبینی", UNDER_REVIEW: "در انتظار بررسی",
+    REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "نیازمند بررسی",
+    CHANGES_REQUESTED: "برگشت برای اصلاح", REVIEW_REQUIRED: "نیازمند بررسی",
     REJECTED: "ردشده", PENDING: "شروع‌نشده", IN_PROGRESS: "در حال تکمیل", DRAFT: "پیش‌نویس",
   };
   const download = (endpoint: string, buttonLabel: string, filename: string) => (
@@ -200,7 +200,7 @@ export const StageSubmissionWorkspace: React.FC<{
             )}
             <div className="flex justify-end">
               <Button type="submit" variant="primary" loading={busy}>
-                {stageStatus === "APPROVED" ? "ارسال فایل جدید برای داوری" : "ارسال برای داوری"}
+                {stageStatus === "APPROVED" ? "ارسال فایل جدید برای بررسی" : "ارسال برای بررسی"}
               </Button>
             </div>
           </form>
@@ -209,7 +209,7 @@ export const StageSubmissionWorkspace: React.FC<{
 
       {!loading && ordered.length > 0 && (
         <Card variant="default" className="space-y-3">
-          <h2 className="font-bold">تاریخچه ارسال و داوری</h2>
+          <h2 className="font-bold">تاریخچه ارسال و بررسی</h2>
           <ol className="space-y-3">
             {ordered.map((item) => (
               <li key={item.id} className="space-y-2 border-t pt-3 text-sm">
@@ -218,7 +218,7 @@ export const StageSubmissionWorkspace: React.FC<{
                 {submissionFile(item)}
                 {[...(item.decisions ?? [])].reverse().map((entry) => (
                   <div key={entry.id} className="rounded-xl bg-[#EAF3FA]/60 p-3">
-                    <p className="font-semibold">{statuses[entry.decision] ?? "داوری"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
+                    <p className="font-semibold">{statuses[entry.decision] ?? "بررسی"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
                     <p className="whitespace-pre-wrap">{entry.reason}</p>
                     {decisionFile(entry.feedbackFileId)}
                   </div>
