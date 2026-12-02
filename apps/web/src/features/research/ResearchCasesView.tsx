@@ -224,7 +224,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           title={stageLabel}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
-            { label: selectedCase.title, to: casePath(selectedCase.id) },
+            { label: projectBreadcrumb(selectedCase.code), to: casePath(selectedCase.id) },
             { label: stageLabel },
           ]}
           actions={
