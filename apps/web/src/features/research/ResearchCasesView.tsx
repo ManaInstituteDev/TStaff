@@ -616,7 +616,38 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         />
       ) : (
         <Card title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"} variant="default">
-          <div className="min-w-0 sm:overflow-x-auto">
+          {isIntern && (
+            <ul className="grid gap-3 sm:hidden">
+              {filteredCases.map(({ item, state }) => {
+                const current = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
+                  ?? item.stages.find(({ status }) => status === "PENDING")
+                  ?? item.stages.at(-1);
+                const label = stages.find(({ type }) => type === current?.stageType)?.label;
+                return (
+                  <li key={item.id} className="min-w-0">
+                    <Link to={casePath(item.id)} className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]">
+                      <h4 className="break-words font-bold">{item.title}</h4>
+                      {current && label && (
+                        <p className="text-sm text-[var(--muted)]">
+                          {label} <strong aria-hidden="true">•</strong> {statusLabel[current.status]}
+                        </p>
+                      )}
+                      <Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge>
+                      <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
+                        {stages.map(({ type, label: stageName }) => {
+                          const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
+                          const color = status === "APPROVED" ? "bg-[#368253]" : status === "PENDING" ? "bg-[#d6dddd]" : "bg-[#d3a12b]";
+                          const description = `${stageName}: ${statusLabel[status]}`;
+                          return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
+                        })}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className={`min-w-0 sm:overflow-x-auto ${isIntern ? "hidden sm:block" : ""}`}>
             <table className="workspace-table workspace-table--research" role="table">
               <thead>
                 <tr>
