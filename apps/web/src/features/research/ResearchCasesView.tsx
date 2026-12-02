@@ -30,6 +30,11 @@ const stages: Array<{ type: StageType; label: string }> = [
 const displayCode = (code: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
+const projectBreadcrumb = (code: string) => {
+  const ordinal = /^(?:\d{13}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})([1-9]\d*)$/i.exec(code)?.[1];
+  return ordinal ? `پژوهش ${BigInt(ordinal).toLocaleString("fa-IR")}` : "پژوهش";
+};
+
 const statusLabel: Record<StageStatus, string> = {
   PENDING: "انجام نشده",
   IN_PROGRESS: "در حال انجام",
@@ -313,7 +318,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           title={selectedCase.title}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
-            { label: displayCode(selectedCase.code) || selectedCase.title },
+            { label: projectBreadcrumb(selectedCase.code) },
           ]}
           backTo={{ label: researcherId ? "بازگشت به پروفایل پژوهشگر" : "بازگشت به پژوهش‌ها", to: parentPath }}
           actions={
