@@ -158,7 +158,6 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
         <PageHeader
           title="پروفایل پژوهشگر"
           breadcrumbs={[{ label: "پژوهشگران", to: "/supervision/users" }, { label: "جزئیات" }]}
-          backTo={{ label: "بازگشت به فهرست پژوهشگران", to: "/supervision/users" }}
         />
         <ErrorState message={loadError ?? "کاربر در محدوده دسترسی شما یافت نشد."} onRetry={() => void load()} />
       </div>
@@ -174,18 +173,6 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
           { label: "پژوهشگران", to: "/supervision/users" },
           { label: profile.fullName },
         ]}
-        backTo={{ label: "بازگشت به پژوهشگران", to: "/supervision/users" }}
-        actions={
-          profile.canCreateResearch && profile.stage === "INTERN" ? (
-            <Link
-              to={`/projects/new?researcherId=${encodeURIComponent(profile.id)}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#07595E]"
-            >
-              <Plus className="h-4 w-4" />
-              ایجاد پرونده پژوهش جدید
-            </Link>
-          ) : undefined
-        }
       />
 
       {/* 1. Personal Profile Section */}
@@ -383,10 +370,21 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
 
       {/* 3. Authorized Research Cases */}
       <section className="order-2 space-y-3" aria-label="پژوهش‌های مجاز">
-        <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
-          <FolderGit2 className="h-5 w-5 text-[#087674]" />
-          پژوهش‌های مجاز ({profile.cases.length})
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
+            <FolderGit2 className="h-5 w-5 text-[#087674]" />
+            پژوهش‌های مجاز ({profile.cases.length})
+          </h2>
+          {profile.canCreateResearch && profile.stage === "INTERN" && (
+            <Link
+              to={`/projects/new?researcherId=${encodeURIComponent(profile.id)}`}
+              aria-label="ایجاد پرونده پژوهش جدید"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#087674] text-white transition hover:bg-[#07595E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087674]"
+            >
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
 
         {profile.cases.length === 0 ? (
           <EmptyState
@@ -394,7 +392,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
             description={
               profile.stage === "APPRENTICE"
                 ? "پژوهش‌ها پس از ارتقای کارآموز به سطح کارورز ایجاد می‌شوند."
-                : "برای شروع پژوهش جدید از دکمه «ایجاد پرونده پژوهش جدید» استفاده کنید."
+                : undefined
             }
           />
         ) : (
