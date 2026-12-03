@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FolderGit2, Search } from "lucide-react";
+import { ChevronLeft, FolderGit2, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import type {
   StageStatus,
@@ -21,6 +21,7 @@ import {
   dashboardNumber,
   formatDashboardFollowUp,
 } from "./scientific-dashboard.js";
+import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -62,6 +63,56 @@ function currentStageSummary(user: SupervisorWorkspaceUser): string {
   return `${STAGE_LABELS[activeStage.stageType]} (${STAGE_STATUS_LABELS[activeStage.status]})`;
 }
 
+function workspaceProfilePath(userId: string): string {
+  return `/supervision/users/${encodeURIComponent(userId)}`;
+}
+
+function WorkspaceUserStatus({ pendingCount }: { pendingCount: number }) {
+  return pendingCount > 0 ? (
+    <Badge variant="warning" size="sm" dot>
+      نیازمند اقدام ({dashboardNumber.format(pendingCount)})
+    </Badge>
+  ) : (
+    <Badge variant="success" size="sm">
+      به‌روز
+    </Badge>
+  );
+}
+
+export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[] }) {
+  return (
+    <ul className="space-y-3 min-[900px]:hidden">
+      {users.map((user) => (
+        <li key={user.id}>
+          <Link
+            to={workspaceProfilePath(user.id)}
+            className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6">
+                <ProfileAvatar large />
+              </span>
+              <div className="min-w-0 flex-1">
+                <strong className="block break-words text-sm">{user.fullName}</strong>
+                <p className="text-xs text-[var(--muted)]">
+                  <bdi dir="ltr">{user.phoneNumber}</bdi>
+                </p>
+              </div>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2.5">
+              <p className="min-w-0 break-words text-xs font-medium text-[var(--muted)]">
+                {currentStageSummary(user)}
+              </p>
+              <WorkspaceUserStatus pendingCount={user.pendingCount} />
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
   return (
     <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول پژوهشگران" tabIndex={0}>
@@ -87,7 +138,7 @@ function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
           {users.map((user) => {
-            const profilePath = `/supervision/users/${encodeURIComponent(user.id)}`;
+            const profilePath = workspaceProfilePath(user.id);
             const date = formatDashboardFollowUp(user.oldestPendingAt);
             return (
               <tr
@@ -136,16 +187,7 @@ function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
                   )}
                 </td>
                 <td className="p-3">
-                  {user.pendingCount > 0 ? (
-                    <Badge variant="warning" size="sm" dot>
-                      نیازمند اقدام ({dashboardNumber.format(user.pendingCount)}
-                      )
-                    </Badge>
-                  ) : (
-                    <Badge variant="success" size="sm">
-                      به‌روز
-                    </Badge>
-                  )}
+                  <WorkspaceUserStatus pendingCount={user.pendingCount} />
                 </td>
                 <td className="p-3">
                   <Link
@@ -229,6 +271,7 @@ export const SupervisorWorkspaceView: React.FC<{
       : stageFilter === "INTERN"
         ? "پژوهشگران"
         : "کارتابل افراد";
+  const showResults = !loading && !loadError && filtered.length > 0;
 
   return (
     <div className="space-y-3">
@@ -258,13 +301,17 @@ export const SupervisorWorkspaceView: React.FC<{
       )}
       <Card variant="default" padding="sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-lg font-bold">{title}</h1>
-          <div className="relative flex-1">
+          <h1 className={`text-lg font-bold ${stageFilter ? "max-[899px]:sr-only" : ""}`}>{title}</h1>
+          <div className={`relative flex-1 ${stageFilter ? "max-[899px]:basis-full" : ""}`}>
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
               aria-label="جست‌وجوی فرد یا پرونده"
-              placeholder="جست‌وجو بر اساس نام، شماره همراه یا عنوان/کد پژوهش..."
+              placeholder={
+                stageFilter
+                  ? "نام، شماره همراه یا عنوان و کد پژوهش"
+                  : "جست‌وجو بر اساس نام، شماره همراه یا عنوان/کد پژوهش..."
+              }
               value={q}
               onChange={(e) => setFilterQuery(e.target.value, pendingOnly)}
               className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
@@ -274,10 +321,11 @@ export const SupervisorWorkspaceView: React.FC<{
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              aria-pressed={!pendingOnly}
               onClick={() => setFilterQuery(q, false)}
               className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 !pendingOnly
-                  ? "bg-[var(--forest)] text-white"
+                  ? `bg-[var(--forest)] text-white ${stageFilter ? "max-[899px]:bg-[#087674]" : ""}`
                   : "border border-[#087674]/20 bg-[#EAF3FA]/60 text-[#162F48]"
               }`}
             >
@@ -285,18 +333,21 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
             <button
               type="button"
+              aria-pressed={pendingOnly}
               onClick={() => setFilterQuery(q, true)}
               className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 pendingOnly
-                  ? "bg-[#B43A31] text-[#FFFFFF]"
-                  : "border border-[#B43A31]/35 bg-[#B43A31]/10 text-[#B83B2B]"
+                  ? `bg-[#B43A31] text-white ${stageFilter ? "max-[899px]:bg-[#087674]" : ""}`
+                  : stageFilter
+                    ? "border border-[#087674]/15 bg-[#EAF3FA]/60 text-[#496479] min-[900px]:border-[#B43A31]/35 min-[900px]:bg-[#B43A31]/10 min-[900px]:text-[#B83B2B]"
+                    : "border border-[#B43A31]/35 bg-[#B43A31]/10 text-[#B83B2B]"
               }`}
             >
               نیازمند اقدام ({dashboardNumber.format(pendingUsers.length)})
             </button>
           </div>
         </div>
-        <div className="mt-3 border-t border-[var(--line)] pt-1">
+        <div className={`mt-3 border-t border-[var(--line)] pt-1 ${stageFilter && showResults ? "hidden min-[900px]:block" : ""}`}>
           {loading ? (
             <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
           ) : loadError ? (
@@ -326,6 +377,7 @@ export const SupervisorWorkspaceView: React.FC<{
           )}
         </div>
       </Card>
+      {stageFilter && showResults && <WorkspaceUserCards users={filtered} />}
     </div>
   );
 };
