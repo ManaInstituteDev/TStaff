@@ -290,16 +290,24 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   ];
 
   if (compact && selectedId) {
+    const selectedApplicant = applicants.find(({ id }) => id === selectedId);
     return (
       <section className="space-y-4" aria-label="جزئیات پروندهٔ پذیرش">
-        <div ref={(element) => element?.querySelector("button")?.focus()}>
-          <Button type="button" variant="secondary" onClick={() => {
-            restoreSearchFocus.current = true;
-            setSelectedId(null);
-            void loadApplicants();
-          }}>
-            بازگشت به فهرست پرونده‌ها
-          </Button>
+        <div ref={(element) => element?.querySelector("a")?.focus()}>
+          <PageHeader breadcrumbs={[
+            {
+              label: "پذیرش علمی",
+              to: `?${searchParams.toString() || "tab=admissions"}`,
+              onClick: (event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                restoreSearchFocus.current = true;
+                setSelectedId(null);
+                void loadApplicants();
+              },
+            },
+            { label: selectedApplicant?.fullName ?? "جزئیات پرونده" },
+          ]} />
         </div>
         <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} />
       </section>

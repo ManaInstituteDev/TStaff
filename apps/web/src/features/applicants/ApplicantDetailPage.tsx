@@ -347,14 +347,14 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
                 icon={<XCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("REJECTED")}
               >
-                رد پرونده (بدون ساخت کاربر)
+                رد پرونده
               </Button>
               <Button
                 variant="primary"
                 icon={<CheckCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("APPROVED")}
               >
-                تأیید علمی (ایجاد حساب کارآموز)
+                تأیید علمی
               </Button>
             </>
           )}
