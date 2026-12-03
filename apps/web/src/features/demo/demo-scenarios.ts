@@ -85,6 +85,11 @@ export async function getDemoScenarioAttachment(id: string, version?: number) {
   const scenario = entry && getDemoCaseScenarios(entry.researchCaseId).find((item) => item.id === id);
   const content = version === undefined ? scenario?.content : scenario?.versions.find((item) => item.version === version)?.content;
   const fileId = content ? (JSON.parse(content) as { fileId?: string }).fileId : undefined;
+  if (scenario && fileId === "88000000-0000-4000-8000-000000000001") {
+    const response = await fetch("/demo-documents/scientific-scenario.docx");
+    if (!response.ok) throw new Error("فایل سناریو در دسترس نیست.");
+    return response.blob();
+  }
   const file = fileId && await (await caches.open("tstaff-demo-stage-reports")).match(`/demo-stage-files/${fileId}`);
   if (!file) throw new Error("فایل سناریو در دسترس نیست.");
   return file.blob();

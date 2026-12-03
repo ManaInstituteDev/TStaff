@@ -132,13 +132,40 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(health.status).toBe("ok");
   });
 
+  it("shows all four linked scientific cases and isolates intern access (FR-001, FR-041, AT-01, AT-20, AT-29)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    await login("scientific-supervisor");
+    const { users } = await requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
+    const interns = users.filter(({ stage }) => stage === "INTERN");
+    expect(interns).toHaveLength(4);
+    for (const intern of interns) {
+      expect(intern.history?.map(({ action }) => action)).toEqual(expect.arrayContaining([
+        "APPLICANT_SUPERVISOR_ALLOCATED", "APPLICANT_APPROVED_AND_ACCOUNT_CREATED", "STUDY_EVALUATION_APPROVED",
+      ]));
+    }
+    const reviewQueue = await requestDemo<Array<{ stageType: string }>>("/scientific-supervisors/me/reviews");
+    expect(reviewQueue.map(({ stageType }) => stageType).sort()).toEqual(["PRESCRIPTION", "SOURCES"]);
+    const scenarios = await requestDemo<Array<{ content: string }>>("/scientific-supervisors/me/scenarios");
+    expect(JSON.parse(scenarios[0]!.content).fileId).toBeTruthy();
+
+    const revision = interns.flatMap(({ cases }) => cases).find(({ status }) => status === "EXPLANATION_STAGE")!;
+    const stage = revision.stages.find(({ stageType }) => stageType === "EXPLANATION")!;
+    expect(stage.status).toBe("REVISION_REQUESTED");
+    const [submission] = await requestDemo<Array<{ decisions: Array<{ reason: string }> }>>(`/stages/${stage.id}/submissions`);
+    expect(submission?.decisions[0]?.reason).toContain("غیبت");
+    await login("intern-scientific-021");
+    await expect(requestDemo(`/research-cases/${revision.id}`)).rejects.toThrow();
+  });
+
   it("supports provincial coverage, applicant creation and private chat with the approved contacts (FR-001, FR-026, AT-01, AT-09, AT-10)", async () => {
     await requestDemo("/demo/login", {
       method: "POST",
       body: JSON.stringify({ personaId: "provincial-director" }),
     });
     const before = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
-    expect(before).toEqual({ registeredPeople: 5, submittedPeople: 4, reviewingPeople: 1, activeResearchCases: 1 });
+    expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 1, activeResearchCases: 4 });
     const [person] = await requestDemo<Array<{ provinceId: string }>>("/reporting/provincial-people");
     const created = await requestDemo<{ id: string; status: string }>("/applicants", {
       method: "POST",
@@ -154,7 +181,7 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(details.activity.account).toBeNull();
 
     const contacts = await requestDemo<ConversationContactDto[]>("/conversations/contacts");
-    expect(contacts.map(({ role }) => role).sort()).toEqual(["APPRENTICE", "APPRENTICE", "INTERN", "SUPPORT_DIRECTOR", "TRACKING_DIRECTOR"]);
+    expect(contacts.map(({ role }) => role).sort()).toEqual(["APPRENTICE", "APPRENTICE", "INTERN", "INTERN", "INTERN", "INTERN", "SUPPORT_DIRECTOR", "TRACKING_DIRECTOR"]);
     const support = contacts.find(({ role }) => role === "SUPPORT_DIRECTOR")!;
     const thread = await requestDemo<{ id: string }>("/conversations", {
       method: "POST", body: JSON.stringify({ participantId: support.id }),

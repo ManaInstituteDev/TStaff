@@ -1,6 +1,6 @@
 import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
-import { DEMO_CASE_RESOURCES } from "./demo-seed.js";
+import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
 import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
 
 const sampleCaseId = "80000000-0000-4000-8000-000000000001";
@@ -13,7 +13,17 @@ const sampleSourceHistory = [{
 }];
 
 function initialHistory(caseId: string) {
-  return caseId === sampleCaseId ? sampleSourceHistory : [];
+  if (caseId === sampleCaseId) return sampleSourceHistory;
+  const research = DEMO_SCIENTIFIC_CASES.find(({ id }) => id === caseId);
+  if (!research) return [];
+  const submitted = {
+    id: `${caseId}-sources-submitted`,
+    action: "SOURCES_SUBMITTED",
+    occurredAt: "2026-11-09T09:00:00.000Z",
+  };
+  return research.stages[0]?.status === "APPROVED"
+    ? [{ ...sampleSourceHistory[0]!, id: `${caseId}-sources-approved`, occurredAt: "2026-11-09T11:00:00.000Z" }, submitted]
+    : [submitted];
 }
 
 export function demoSources(method: string, path: string, body: unknown) {
