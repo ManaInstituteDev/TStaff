@@ -8,6 +8,7 @@ export interface ModalProps {
   subtitle?: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl";
+  placement?: "center" | "bottom";
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -17,6 +18,7 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   children,
   maxWidth = "lg",
+  placement = "center",
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -73,7 +75,7 @@ export const Modal: React.FC<ModalProps> = ({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
+    <div className={`fixed inset-0 z-50 flex justify-center ${placement === "bottom" ? "items-end p-2" : "items-center p-2 sm:p-4"}`}>
       <div
         className="fixed inset-0 bg-[#112A43]/45 backdrop-blur-sm transition-opacity motion-fade"
         onClick={onClose}

@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CheckCircle,
+  ChevronLeft,
+  SlidersHorizontal,
   RotateCcw,
   Search,
   UserPlus,
@@ -22,7 +24,6 @@ import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
 import { needsScientificAdmissionAction } from "./admissions-priority.js";
-import "./admissions-cards.css";
 import {
   EmptyState,
   ErrorState,
@@ -79,6 +80,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const [reopenReason, setReopenReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const restoreSearchFocus = useRef(false);
 
   const loadApplicants = useCallback(async () => {
@@ -278,6 +280,15 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     );
   }, [applicants, compact, currentUser?.id, filterStatus, q]);
 
+  const statusFilters = [
+    { key: "ALL", label: "همه پرونده‌ها" },
+    { key: "IN_REVIEW", label: "در انتظار بررسی" },
+    { key: "APPROVED", label: "تأییدشده (کارآموز)" },
+    { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
+    { key: "REJECTED", label: "ردشده" },
+    { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
+  ];
+
   if (compact && selectedId) {
     return (
       <section className="space-y-4" aria-label="جزئیات پروندهٔ پذیرش">
@@ -296,7 +307,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   }
 
   return (
-    <div className="space-y-5">
+    <div className={compact ? "space-y-3" : "space-y-5"}>
       {!compact && <PageHeader
         title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
         subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"}
@@ -348,15 +359,14 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5 text-xs">
-          {[
-            { key: "ALL", label: "همه پرونده‌ها" },
-            { key: "IN_REVIEW", label: "در انتظار بررسی" },
-            { key: "APPROVED", label: "تأییدشده (کارآموز)" },
-            { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
-            { key: "REJECTED", label: "ردشده" },
-            { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
-          ].map((tab) => (
+        {compact ? (
+          <Button type="button" size="sm" variant="secondary"
+            icon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+            aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+            فیلتر وضعیت · {statusFilters.find(({ key }) => key === filterStatus)?.label ?? statusFilters[0]?.label}
+          </Button>
+        ) : <div className="flex flex-wrap gap-1.5 text-xs">
+          {statusFilters.map((tab) => (
             <button
               key={tab.key}
               type="button"
@@ -370,8 +380,22 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               {tab.label}
             </button>
           ))}
-        </div>
+        </div>}
       </Card>
+      {compact && <Modal isOpen={filtersOpen} onClose={() => setFiltersOpen(false)}
+        title="فیلتر وضعیت پرونده‌ها" placement="bottom">
+        <div className="grid gap-2">
+          {statusFilters.map(({ key, label }) => (
+            <Button key={key} type="button" variant={filterStatus === key ? "primary" : "secondary"}
+              aria-pressed={filterStatus === key} onClick={() => {
+                setFilter(key, q);
+                setFiltersOpen(false);
+              }}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      </Modal>}
 
       {loading ? (
         <LoadingState message="در حال بارگذاری متقاضیان..." />
@@ -383,18 +407,53 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           description="فیلتر وضعیت یا عبارت جست‌وجو را بررسی کنید."
         />
       ) : compact ? (
-        <div className="admissions-cards">
+        <>
+        <div className="space-y-3 min-[900px]:hidden">
           {filteredApplicants.map((app) => (
-            <button key={app.id} type="button" className="admissions-card"
+            <button key={app.id} type="button"
+              className="block w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
-              <span className="admissions-card__identity">
-                <ProfileAvatar large />
-                <strong>{app.fullName}</strong>
+              <span className="flex items-center gap-3">
+                <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6"><ProfileAvatar large /></span>
+                <span className="min-w-0 flex-1">
+                  <strong className="block break-words text-sm">{app.fullName}</strong>
+                  <span className="block text-xs text-[var(--muted)]"><bdi dir="ltr">{app.phoneNumber}</bdi></span>
+                </span>
+                <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
               </span>
-              <span aria-hidden="true" className="admissions-card__action">جزئیات</span>
+              <span className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2.5">
+                <span className="text-xs font-medium text-[var(--muted)]">{app.fieldOfStudy}</span>
+                {getStatusBadge(app)}
+              </span>
             </button>
           ))}
         </div>
+        <Card variant="default" padding="none" className="hidden overflow-x-auto min-[900px]:block">
+          <table className="w-full min-w-[30rem] text-start text-sm">
+            <thead className="text-xs text-[var(--muted)]">
+              <tr>
+                <th scope="col" className="p-3 text-start">نام و مشخصات</th>
+                <th scope="col" className="p-3 text-start">رشته</th>
+                <th scope="col" className="p-3 text-start">وضعیت</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {filteredApplicants.map((app) => (
+                <tr key={app.id}>
+                  <th scope="row" className="p-3 text-start">
+                    <button type="button" className="font-bold hover:underline" onClick={() => setSelectedId(app.id)}>
+                      {app.fullName}
+                    </button>
+                    <div className="text-xs font-normal text-[var(--muted)]"><bdi dir="ltr">{app.phoneNumber}</bdi></div>
+                  </th>
+                  <td className="p-3">{app.fieldOfStudy}</td>
+                  <td className="p-3">{getStatusBadge(app)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+        </>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredApplicants.map((app) => (

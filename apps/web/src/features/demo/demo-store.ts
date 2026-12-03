@@ -83,6 +83,7 @@ export interface DemoState {
   sessionUserId: string | null;
   users: CurrentUser[];
   readVersions: Record<string, string[]>;
+  studyDocumentIdsByUser?: Record<string, string[]>;
   evaluations: StudyEvaluationStatus[];
   applicants: DemoApplicant[];
   archivedDocumentIds: string[];
@@ -318,7 +319,8 @@ export function requestDemoStudyEvaluation(notes?: string): StudyEvaluationStatu
       throw new Error("پیش از درخواست ارتقا، اطلاعات حساب من را تکمیل کنید.");
     }
     const reads = new Set(state.readVersions[user.id] ?? []);
-    const required = DEMO_DOCUMENT_SEEDS.filter((d) => d.isRequired);
+    const assigned = state.studyDocumentIdsByUser?.[user.id];
+    const required = DEMO_DOCUMENT_SEEDS.filter((d) => assigned ? assigned.includes(d.documentId) : d.isRequired);
     if (required.length === 0 || required.some((d) => !reads.has(d.versionId))) {
       throw new Error("ابتدا همه نسخه‌های جاری اسناد الزامی را مطالعه کنید.");
     }
@@ -528,7 +530,7 @@ export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
   });
 }
 
-export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string): void {
+export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string, studyDocumentIds?: string[]): void {
   updateDemoState((state) => {
     const actor = requireDemoSession(state);
     const role = actor.role;
@@ -538,9 +540,14 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
     const now = new Date().toISOString();
     const target = state.applicants.find((a) => a.id === id);
     if (!target) throw new Error("پرونده نمونه پیدا نشد.");
-    if (target.age === null && (status === "APPROVED" || status === "REJECTED") &&
+    if ((status === "APPROVED" || status === "REJECTED") &&
         (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id || target.status !== "IN_REVIEW")) {
       throw new Error("فقط مدیر علمی منتسب می‌تواند دربارهٔ این معرفی تصمیم بگیرد.");
+    }
+    if (status === "IN_REVIEW" &&
+        (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id ||
+          (target.status !== "PENDING" && target.status !== "REOPEN_REQUESTED"))) {
+      throw new Error("شروع بررسی در این وضعیت فقط برای مدیر علمی منتسب مجاز است.");
     }
     const applicants = state.applicants.map((a) =>
       a.id === id ? {
@@ -575,7 +582,11 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
           },
         }
       : state.provincialManagerAssignments;
-    return { state: { ...state, users, applicants, provincialManagerAssignments }, result: undefined };
+    const studyDocumentIdsByUser = newUser && studyDocumentIds
+      ? { ...state.studyDocumentIdsByUser, [newUser.id]: studyDocumentIds }
+      : state.studyDocumentIdsByUser;
+    return { state: { ...state, users, applicants, provincialManagerAssignments,
+      ...(studyDocumentIdsByUser ? { studyDocumentIdsByUser } : {}) }, result: undefined };
   });
 }
 

@@ -19,6 +19,28 @@ describe("Demo Mode Store & Contract Parity", () => {
     installMemoryStorage();
   });
 
+  it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    const workspace = () => requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
+    const applicantId = "60000000-0000-4000-8000-000000000002";
+    await login("scientific-supervisor");
+    const [document] = await requestDemo<Array<{ id: string }>>("/documents");
+    const approve = () => requestDemo(`/applicants/${applicantId}/decisions`, {
+      method: "POST", body: JSON.stringify({ decision: "APPROVED", studyDocumentIds: [document!.id] }),
+    });
+    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
+    await login("provincial-director");
+    await expect(approve()).rejects.toThrow("مدیر علمی");
+    await login("scientific-supervisor");
+    await approve();
+    expect((await workspace()).users).toContainEqual(expect.objectContaining({
+      phoneNumber: "09000000016", stage: "APPRENTICE",
+    }));
+    await expect(approve()).rejects.toThrow();
+  });
+
   it("uses valid canonical province UUIDs and covers all 7 system roles in personas", () => {
     const roles = new Set(DEMO_PERSONAS.map((p) => p.user.role));
     for (const r of [
