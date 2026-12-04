@@ -32,17 +32,17 @@ describe("mobile scientific workspace (FR-027, AT-24)", () => {
     expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
     expect(markup).toContain("کارآموز نمونه");
     expect(markup).toContain("09120000000");
-    expect(markup).toContain("در انتظار ارزیابی مطالعه");
-    expect(markup).toContain("نیازمند اقدام (۱)");
+    expect(markup).not.toContain("در انتظار ارزیابی مطالعه");
+    expect(markup).toContain("نیازمند اقدام");
   });
 
-  it("shows the current stage and status for an intern without an active case", () => {
+  it("omits the action indicator when no action is pending", () => {
     const markup = renderCards([
       { ...apprentice, stage: "INTERN", pendingCount: 0 },
     ]);
 
-    expect(markup).toContain("کارورز · بدون پرونده فعال");
-    expect(markup).toContain("به‌روز");
+    expect(markup).not.toContain("نیازمند اقدام");
+    expect(markup).not.toContain("به‌روز");
   });
 });
 

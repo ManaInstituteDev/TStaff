@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, FolderGit2, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type {
-  StageStatus,
-  StageType,
-  SupervisorWorkspaceUser,
-} from "@tstaff/contracts";
+import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { ActionList } from "../../shared/ui/ActionList.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -26,53 +22,16 @@ type Notice = (
   message?: string,
 ) => void;
 
-const STAGE_LABELS: Record<StageType, string> = {
-  SOURCES: "منابع",
-  EXPLANATION: "تبیین",
-  PRESCRIPTION: "تجویز",
-  SCENARIO: "سناریو",
-};
-
-const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
-  PENDING: "شروع‌نشده",
-  IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار بررسی",
-  REVIEW_REQUIRED: "نیازمند بازبینی",
-  APPROVED: "تأییدشده",
-  REVISION_REQUESTED: "نیازمند اصلاح",
-};
-
-function currentStageSummary(user: SupervisorWorkspaceUser): string {
-  if (user.stage === "APPRENTICE") {
-    return user.pendingStudyEvaluationId
-      ? "کارآموز · در انتظار ارزیابی مطالعه"
-      : "کارآموز · مطالعه شیوه‌نامه‌ها";
-  }
-  const latestCase = user.cases[0];
-  if (!latestCase) return "کارورز · بدون پرونده فعال";
-  const activeStage =
-    latestCase.stages.find(
-      (s) => s.status !== "APPROVED" && s.status !== "PENDING",
-    ) ??
-    latestCase.stages.find((s) => s.status !== "APPROVED") ??
-    latestCase.stages[latestCase.stages.length - 1];
-  if (!activeStage) return `${latestCase.title}`;
-  return `${STAGE_LABELS[activeStage.stageType]} (${STAGE_STATUS_LABELS[activeStage.status]})`;
-}
-
 function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
 }
 
-function WorkspaceUserStatus({ pendingCount }: { pendingCount: number }) {
-  return pendingCount > 0 ? (
-    <Badge variant="warning" size="sm" dot>
-      نیازمند اقدام ({dashboardNumber.format(pendingCount)})
-    </Badge>
-  ) : (
-    <Badge variant="success" size="sm">
-      به‌روز
-    </Badge>
+function PendingActionDot() {
+  return (
+    <>
+      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#B86223]" />
+      <span className="sr-only">نیازمند اقدام</span>
+    </>
   );
 }
 
@@ -90,18 +49,12 @@ export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[]
                 <ProfileAvatar large />
               </span>
               <div className="min-w-0 flex-1">
-                <strong className="block break-words text-sm">{user.fullName}</strong>
+                <strong className="flex items-center gap-2 break-words text-sm"><span>{user.fullName}</span>{user.pendingCount > 0 && <PendingActionDot />}</strong>
                 <p className="text-xs text-[var(--muted)]">
                   <bdi dir="ltr">{user.phoneNumber}</bdi>
                 </p>
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2.5">
-              <p className="min-w-0 break-words text-xs font-medium text-[var(--muted)]">
-                {currentStageSummary(user)}
-              </p>
-              <WorkspaceUserStatus pendingCount={user.pendingCount} />
             </div>
           </Link>
         </li>
@@ -143,12 +96,7 @@ export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[
                 <th scope="row" className="p-3 text-start">
                   <Link to={profilePath} className="inline-flex items-center gap-2 font-bold hover:underline">
                     {user.fullName}
-                    {user.pendingCount > 0 && (
-                      <>
-                        <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#B86223]" />
-                        <span className="sr-only">نیازمند اقدام</span>
-                      </>
-                    )}
+                    {user.pendingCount > 0 && <PendingActionDot />}
                   </Link>
                   <bdi className="block text-xs font-normal text-[var(--muted)]">
                     {user.phoneNumber}
