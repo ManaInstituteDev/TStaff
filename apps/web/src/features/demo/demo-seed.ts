@@ -68,7 +68,22 @@ function makeUser(
   };
 }
 
+const scientificSamples = [
+  { slot: "021", name: "زهرا قاسمی", title: "بهبود مشارکت در کلاس‌های چندپایه", stages: ["SUBMITTED", "PENDING", "PENDING", "PENDING"], status: "SOURCES_STAGE" },
+  { slot: "022", name: "مهدی ابراهیمی", title: "کاهش غیبت دانش‌آموزان", stages: ["APPROVED", "REVISION_REQUESTED", "PENDING", "PENDING"], status: "EXPLANATION_STAGE" },
+  { slot: "023", name: "ریحانه شریفی", title: "تقویت مهارت حل مسئله", stages: ["APPROVED", "APPROVED", "SUBMITTED", "PENDING"], status: "PRESCRIPTION_STAGE" },
+] as const;
+const sampleId = (prefix: string, slot: string) => `${prefix}000000-0000-4000-8000-000000000${slot}`;
+const scientificPersonas = scientificSamples.map(({ slot, name, title }): DemoPersona => ({
+  id: `intern-scientific-${slot}`,
+  label: name,
+  status: "کارورز · فعال",
+  summary: title,
+  user: makeUser(sampleId("20", slot), name, `09000000${slot}`, "INTERN", "INTERN", markaziProvinceId),
+}));
+
 export const DEMO_PERSONAS: readonly DemoPersona[] = [
+  ...scientificPersonas,
   {
     id: "apprentice-reading",
     label: "نیلوفر احمدی",
@@ -291,6 +306,20 @@ export const DEMO_PENDING_EVALUATION: StudyEvaluationStatus = {
   updatedAt: "2026-11-02T09:00:00.000Z",
 };
 
+export const DEMO_SCIENTIFIC_EVALUATIONS: StudyEvaluationStatus[] = [
+  ...scientificPersonas.map(({ user }) => user.id),
+  "20000000-0000-4000-8000-000000000003",
+].map((userId) => ({
+  ...DEMO_PENDING_EVALUATION,
+  id: sampleId("50", userId.slice(-3)),
+  userId,
+  status: "APPROVED",
+  completedDocuments: DEMO_DOCUMENT_SEEDS.filter((seed) => seed.isRequired).map((seed) => snapshotFor(seed, "2026-10-28T09:00:00.000Z")),
+  createdAt: "2026-10-29T09:00:00.000Z",
+  updatedAt: "2026-10-30T09:00:00.000Z",
+  feedback: "مطالعهٔ منابع الزامی و آمادگی ورود به دورهٔ کارورزی تأیید شد.",
+}));
+
 function applicant(
   id: string,
   fullName: string,
@@ -328,6 +357,7 @@ export const DEMO_APPLICANTS: DemoApplicant[] = [
     "APPROVED",
     "0000000001",
     "حساب نمونه کارآموز پس از تأیید علمی فعال شده است.",
+    { initialSupervisorId: DEMO_SUPERVISOR_ID },
   ),
   applicant(
     "60000000-0000-4000-8000-000000000002",
@@ -336,6 +366,7 @@ export const DEMO_APPLICANTS: DemoApplicant[] = [
     "IN_REVIEW",
     "0000000002",
     "پرونده در انتظار تصمیم علمی است.",
+    { initialSupervisorId: DEMO_SUPERVISOR_ID },
   ),
   applicant(
     "60000000-0000-4000-8000-000000000003",
@@ -361,7 +392,14 @@ export const DEMO_APPLICANTS: DemoApplicant[] = [
     "APPROVED",
     "0000000005",
     "حساب نمونه کارورز فعال.",
+    { initialSupervisorId: DEMO_SUPERVISOR_ID, createdAt: "2026-10-26T09:00:00.000Z", submittedForReviewAt: "2026-10-26T09:00:00.000Z", updatedAt: "2026-10-28T08:00:00.000Z" },
   ),
+  ...scientificPersonas.map(({ user }, index) => applicant(
+    sampleId("60", scientificSamples[index]!.slot), user.fullName, user.phoneNumber,
+    "APPROVED", `0000000${scientificSamples[index]!.slot}`,
+    "پذیرش علمی تأیید و حساب کارآموز ایجاد شد.",
+    { initialSupervisorId: DEMO_SUPERVISOR_ID, createdAt: "2026-10-26T09:00:00.000Z", submittedForReviewAt: "2026-10-26T09:00:00.000Z", updatedAt: "2026-10-28T08:00:00.000Z" },
+  )),
 ];
 
 const demoCaseId = "80000000-0000-4000-8000-000000000001";
@@ -370,7 +408,24 @@ const explanationStageId = "81000000-0000-4000-8000-000000000002";
 const prescriptionStageId = "81000000-0000-4000-8000-000000000003";
 const scenarioStageId = "81000000-0000-4000-8000-000000000004";
 
+export const DEMO_SCIENTIFIC_CASES: ResearchCaseItem[] = scientificSamples.map(
+  ({ slot, title, status, stages }, index) => ({
+    id: sampleId("80", slot),
+    code: `${scientificPersonas[index]!.user.userCode}1`,
+    researcherId: scientificPersonas[index]!.user.id,
+    title, subject: title, status, version: index + 2, canReview: true,
+    createdAt: "2026-11-06T09:00:00.000Z",
+    updatedAt: "2026-11-12T10:00:00.000Z",
+    stages: (["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"] as const).map((stageType, stageIndex) => ({
+      id: sampleId(`8${stageIndex + 1}`, slot),
+      stageType, status: stages[stageIndex]!, version: stages[stageIndex] === "PENDING" ? 0 : 1,
+    })),
+    supervisors: [{ id: sampleId("89", slot), userId: DEMO_SUPERVISOR_ID, role: "MAIN_SUPERVISOR", isActive: true }],
+  }),
+);
+
 export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
+  ...DEMO_SCIENTIFIC_CASES,
   {
     id: demoCaseId,
     code: "40508237570321",
@@ -437,6 +492,18 @@ export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
 ];
 
 export const DEMO_CASE_RESOURCES: ResourceItem[] = [
+  ...scientificSamples.map(({ slot, title }): ResourceItem => ({
+    id: sampleId("84", slot), researchCaseId: sampleId("80", slot),
+    type: "INDIVIDUAL", title: "آموزگار نمونه", description: title,
+    personAge: 38, provinceId: markaziProvinceId, province: "مرکزی",
+    hasInterview: true,
+    interview: {
+      id: sampleId("85", slot), resourceId: sampleId("84", slot),
+      intervieweeName: "آموزگار نمونه", intervieweeAge: 38,
+      conductedAt: "2026-11-08T09:00:00.000Z", hasReport: true, reportsCount: 1,
+      latestReport: { id: sampleId("86", slot), title: "گزارش مصاحبهٔ آزمایشی", version: 1 },
+    },
+  })),
   {
     id: "84000000-0000-4000-8000-000000000001",
     researchCaseId: demoCaseId,
@@ -485,8 +552,25 @@ export const DEMO_STAGE_SUBMISSIONS: Record<
     content: string;
     status: string;
     submittedAt: string;
+    reviewReason?: string;
   }>
 > = {
+  [sampleId("82", "022")]: [{
+    id: sampleId("87", "022"), version: 1, status: "REVISION_REQUESTED",
+    content: "عوامل احتمالی غیبت را بر اساس مصاحبه با آموزگار دسته‌بندی کردم.",
+    submittedAt: "2026-11-10T09:00:00.000Z",
+    reviewReason: "شواهد هر عامل و تفاوت غیبت موجه و غیرموجه را روشن‌تر کنید.",
+  }],
+  [sampleId("82", "023")]: [{
+    id: sampleId("87", "023"), version: 1, status: "APPROVED",
+    content: "موانع تمرین حل مسئله را در فعالیت‌های کلاسی مشخص کردم.",
+    submittedAt: "2026-11-10T09:00:00.000Z",
+  }],
+  [sampleId("83", "023")]: [{
+    id: sampleId("87", "024"), version: 1, status: "SUBMITTED",
+    content: "تمرین گروهی هفتگی و ثبت بازخورد پایان جلسه را پیشنهاد کردم.",
+    submittedAt: "2026-11-12T10:00:00.000Z",
+  }],
   [explanationStageId]: [
     {
       id: "87000000-0000-4000-8000-000000000001",
@@ -510,9 +594,11 @@ export const DEMO_STAGE_SUBMISSIONS: Record<
 };
 
 const demoScenarioContent = JSON.stringify({
+  fileId: "88000000-0000-4000-8000-000000000001",
+  fileName: "سناریوی نمونه.docx",
   audience: "STUDENT",
   province: "مرکزی",
-  category: "مشارکت مدرسه‌ای",
+  category: "تربیتی",
   keywords: ["مشارکت", "فعالیت گروهی", "بازخورد"],
   implementationSteps: [
     "جمع‌آوری ایده‌ها",
@@ -724,6 +810,23 @@ export const DEMO_SUPERVISOR_HISTORY: SupervisorHistoryEvent[] = [
     createdAt: "2026-11-06T12:30:00.000Z",
   },
 ];
+
+export function getDemoAdmissionHistory(applicantId: string, userId: string): SupervisorHistoryEvent[] {
+  const provincial = DEMO_PERSONAS.find(({ id }) => id === "provincial-director")!.user;
+  const tracking = DEMO_PERSONAS.find(({ id }) => id === "tracking-director")!.user;
+  const scientific = DEMO_PERSONAS.find(({ id }) => id === "scientific-supervisor")!.user;
+  const events = [
+    { action: "APPLICANT_SUBMITTED_FOR_REVIEW", actor: provincial, aggregateType: "Applicant", aggregateId: applicantId, date: "01" },
+    { action: "APPLICANT_SUPERVISOR_ALLOCATED", actor: tracking, aggregateType: "Applicant", aggregateId: applicantId, date: "02" },
+    { action: "APPLICANT_APPROVED_AND_ACCOUNT_CREATED", actor: scientific, aggregateType: "Applicant", aggregateId: applicantId, date: "03" },
+    { action: "STUDY_EVALUATION_REQUESTED", actor: DEMO_PERSONAS.find(({ user }) => user.id === userId)!.user, aggregateType: "User", aggregateId: userId, date: "04" },
+    { action: "STUDY_EVALUATION_APPROVED", actor: scientific, aggregateType: "User", aggregateId: userId, date: "05" },
+  ];
+  return events.reverse().map(({ action, actor, aggregateType, aggregateId, date }) => ({
+    id: `${applicantId}-${date}`, action, aggregateType, aggregateId,
+    actorId: actor.id, actorName: actor.fullName, createdAt: `2026-10-${Number(date) + 25}T${date === "03" ? "08" : "09"}:00:00.000Z`,
+  }));
+}
 
 export const DEMO_SCOPES = [
   {

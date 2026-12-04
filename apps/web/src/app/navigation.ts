@@ -32,6 +32,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   INTERN: [{ to: "/projects", label: "مسئله‌پژوهی" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
     {
       to: "/supervision/people",
       label: "افراد",
@@ -105,7 +106,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern:
-      /^\/supervision\/(?:dashboard|people|users(?:\/[^/]+)?|evaluations)\/?$/,
+      /^\/supervision\/(?:dashboard|research|people|users(?:\/[^/]+)?|evaluations)\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR"],
   },
   {

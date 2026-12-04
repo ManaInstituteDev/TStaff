@@ -1205,6 +1205,10 @@ export interface AccountProfile extends AccountProfileDetails {
   nationalId: string | null;
 }
 
+export type SupervisorTraineeProfile = import("./workflow.js").SupervisorWorkspaceUser & {
+  accountDetails?: AccountProfileDetails | null;
+};
+
 export const DirectoryUserDtoSchema = z.object({
   userCode: z.string().regex(/^\d{13}$/).nullable().optional(),
   id: z.string().uuid(),

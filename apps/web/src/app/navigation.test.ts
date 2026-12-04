@@ -72,7 +72,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   it("groups scientific people and keeps apprentice evaluations within their tab", () => {
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map(({ label }) => label),
-    ).toEqual(["داشبورد", "افراد", "کتابخانه", "گفت‌وگو"]);
+    ).toEqual(["داشبورد", "مسئله‌پژوهی‌ها", "افراد", "کتابخانه", "گفت‌وگو"]);
+    expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/research")).toBe("allowed");
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/dashboard")).toBe(
       "allowed",
     );
@@ -82,7 +83,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     expect(routeAccess("INTERN", "/supervision/dashboard")).toBe("forbidden");
   });
   it("keeps the active sidebar section on scientific detail links (FR-027, FR-048, AT-24, AT-40)", () => {
-    const [, people] = getNavigation("SCIENTIFIC_SUPERVISOR");
+    const people = getNavigation("SCIENTIFIC_SUPERVISOR").find(({ to }) => to === "/supervision/people");
     expect(people).toBeDefined();
     expect(isNavigationItemActive("/supervision/users/user-1", people!)).toBe(
       true,
@@ -102,6 +103,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "SYSTEM_ADMIN",
     ] as const) {
       expect(routeAccess(role, "/supervision/dashboard")).toBe("forbidden");
+      expect(routeAccess(role, "/supervision/research")).toBe("forbidden");
     }
   });
   it("restricts management routes to their role and has no scenario bank", () => {

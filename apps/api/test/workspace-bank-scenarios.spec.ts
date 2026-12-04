@@ -782,7 +782,7 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
     await app.close();
   });
 
-  it("deduplicates supervisor workspace and denies a second unassigned supervisor (D-09)", async () => {
+  it("scopes workspace and trainee details to the assigned supervisor (FR-027, FR-045, AT-24, AT-39)", async () => {
     const server = app.getHttpServer();
     // SupA sees 2 unique users sorted by pending-first, oldest-pending-first (internY has eval-y from Oct)
     const listA = await request(server)
@@ -791,6 +791,7 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
       .set("x-user-stage", "INTERN")
       .set("x-user-role", "SCIENTIFIC_SUPERVISOR");
     expect(listA.status).toBe(HttpStatus.OK);
+    expect(listA.body.users.every((user: object) => !("accountDetails" in user))).toBe(true);
     expect(listA.body.users.map((u: any) => u.id)).toEqual([
       internYId,
       internXId,

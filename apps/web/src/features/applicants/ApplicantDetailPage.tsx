@@ -50,9 +50,8 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
     (currentUser?.role === "PROVINCIAL_DIRECTOR" ||
       currentUser?.role === "SYSTEM_ADMIN");
   const canDecide =
-    !demoMode &&
     (currentUser?.role === "SCIENTIFIC_SUPERVISOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
+      (!demoMode && currentUser?.role === "SYSTEM_ADMIN"));
 
   const [applicant, setApplicant] = useState<ApplicantItem | null>(null);
   const [activity, setActivity] = useState<ProvincialPersonActivity | null>(null);
@@ -339,21 +338,23 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
                 شروع بررسی علمی
               </Button>
             )}
-          {canDecide && applicant.status === "IN_REVIEW" && (
+          {canDecide && applicant.status === "IN_REVIEW" &&
+            (currentUser?.role === "SYSTEM_ADMIN" ||
+              applicant.initialSupervisorId === currentUser?.id) && (
             <>
               <Button
                 variant="danger"
                 icon={<XCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("REJECTED")}
               >
-                رد پرونده (بدون ساخت کاربر)
+                رد پرونده
               </Button>
               <Button
                 variant="primary"
                 icon={<CheckCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("APPROVED")}
               >
-                تأیید علمی (ایجاد حساب کارآموز)
+                تأیید علمی
               </Button>
             </>
           )}

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 export interface BreadcrumbItem {
   label: string;
   to?: string;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }
 
 export interface PageHeaderProps {
@@ -45,6 +46,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               {crumb.to ? (
                 <Link
                   to={crumb.to}
+                  onClick={crumb.onClick}
                   className="font-semibold text-[var(--forest)] hover:underline"
                 >
                   {crumb.label}

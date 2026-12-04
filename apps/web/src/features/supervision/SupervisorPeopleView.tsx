@@ -15,7 +15,7 @@ const tabs = [
 ] as const;
 
 export function SupervisorPeopleView({ onNotify }: { onNotify: Notice }) {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const tab = params.get("tab") ?? "researchers";
   const content =
     tab === "apprentices" ? (
@@ -44,15 +44,6 @@ export function SupervisorPeopleView({ onNotify }: { onNotify: Notice }) {
           </Link>
         ))}
       </nav>
-      {tab === "apprentices" && (
-        <button
-          type="button"
-          className="atlas-cta"
-          onClick={() => setParams({ tab: "apprentices", view: "evaluations" })}
-        >
-          ارزیابی کارآموزان
-        </button>
-      )}
       {content}
     </div>
   );

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import type { SupervisorHistoryEvent, SupervisorWorkspaceUser } from "@tstaff/contracts";
+import type { SupervisorHistoryEvent, SupervisorTraineeProfile, SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
@@ -27,7 +27,7 @@ export class SupervisorWorkspaceService {
     return { users, total: users.length };
   }
 
-  async detail(supervisorId: string, userId: string, includeHistory = true): Promise<SupervisorWorkspaceUser> {
+  async detail(supervisorId: string, userId: string, includeHistory = true): Promise<SupervisorTraineeProfile> {
     if (!(await this.research.getAssignedUserIds(supervisorId)).includes(userId)) throw new UnauthorizedSupervisorError(supervisorId, userId);
     const user = await this.identity.getById(userId);
     const cases = await this.research.listAccessibleCases(supervisorId, ["SCIENTIFIC_SUPERVISOR"], userId);
@@ -49,6 +49,8 @@ export class SupervisorWorkspaceService {
       }
     }
     const history = includeHistory ? await this.loadHistory(userId, canCreateResearch, cases.map((item) => item.id)) : undefined;
+    const accountDetails = includeHistory && canCreateResearch
+      ? await this.identity.getRecordedAccountDetails(userId) : null;
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
@@ -67,6 +69,7 @@ export class SupervisorWorkspaceService {
       changeRequests,
       canCreateResearch,
       ...(history ? { history } : {}),
+      ...(accountDetails ? { accountDetails } : {}),
     };
   }
 

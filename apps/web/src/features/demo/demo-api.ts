@@ -1,7 +1,7 @@
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
 import { AccountProfileDetailsSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
-import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, type ApplicantStatus } from "@tstaff/contracts";
+import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
@@ -148,8 +148,12 @@ export async function requestDemo<T>(
   } else if (method === "GET" && path === "/documents") {
     result = getDemoPublishedDocuments();
   } else if (method === "GET" && path === "/users/study-documents") {
-    if (requireDemoSession(readDemoState()).role !== "APPRENTICE") throw new Error("منابع مطالعه فقط برای کارآموز است.");
-    result = getDemoPublishedDocuments().filter(({ currentVersion }) => currentVersion.isRequired);
+    const state = readDemoState();
+    const user = requireDemoSession(state);
+    if (user.role !== "APPRENTICE") throw new Error("منابع مطالعه فقط برای کارآموز است.");
+    const assigned = state.studyDocumentIdsByUser?.[user.id];
+    result = getDemoPublishedDocuments().filter(({ id, currentVersion }) =>
+      assigned ? assigned.includes(id) : currentVersion.isRequired);
   } else if (method === "GET" && path === "/documents/management") {
     result = getDemoManagedDocuments();
   } else if (
@@ -364,19 +368,16 @@ export async function requestDemo<T>(
       updateDemoApplicantStatus(applicantSubmitMatch[1]!, "IN_REVIEW");
       result = {};
     } else if (method === "POST" && applicantDecisionMatch) {
-      const status: ApplicantStatus | null =
-        body.decision === "APPROVED" || body.decision === "REJECTED"
-          ? body.decision
-          : null;
-      if (!status) throw new Error("تصمیم پذیرش نمونه معتبر نیست.");
+      const { decision, studyDocumentIds, reason } = ReviewApplicantDecisionDtoSchema.parse(body);
+      if (decision === "APPROVED" && (!studyDocumentIds?.length ||
+        studyDocumentIds.some((id) => !getDemoPublishedDocuments().some((document) => document.id === id)))) {
+        throw new Error("حداقل یک سند منتشرشده برای مطالعه انتخاب کنید.");
+      }
       updateDemoApplicantStatus(
         applicantDecisionMatch[1]!,
-        status,
-        typeof body.reviewerNotes === "string"
-          ? body.reviewerNotes
-          : typeof body.reason === "string"
-            ? body.reason
-            : undefined,
+        decision,
+        reason,
+        studyDocumentIds,
       );
       result = {};
     } else if (method === "POST" && applicantReopenMatch) {

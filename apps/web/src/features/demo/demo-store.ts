@@ -30,11 +30,14 @@ import {
   DEMO_PROVINCIAL_ID,
   DEMO_PUBLISHED_DOCUMENTS,
   DEMO_RESEARCH_CASES,
+  DEMO_SCIENTIFIC_CASES,
+  DEMO_SCIENTIFIC_EVALUATIONS,
   DEMO_RESOURCE_BANK,
   DEMO_SCOPES,
   DEMO_SETTINGS,
   DEMO_STAGE_SUBMISSIONS,
   DEMO_SUPERVISOR_HISTORY,
+  getDemoAdmissionHistory,
   DEMO_SUPPORT_TICKETS,
   type DemoApplicant,
 } from "./demo-seed.js";
@@ -80,6 +83,7 @@ export interface DemoState {
   sessionUserId: string | null;
   users: CurrentUser[];
   readVersions: Record<string, string[]>;
+  studyDocumentIdsByUser?: Record<string, string[]>;
   evaluations: StudyEvaluationStatus[];
   applicants: DemoApplicant[];
   archivedDocumentIds: string[];
@@ -101,11 +105,12 @@ function initialState(): DemoState {
     sessionUserId: null,
     users: DEMO_PERSONAS.map(({ user }) => ({ ...user, roles: [...(user.roles ?? [])] })),
     readVersions: {
+      ...Object.fromEntries(DEMO_SCIENTIFIC_EVALUATIONS.map(({ userId, completedDocuments }) =>
+        [userId, completedDocuments.map(({ versionId }) => versionId)])),
       "20000000-0000-4000-8000-000000000001": ["41000000-0000-4000-8000-000000000001"],
       "20000000-0000-4000-8000-000000000002": DEMO_DOCUMENT_SEEDS.map(({ versionId }) => versionId),
-      "20000000-0000-4000-8000-000000000003": [],
     },
-    evaluations: [{ ...DEMO_PENDING_EVALUATION, completedDocuments: [...DEMO_PENDING_EVALUATION.completedDocuments] }],
+    evaluations: structuredClone([DEMO_PENDING_EVALUATION, ...DEMO_SCIENTIFIC_EVALUATIONS]),
     applicants: DEMO_APPLICANTS.map((a) => ({ ...a })),
     archivedDocumentIds: [],
     researchCases: DEMO_RESEARCH_CASES.map((c) => ({ ...c, stages: c.stages.map((s) => ({ ...s })), supervisors: c.supervisors?.map((s) => ({ ...s })) })),
@@ -136,16 +141,25 @@ export function readDemoState(): DemoState {
     const parsed = JSON.parse(raw) as Partial<DemoState>;
     if (!parsed || typeof parsed !== "object" || parsed.version !== 2) return initialState();
     const seed = initialState();
+    const sampleUserIds = new Set(DEMO_SCIENTIFIC_CASES.map(({ researcherId }) => researcherId));
+    const addMissing = <T extends { id: string }>(saved: T[], samples: T[]) => [
+      ...saved, ...samples.filter(({ id }) => !saved.some((item) => item.id === id)),
+    ];
     return {
       ...seed,
       ...parsed,
-      users: Array.isArray(parsed.users) ? parsed.users.map((user) => ({
+      readVersions: { ...seed.readVersions, ...parsed.readVersions },
+      users: Array.isArray(parsed.users) ? addMissing(parsed.users.map((user) => ({
         ...user, userCode: user.userCode ?? seed.users.find(({ id }) => id === user.id)?.userCode,
-      })) : seed.users,
+      })), seed.users.filter(({ id }) => sampleUserIds.has(id))) : seed.users,
       applicants: Array.isArray(parsed.applicants)
-        ? parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item }))
+        ? addMissing(parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item })),
+          seed.applicants.filter(({ phoneNumber }) => seed.users.some((u) => sampleUserIds.has(u.id) && u.phoneNumber === phoneNumber)))
         : seed.applicants,
-      evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : seed.evaluations,
+      evaluations: Array.isArray(parsed.evaluations) ? addMissing(parsed.evaluations, DEMO_SCIENTIFIC_EVALUATIONS) : seed.evaluations,
+      sourceResources: parsed.sourceResources
+        ? addMissing(parsed.sourceResources, DEMO_CASE_RESOURCES.filter(({ researchCaseId }) => DEMO_SCIENTIFIC_CASES.some(({ id }) => id === researchCaseId)))
+        : undefined,
       researchCases: Array.isArray(parsed.researchCases) ? [
         ...parsed.researchCases.map((item) => ({
           ...item,
@@ -161,7 +175,8 @@ export function readDemoState(): DemoState {
             return hasPriorOutput ? stage : { ...stage, status: "PENDING" as const };
           }),
         })),
-        ...seed.researchCases.filter((item) => item.status === "ARCHIVED" && !parsed.researchCases!.some(({ id }) => id === item.id)),
+        ...seed.researchCases.filter((item) => (item.status === "ARCHIVED" || sampleUserIds.has(item.researcherId)) &&
+          !parsed.researchCases!.some(({ id }) => id === item.id)),
       ] : seed.researchCases,
       changeRequests: Array.isArray(parsed.changeRequests) ? parsed.changeRequests : seed.changeRequests,
       resourceBank: Array.isArray(parsed.resourceBank) ? parsed.resourceBank : seed.resourceBank,
@@ -172,7 +187,7 @@ export function readDemoState(): DemoState {
       scopes: Array.isArray(parsed.scopes) ? parsed.scopes : seed.scopes,
       provincialManagerAssignments:
         parsed.provincialManagerAssignments && typeof parsed.provincialManagerAssignments === "object"
-          ? parsed.provincialManagerAssignments
+          ? { ...seed.provincialManagerAssignments, ...parsed.provincialManagerAssignments }
           : seed.provincialManagerAssignments,
       version: 2,
     };
@@ -304,7 +319,8 @@ export function requestDemoStudyEvaluation(notes?: string): StudyEvaluationStatu
       throw new Error("پیش از درخواست ارتقا، اطلاعات حساب من را تکمیل کنید.");
     }
     const reads = new Set(state.readVersions[user.id] ?? []);
-    const required = DEMO_DOCUMENT_SEEDS.filter((d) => d.isRequired);
+    const assigned = state.studyDocumentIdsByUser?.[user.id];
+    const required = DEMO_DOCUMENT_SEEDS.filter((d) => assigned ? assigned.includes(d.documentId) : d.isRequired);
     if (required.length === 0 || required.some((d) => !reads.has(d.versionId))) {
       throw new Error("ابتدا همه نسخه‌های جاری اسناد الزامی را مطالعه کنید.");
     }
@@ -397,7 +413,11 @@ function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
       pendingStudyEvaluationId: evalRow?.id ?? null,
       changeRequests: pendingReqs,
       canCreateResearch: true,
-      history: DEMO_SUPERVISOR_HISTORY,
+      history: [
+        ...DEMO_SUPERVISOR_HISTORY.filter(({ aggregateId }) => cases.some(({ id }) => id === aggregateId)),
+        ...(applicantMatch && DEMO_SCIENTIFIC_EVALUATIONS.some(({ userId }) => userId === u.id)
+          ? getDemoAdmissionHistory(applicantMatch.id, u.id) : []),
+      ],
     };
   });
   return users.sort((a, b) => {
@@ -413,9 +433,10 @@ export function getDemoSupervisorWorkspace() {
 }
 
 export function getDemoSupervisorTraineeProfile(userId: string) {
-  const user = buildWorkspaceUsers(readDemoState()).find((u) => u.id === userId);
+  const state = readDemoState();
+  const user = buildWorkspaceUsers(state).find((u) => u.id === userId);
   if (!user) throw new Error("پروفایل کاربر در محدوده دسترسی یافت نشد.");
-  return user;
+  return { ...user, accountDetails: user.canCreateResearch ? state.accountProfiles?.[userId] ?? null : null };
 }
 
 export function getDemoTrainees() {
@@ -475,7 +496,9 @@ export function getDemoApplicants(): ApplicantItem[] {
   if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(user.role)) {
     throw new Error("فهرست پذیرش در دسترس این نقش نیست.");
   }
-  return state.applicants.map((a) => ({ ...a }));
+  return state.applicants
+    .filter((applicant) => user.role !== "SCIENTIFIC_SUPERVISOR" || applicant.initialSupervisorId === user.id)
+    .map((applicant) => ({ ...applicant }));
 }
 
 export function getDemoApplicant(id: string): ApplicantItem {
@@ -510,7 +533,7 @@ export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
   });
 }
 
-export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string): void {
+export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string, studyDocumentIds?: string[]): void {
   updateDemoState((state) => {
     const actor = requireDemoSession(state);
     const role = actor.role;
@@ -520,9 +543,14 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
     const now = new Date().toISOString();
     const target = state.applicants.find((a) => a.id === id);
     if (!target) throw new Error("پرونده نمونه پیدا نشد.");
-    if (target.age === null && (status === "APPROVED" || status === "REJECTED") &&
+    if ((status === "APPROVED" || status === "REJECTED") &&
         (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id || target.status !== "IN_REVIEW")) {
       throw new Error("فقط مدیر علمی منتسب می‌تواند دربارهٔ این معرفی تصمیم بگیرد.");
+    }
+    if (status === "IN_REVIEW" &&
+        (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id ||
+          (target.status !== "PENDING" && target.status !== "REOPEN_REQUESTED"))) {
+      throw new Error("شروع بررسی در این وضعیت فقط برای مدیر علمی منتسب مجاز است.");
     }
     const applicants = state.applicants.map((a) =>
       a.id === id ? {
@@ -557,7 +585,11 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
           },
         }
       : state.provincialManagerAssignments;
-    return { state: { ...state, users, applicants, provincialManagerAssignments }, result: undefined };
+    const studyDocumentIdsByUser = newUser && studyDocumentIds
+      ? { ...state.studyDocumentIdsByUser, [newUser.id]: studyDocumentIds }
+      : state.studyDocumentIdsByUser;
+    return { state: { ...state, users, applicants, provincialManagerAssignments,
+      ...(studyDocumentIdsByUser ? { studyDocumentIdsByUser } : {}) }, result: undefined };
   });
 }
 
@@ -608,10 +640,10 @@ export function getDemoStageSubmissions(stageId: string) {
   if (!rc || !accessibleDemoCase(state, rc.id)) throw new Error("مرحله در این حساب نمایشی قابل مشاهده نیست.");
   const seeded = (DEMO_STAGE_SUBMISSIONS[stageId] ?? []).map((item) => ({
     ...item,
-    decisions: item.status === "APPROVED" ? [{
+    decisions: item.status === "APPROVED" || item.reviewReason ? [{
       id: `${item.id}-review`,
-      decision: "APPROVED",
-      reason: "بازخورد نمونه: گزارش بررسی و تأیید شد.",
+      decision: item.reviewReason ? "REVISION_REQUIRED" : "APPROVED",
+      reason: item.reviewReason ?? "بازخورد نمونه: گزارش بررسی و تأیید شد.",
       decidedAt: new Date(Date.parse(item.submittedAt) + 3600000).toISOString(),
     }] : [],
   }));
