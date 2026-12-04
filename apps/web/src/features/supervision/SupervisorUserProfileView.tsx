@@ -1,9 +1,10 @@
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, FolderGit2, History, Lock, Plus, RotateCcw, UserRound } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, Clock, FolderGit2, History, Lock, Plus, RotateCcw, UserRound } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import type { ResearchChangeRequestDto, StageStatus, StageType, SupervisorWorkspaceUser } from "@tstaff/contracts";
+import type { ResearchChangeRequestDto, StageStatus, StageType, SupervisorTraineeProfile } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
+import { ResearchProfileStats } from "./ResearchProfileStats.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -44,7 +45,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const { userId } = useParams();
-  const [profile, setProfile] = useState<SupervisorWorkspaceUser | null>(null);
+  const [profile, setProfile] = useState<SupervisorTraineeProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [evalFeedback, setEvalFeedback] = useState("");
@@ -56,7 +57,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await apiClient.get<SupervisorWorkspaceUser>(
+      const data = await apiClient.get<SupervisorTraineeProfile>(
         `/scientific-supervisors/me/trainees/${encodeURIComponent(userId)}`,
       );
       setProfile(data);
@@ -140,17 +141,6 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
     }
   };
 
-  const pendingReviews = useMemo(() => {
-    if (!profile) return [];
-    return profile.cases.flatMap((c) =>
-      c.canReview
-        ? c.stages
-            .filter((s) => s.status === "SUBMITTED")
-            .map((s) => ({ caseItem: c, stage: s }))
-        : [],
-    );
-  }, [profile]);
-
   if (loading) return <LoadingState message="در حال بارگذاری پروفایل کاربر..." />;
   if (loadError || !profile) {
     return (
@@ -224,20 +214,35 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
             <div className="rounded-xl bg-[#EAF3FA]/55 p-3 sm:col-span-2">
               <dt className="text-xs text-[#496479]">تحصیلات و رشته</dt>
               <dd className="mt-1 font-semibold text-[#162F48]">
-                {[profile.education, profile.fieldOfStudy].filter(Boolean).join(" · ") || "ثبت نشده"}
+                {[profile.accountDetails?.education || profile.education, profile.fieldOfStudy].filter(Boolean).join(" · ") || "ثبت نشده"}
               </dd>
             </div>
+            {profile.accountDetails && [
+              ["نام", profile.accountDetails.firstName],
+              ["نام خانوادگی", profile.accountDetails.lastName],
+              ["کد ملی خوداظهاری", profile.accountDetails.reportedNationalId],
+              ["تاریخ تولد", profile.accountDetails.birthDate],
+              ["محل تولد", profile.accountDetails.birthPlace],
+              ["جنسیت", { FEMALE: "زن", MALE: "مرد", OTHER: "سایر", "": "" }[profile.accountDetails.gender]],
+              ["وضعیت تأهل", { SINGLE: "مجرد", MARRIED: "متأهل", OTHER: "سایر", "": "" }[profile.accountDetails.maritalStatus]],
+              ["تعداد فرزندان", profile.accountDetails.childrenCount],
+              ["تلفن ثابت", profile.accountDetails.landline],
+              ["نشانی", profile.accountDetails.address],
+              ["سوابق", profile.accountDetails.experience],
+              ["مهارت‌ها", profile.accountDetails.skills],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                <dt className="text-xs text-[#496479]">{label}</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#162F48]">{value === "" || value == null ? "ثبت نشده" : value}</dd>
+              </div>
+            ))}
           </dl>
         )}
       </Card>
 
       {/* 2. Pending Actions Section */}
-      {(profile.pendingStudyEvaluationId || pendingReviews.length > 0 || profile.changeRequests.length > 0) && (
+      {(profile.pendingStudyEvaluationId || profile.changeRequests.length > 0) && (
         <section className="order-first space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
-          <h2 className="flex items-center gap-2 text-base font-bold text-[#B83B2B]">
-            <AlertCircle className="h-5 w-5 text-[#B43A31]" />
-            درخواست‌های منتظر بررسی و تصمیم‌گیری
-          </h2>
 
           {profile.pendingStudyEvaluationId && (
             <Card variant="elevated" className="border-[#B43A31]/40 space-y-3">
@@ -277,27 +282,6 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
               </div>
             </Card>
           )}
-
-          {pendingReviews.map(({ caseItem, stage }) => (
-            <Card key={stage.id} variant="elevated" className="border-[#B43A31]/35 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="info" size="sm">{caseItem.code}</Badge>
-                  <Badge variant="danger" size="sm">بررسی {STAGE_LABELS[stage.stageType]}</Badge>
-                </div>
-                <p className="mt-1.5 text-sm font-bold text-[#162F48]">{caseItem.title}</p>
-                <p className="text-xs text-[#496479]">محتوای این مرحله ارسال شده و آماده بررسی مدیر علمی است.</p>
-              </div>
-              <div className="flex gap-2">
-                <Link
-                  to={`/projects/${encodeURIComponent(caseItem.id)}/stages/${stage.stageType}?researcherId=${encodeURIComponent(profile.id)}`}
-                  className="rounded-xl border border-[#087674]/25 px-3 py-2 text-xs font-semibold text-[#087674] hover:bg-[#087674]/10"
-                >
-                  مشاهده محتوا
-                </Link>
-              </div>
-            </Card>
-          ))}
 
           {profile.changeRequests.map((req) => {
             const targetCase = profile.cases.find((c) => c.id === req.researchCaseId);
@@ -368,12 +352,14 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
         </section>
       )}
 
+      <ResearchProfileStats cases={profile.cases} />
+
       {/* 3. Authorized Research Cases */}
-      <section className="order-2 space-y-3" aria-label="پژوهش‌های مجاز">
+      <section className="order-2 space-y-3" aria-label="مسئله‌پژوهی">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
             <FolderGit2 className="h-5 w-5 text-[#087674]" />
-            پژوهش‌های مجاز ({profile.cases.length})
+            مسئله‌پژوهی ({profile.cases.length})
           </h2>
           {profile.canCreateResearch && profile.stage === "INTERN" && (
             <Link

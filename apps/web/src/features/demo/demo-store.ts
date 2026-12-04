@@ -433,9 +433,10 @@ export function getDemoSupervisorWorkspace() {
 }
 
 export function getDemoSupervisorTraineeProfile(userId: string) {
-  const user = buildWorkspaceUsers(readDemoState()).find((u) => u.id === userId);
+  const state = readDemoState();
+  const user = buildWorkspaceUsers(state).find((u) => u.id === userId);
   if (!user) throw new Error("پروفایل کاربر در محدوده دسترسی یافت نشد.");
-  return user;
+  return { ...user, accountDetails: user.canCreateResearch ? state.accountProfiles?.[userId] ?? null : null };
 }
 
 export function getDemoTrainees() {

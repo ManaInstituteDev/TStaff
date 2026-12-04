@@ -7,6 +7,7 @@ import { SupervisorUserProfileView } from "../../features/supervision/Supervisor
 import { StudyEvaluationsView } from "../../features/supervision/StudyEvaluationsView.js";
 import { ScientificSupervisorDashboard } from "../../features/supervision/ScientificSupervisorDashboard.js";
 import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
+import { SupervisorResearchDirectory } from "../../features/supervision/SupervisorResearchDirectory.js";
 
 interface ScientificSupervisorPortalProps {
   onNotify: (
@@ -20,6 +21,10 @@ export const ScientificSupervisorPortal: React.FC<
   ScientificSupervisorPortalProps
 > = ({ onNotify }) => {
   const { pathname } = useLocation();
+
+  if (/^\/supervision\/research\/?$/.test(pathname)) {
+    return <SupervisorResearchDirectory />;
+  }
 
   if (/^\/supervision\/users\/[^/]+\/?$/.test(pathname)) {
     return <SupervisorUserProfileView onNotify={onNotify} />;

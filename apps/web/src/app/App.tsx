@@ -270,6 +270,7 @@ const paths = [
   "/projects/:caseId/resources/:resourceId",
   "/supervision/users",
   "/supervision/dashboard",
+  "/supervision/research",
   "/supervision/people",
   "/supervision/users/:userId",
   "/supervision/evaluations",

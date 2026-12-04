@@ -209,6 +209,10 @@ export class IdentityService {
     return this.userRepo.getAccountProfile(userId);
   }
 
+  async getRecordedAccountDetails(userId: string) {
+    return (await this.userRepo.getAccountProfile?.(userId)) ?? null;
+  }
+
   async updateAccountProfile(userId: string, details: import("@tstaff/contracts").AccountProfileDetails) {
     if (!this.userRepo.updateAccountProfile) throw new Error("پروفایل در دسترس نیست.");
     await this.userRepo.updateAccountProfile(userId, details);
