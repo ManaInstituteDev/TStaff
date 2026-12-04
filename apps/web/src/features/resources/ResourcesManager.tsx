@@ -1,6 +1,6 @@
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Building2, FileCheck2, Mic, Plus, UserRound } from "lucide-react";
 import { IRAN_PROVINCES, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
@@ -338,7 +338,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     if (!selectedResource?.interview?.id || !reportFile) return;
     setBusy(true);
     try {
-      const uploaded = isDemoMode() ? { id: crypto.randomUUID(), scanStatus: "AVAILABLE" as const, size: reportFile.size, originalName: reportFile.name } :
+      const demoFileId = isDemoMode() ? crypto.randomUUID() : null;
+      if (demoFileId) {
+        const cache = await caches.open("tstaff-demo-source-reports");
+        await cache.put(`/demo-source-files/${demoFileId}`, new Response(reportFile));
+      }
+      const uploaded = demoFileId ? { id: demoFileId, scanStatus: "AVAILABLE" as const, size: reportFile.size, originalName: reportFile.name } :
         uploadedFile?.scanStatus === "QUARANTINED"
           ? await apiClient.post<UploadedFile>(`/files/${uploadedFile.id}/rescan`)
           : await apiClient.upload<UploadedFile>("/files", reportFile);
@@ -364,29 +369,35 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     }
   };
 
+  const currentReport = selectedResource?.interview?.hasReport ? selectedResource.interview.latestReport : null;
+  const withdrawReport = async () => {
+    if (!selectedResource?.interview || !currentReport || busy) return;
+    setBusy(true);
+    try {
+      await apiClient.post(`/interviews/${encodeURIComponent(selectedResource.interview.id)}/reports/withdraw`, {
+        expectedVersion: currentReport.version,
+      });
+      await loadResources();
+      onNotify("success", "فایل از گزارش جاری برداشته شد");
+    } catch (error) {
+      onNotify("error", "برداشتن فایل انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally { setBusy(false); }
+  };
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {wizardOpen && (
-          <button type="button" onClick={() => navigate(sourcePath)} className="text-xs font-semibold text-[#087674] hover:underline">
-            بازگشت به فهرست منابع
-          </button>
-        )}
-        <div className="flex flex-wrap gap-2">
+      {!wizardOpen && <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" disabled={!canEditStage || loading || resources.length === 0 || resources.some((resource) => !resource.interview?.hasReport) || busy} onClick={() => void submitSources()}>
             اتمام منابع و ارسال برای تأیید
           </Button>
           <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canEditStage && !canAddApproved} onClick={startNew}>
             افزودن منبع
           </Button>
-        </div>
-      </div>
+        </div>}
 
-      {!canEdit && stageStatus !== "APPROVED" && (
+      {!canEdit && stageStatus !== "APPROVED" && stageStatus !== "SUBMITTED" && (
         <div className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-xs text-[#496479]">
-          {stageStatus === "SUBMITTED"
-            ? "منابع برای بررسی ارسال شده و در کارتابل مدیر علمی قرار دارد."
-            : "این مرحله فعلاً فقط برای مشاهده در دسترس است."}
+          این مرحله فعلاً فقط برای مشاهده در دسترس است.
         </div>
       )}
 
@@ -486,9 +497,6 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       {wizardOpen && (
         <Card variant="elevated" className="space-y-4" onChange={() => setDirty(true)}>
           <div>
-            <Link to={sourcePath} className="mb-2 inline-block text-xs font-semibold text-[#087674] underline">
-              بازگشت به منابع پژوهش
-            </Link>
             <h4 className="text-lg font-bold text-[#162F48]">{selectedResource?.title ?? "ثبت منبع پژوهشی"}</h4>
             <p className="mt-1 text-xs text-[#496479]">
               {steps[wizardStep - 1]} · گام {wizardStep} از ۴
@@ -577,7 +585,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 </select>
               </label>
               <Input label="شهرستان" value={county} onChange={(event) => setCounty(event.target.value)} />
-              <Input label="راه ارتباطی" value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} />
+              <Input label="شماره تلفن" type="tel" value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} />
               <label className="block text-xs font-medium text-[#162F48] md:col-span-2">
                 توضیحات فرد
                 <textarea
@@ -649,10 +657,15 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
 
           {wizardStep === 4 && canEdit && (
             <form onSubmit={uploadReport} className="space-y-3 text-right">
-              {selectedResource?.interview?.hasReport && (
-                <p className="text-xs font-semibold text-[#B83B2B]">
-                  نسخه {selectedResource.interview.latestReport?.version} قبلاً ثبت شده است؛ فایل جدید به‌عنوان نسخه بعدی نگهداری می‌شود.
-                </p>
+              {currentReport && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">
+                  <span>{currentReport.title} · نسخه {currentReport.version}</span>
+                  {currentReport.storedObjectId && <Button type="button" size="sm" variant="secondary" onClick={() => {
+                    void apiClient.download(`/files/${currentReport.storedObjectId}/download`, currentReport.title)
+                      .catch(() => onNotify("error", "دریافت فایل انجام نشد"));
+                  }}>دریافت فایل</Button>}
+                  <Button type="button" variant="danger" size="sm" loading={busy} onClick={() => void withdrawReport()}>برداشتن فایل از گزارش جاری</Button>
+                </div>
               )}
               <p className="text-xs text-[#496479]">
                 گزارش مکتوب با محدودیت ۲۵ مگابایت و صرفاً در قالب پی‌دی‌اف یا ورد پذیرفته می‌شود. فایل تا تأیید اسکن در دسترس دانلود نیست.

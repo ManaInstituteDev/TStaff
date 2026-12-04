@@ -1,4 +1,4 @@
-import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema } from "@tstaff/contracts";
+import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
 import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
 import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
@@ -28,7 +28,7 @@ function initialHistory(caseId: string) {
 
 export function demoSources(method: string, path: string, body: unknown) {
   const sources = path.match(/^\/research-cases\/([^/]+)\/(resources(?:\/complete)?|sources-history)$/);
-  const resourceRoute = path.match(/^\/(resources|interviews)\/([^/]+)(?:\/(organization|interview|reports))?$/);
+  const resourceRoute = path.match(/^\/(resources|interviews)\/([^/]+)(?:\/(organization|interview|reports(?:\/withdraw)?))?$/);
   if (sources?.[2] === "sources-history" && method === "GET") {
     getDemoResearchCase(sources[1]!);
     return { value: readDemoState().sourceHistory?.[sources[1]!] ?? initialHistory(sources[1]!) };
@@ -93,9 +93,16 @@ export function demoSources(method: string, path: string, body: unknown) {
     } else if (existing.interview && resourceRoute?.[1] === "interviews") {
       const interview = existing.interview;
       if (resourceRoute[3] === "reports") {
-        const { title } = CreateInterviewReportDtoSchema.parse(body);
+        const { title, fileId } = CreateInterviewReportDtoSchema.parse(body);
         const version = (interview.reportsCount ?? 0) + 1;
-        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version } } };
+        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version, storedObjectId: fileId } } };
+      } else if (resourceRoute[3] === "reports/withdraw") {
+        const { expectedVersion } = WithdrawInterviewReportDtoSchema.parse(body);
+        const current = interview.latestReport;
+        if (!interview.hasReport || !current || current.version !== expectedVersion) throw new Error("نسخهٔ جاری گزارش تغییر کرده است.");
+        const version = expectedVersion + 1;
+        updated = { ...existing, interview: { ...interview, hasReport: false, reportsCount: version,
+          latestReport: { id: crypto.randomUUID(), title: current.title, version } } };
       } else {
         const data = UpdateInterviewDtoSchema.parse(body);
         const edited = { ...interview, ...data, conductedAt: data.conductedAt ? new Date(data.conductedAt).toISOString() : interview.conductedAt };
@@ -105,7 +112,11 @@ export function demoSources(method: string, path: string, body: unknown) {
     } else {
       updated = { ...existing, ...UpdateResourceDtoSchema.parse(body) };
     }
-    return { state: { ...state, sourceResources: resources.map((item) => item.id === updated.id ? updated : item) }, result: result ?? updated };
+    const previous = existing.interview?.latestReport;
+    return { state: { ...state, sourceResources: resources.map((item) => item.id === updated.id ? updated : item),
+      ...(previous && updated.interview?.latestReport?.id !== previous.id
+        ? { sourceReportHistory: { ...state.sourceReportHistory, [existing.id]: [...(state.sourceReportHistory?.[existing.id] ?? []), previous] } }
+        : {}) }, result: result ?? updated };
   });
   return { value };
 }

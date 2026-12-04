@@ -404,10 +404,22 @@ export async function downloadDemo(
   const path = pathname(endpoint);
   const sample = path.match(/^\/stages\/([^/]+)\/submissions\/([^/]+)\/sample-download$/);
   const scenario = path.match(/^\/scenarios\/([^/]+)\/file$/);
+  const sourceFile = path.match(/^\/files\/([^/]+)\/download$/);
   let file: Blob;
   if (scenario) {
     const version = new URLSearchParams(endpoint.split("?")[1]).get("version");
     file = await getDemoScenarioAttachment(scenario[1]!, version === null ? undefined : Number(version));
+  } else if (sourceFile) {
+    const state = readDemoState();
+    const id = sourceFile[1];
+    const resource = state.sourceResources?.find((item) =>
+      item.interview?.latestReport?.storedObjectId === id ||
+      state.sourceReportHistory?.[item.id]?.some((report) => report.storedObjectId === id));
+    if (!resource) throw new Error("فایل گزارش یافت نشد.");
+    getDemoResearchCase(resource.researchCaseId);
+    const response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
+    if (!response) throw new Error("فایل گزارش در دسترس نیست.");
+    file = await response.blob();
   } else if (sample) {
     const item = getDemoStageSubmissions(sample[1]!).find(({ id }) => id === sample[2]);
     if (!item) throw new Error("متن نمونه پیدا نشد.");

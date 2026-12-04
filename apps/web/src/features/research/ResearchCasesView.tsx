@@ -209,6 +209,30 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     }
   };
 
+  const stageNavigation = selectedCase ? (
+        <Card variant="default" padding={selectedStage ? "sm" : "md"}>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {stages.map(({ type, label }) => {
+              const stage = selectedCase.stages.find((item) => item.stageType === type);
+              if (!stage) return null;
+              const tileStyle = stageAppearance[stage.status].tile;
+              return (
+                <button
+                  type="button"
+                  key={stage.id} aria-current={selectedStage?.id === stage.id ? "page" : undefined}
+                  onClick={() => navigate(`/projects/${selectedCase.id}/stages/${stage.stageType}${context}`)}
+                  className={`rounded-xl border ${selectedStage ? "p-2" : "p-4"} text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
+                >
+                  <div className="text-xs font-bold text-[#162F48]">{label}</div>
+                  <div className="mt-2 text-xs font-medium text-[#496479]">{statusLabel[stage.status]}</div>
+                </button>
+              );
+            })}
+          </div>
+
+        </Card>
+  ) : null;
+
   if (selectedCase && selectedStage) {
     const canEdit =
       (!demoMode || selectedStage.stageType === "SOURCES") &&
@@ -235,6 +259,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           }
         />
 
+        {stageNavigation}
         {selectedStage.stageType === "SOURCES" && (
           <ResourcesManager
             caseId={selectedCase.id}
@@ -248,6 +273,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         )}
         {(selectedStage.stageType === "EXPLANATION" || selectedStage.stageType === "PRESCRIPTION") && (
           <StageSubmissionWorkspace
+            key={selectedStage.id}
             stageStatus={selectedStage.status}
             caseVersion={selectedCase.version}
             stageId={selectedStage.id}
@@ -329,27 +355,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           }
         />
 
-        <Card variant="default" className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {stages.map(({ type, label }) => {
-              const stage = selectedCase.stages.find((item) => item.stageType === type);
-              if (!stage) return null;
-              const tileStyle = stageAppearance[stage.status].tile;
-              return (
-                <button
-                  type="button"
-                  key={stage.id}
-                  onClick={() => navigate(`/projects/${selectedCase.id}/stages/${stage.stageType}${context}`)}
-                  className={`rounded-xl border p-4 text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
-                >
-                  <div className="text-xs font-bold text-[#162F48]">{label}</div>
-                  <div className="mt-2 text-xs font-medium text-[#496479]">{statusLabel[stage.status]}</div>
-                </button>
-              );
-            })}
-          </div>
-
-        </Card>
+        {stageNavigation}
 
         {selectedCase.researcherId === currentUser?.id &&
           !demoMode &&
@@ -633,6 +639,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                   <li key={item.id} className="min-w-0">
                     <Link to={casePath(item.id)} className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]">
                       <h4 className="break-words font-bold">{item.title}</h4>
+                      {item.createdAt && <p className="text-xs text-[var(--muted)]">تاریخ تخصیص · <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString("fa-IR")}</time></p>}
                       {current && label && (
                         <p className="text-sm text-[var(--muted)]">
                           {label} <strong aria-hidden="true">•</strong> {statusLabel[current.status]}
@@ -659,19 +666,16 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                 <tr>
                   <th scope="col">عنوان پژوهش</th>
                   <th scope="col">مرحله</th>
-                  <th scope="col">پیشرفت</th>
-                  <th scope="col">وضعیت</th>
-                  <th scope="col">پرونده</th>
+                  <th scope="col">تاریخ تخصیص</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {filteredCases.map(({ item, state }) => {
+                {filteredCases.map(({ item }) => {
                   const currentStage = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
                     ?? item.stages.find(({ status }) => status === "PENDING")
                     ?? item.stages.at(-1);
                   const stage = stages.find(({ type }) => type === currentStage?.stageType);
                   const href = casePath(item.id);
-                  const approved = item.stages.filter(({ status }) => status === "APPROVED").length;
                   return (
                     <tr key={item.id} role="row">
                       <th scope="row" role="rowheader">
@@ -687,9 +691,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                         {stage?.label ?? "—"}
                         {currentStage && <span className="block text-xs text-[var(--muted)]">{statusLabel[currentStage.status]}</span>}
                       </td>
-                      <td role="cell" data-label="پیشرفت">{approved.toLocaleString("fa-IR")} از {item.stages.length.toLocaleString("fa-IR")} مرحله</td>
-                      <td role="cell" data-label="وضعیت"><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></td>
-                      <td role="cell"><Link to={href} className="text-xs font-semibold hover:underline">مشاهدهٔ مراحل</Link></td>
+                      <td role="cell" data-label="تاریخ تخصیص">{item.createdAt ? <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString("fa-IR")}</time> : "—"}</td>
                     </tr>
                   );
                 })}

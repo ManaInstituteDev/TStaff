@@ -120,8 +120,6 @@ export const StageSubmissionWorkspace: React.FC<{
 
   const ordered = [...items].sort((a, b) => b.version - a.version);
   const latest = ordered[0];
-  const feedback = ordered.flatMap((item) => item.decisions ?? [])
-    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))[0];
   const statuses: Record<string, string> = {
     APPROVED: "تأییدشده", SUBMITTED: "در انتظار بازبینی", UNDER_REVIEW: "در انتظار بررسی",
     REVISION_REQUIRED: "برگشت برای اصلاح", REVISION_REQUESTED: "نیازمند بررسی",
@@ -149,16 +147,38 @@ export const StageSubmissionWorkspace: React.FC<{
       {loading ? <LoadingState message="در حال دریافت ارسال‌ها..." /> : latest ? (
         <Card variant="default" className="space-y-3">
           <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <h2 className="font-bold">آخرین ارسال</h2>
+            <h2 className="font-bold">تاریخچه ارسال و بررسی</h2>
             <strong>{statuses[stageStatus] ?? "نامشخص"}</strong>
           </div>
+          <p className="text-sm">آخرین ارسال · {new Date(latest.submittedAt).toLocaleString("fa-IR")}</p>
           <div><h3 className="font-bold">ملاحظات کارورز</h3><p className="whitespace-pre-wrap">{latest.content}</p></div>
           {submissionFile(latest)}
           <div className="border-t pt-3">
-            <h3 className="font-bold">آخرین بازخورد مدیر علمی</h3>
-            <p className="whitespace-pre-wrap text-sm">{feedback?.reason ?? "هنوز بازخوردی ثبت نشده است."}</p>
-            {decisionFile(feedback?.feedbackFileId)}
+            <h3 className="font-bold">بازخورد مدیر علمی</h3>
+            {latest.decisions?.length ? [...latest.decisions].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt)).map((entry) => (
+              <div key={entry.id} className="space-y-1 py-1 text-sm">
+                <p>{statuses[entry.decision] ?? "بررسی"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
+                <p className="whitespace-pre-wrap">{entry.reason}</p>
+                {decisionFile(entry.feedbackFileId)}
+              </div>
+            )) : <p className="text-sm">هنوز بازخوردی ثبت نشده است.</p>}
           </div>
+          <ol className="space-y-3">
+            {ordered.slice(1).map((item) => (
+              <li key={item.id} className="space-y-2 border-t pt-3 text-sm">
+                <p>ارسال کارورز · {new Date(item.submittedAt).toLocaleString("fa-IR")}</p>
+                <p className="whitespace-pre-wrap">{item.content}</p>
+                {submissionFile(item)}
+                {[...(item.decisions ?? [])].reverse().map((entry) => (
+                  <div key={entry.id} className="rounded-xl bg-[#EAF3FA]/60 p-3">
+                    <p className="font-semibold">{statuses[entry.decision] ?? "بررسی"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
+                    <p className="whitespace-pre-wrap">{entry.reason}</p>
+                    {decisionFile(entry.feedbackFileId)}
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
         </Card>
       ) : <EmptyState title="هنوز گزارشی در این مرحله ثبت نشده است" />}
 
@@ -204,28 +224,6 @@ export const StageSubmissionWorkspace: React.FC<{
               </Button>
             </div>
           </form>
-        </Card>
-      )}
-
-      {!loading && ordered.length > 0 && (
-        <Card variant="default" className="space-y-3">
-          <h2 className="font-bold">تاریخچه ارسال و بررسی</h2>
-          <ol className="space-y-3">
-            {ordered.map((item) => (
-              <li key={item.id} className="space-y-2 border-t pt-3 text-sm">
-                <p>ارسال کارورز · {new Date(item.submittedAt).toLocaleString("fa-IR")}</p>
-                {item.id !== latest?.id && <p className="whitespace-pre-wrap">{item.content}</p>}
-                {submissionFile(item)}
-                {[...(item.decisions ?? [])].reverse().map((entry) => (
-                  <div key={entry.id} className="rounded-xl bg-[#EAF3FA]/60 p-3">
-                    <p className="font-semibold">{statuses[entry.decision] ?? "بررسی"} · {new Date(entry.decidedAt).toLocaleString("fa-IR")}</p>
-                    <p className="whitespace-pre-wrap">{entry.reason}</p>
-                    {decisionFile(entry.feedbackFileId)}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ol>
         </Card>
       )}
     </div>

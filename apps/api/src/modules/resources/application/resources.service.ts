@@ -204,6 +204,18 @@ export class ResourcesService {
     return this.resourceRepo.findReportsByInterviewId(interviewId);
   }
 
+  async withdrawReport(interviewId: string, expectedVersion: number, authorId: string): Promise<boolean> {
+    const report = (await this.getReportsByInterviewId(interviewId)).at(-1)?.toJSON();
+    if (!report || report.version !== expectedVersion || !report.storedObjectId) return false;
+    const now = new Date();
+    await this.resourceRepo.createReport(InterviewReport.reconstruct({
+      id: crypto.randomUUID(), interviewId, authorId, version: report.version + 1,
+      title: report.title, content: report.content, storedObjectId: null,
+      status: "DRAFT", createdAt: now, updatedAt: now,
+    }));
+    return true;
+  }
+
   async getInterviewByResourceId(
     resourceId: string,
   ): Promise<Interview | null> {
@@ -240,10 +252,8 @@ export class ResourcesService {
       const reports = await this.resourceRepo.findReportsByInterviewId(
         interview.id,
       );
-      const hasScannedReport = await Promise.all(reports.map(async (report) => {
-        const storedObjectId = report.toJSON().storedObjectId;
-        return !!storedObjectId && this.files.isAvailable(storedObjectId);
-      })).then((results) => results.some(Boolean));
+      const currentFileId = reports.at(-1)?.toJSON().storedObjectId;
+      const hasScannedReport = currentFileId && await this.files.isAvailable(currentFileId);
       if (!hasScannedReport) {
         missingDetails.push(
           `مصاحبه برای منبع «${res.title}» فاقد گزارش مکتوبِ اسکن‌شده است`,

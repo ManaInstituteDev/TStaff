@@ -77,6 +77,7 @@ export interface DemoState {
     id: string; version: number; content: string; status: string; submittedAt: string; fileName: string;
   }[]>;
   sourceResources?: ResourceItem[];
+  sourceReportHistory?: Record<string, NonNullable<NonNullable<ResourceItem["interview"]>["latestReport"]>[]>;
   sourceHistory?: Record<string, { id: string; action: string; occurredAt: string; decision?: string; notes?: string }[]>;
   accountProfiles?: Record<string, AccountProfileDetails>;
   version: 2;
