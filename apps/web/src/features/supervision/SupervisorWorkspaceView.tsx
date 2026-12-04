@@ -3,11 +3,9 @@ import { ChevronLeft, ChevronRight, FolderGit2, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
-import { ActionList } from "../../shared/ui/ActionList.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import {
   EmptyState,
   ErrorState,
@@ -224,12 +222,6 @@ export const SupervisorWorkspaceView: React.FC<{
       `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => `${project.title} ${project.code}`).join(" ")}`.toLowerCase();
     return searchable.includes(needle);
   });
-  const title =
-    stageFilter === "APPRENTICE"
-      ? "کارآموزان"
-      : stageFilter === "INTERN"
-        ? "پژوهشگران"
-        : "کارتابل افراد";
   const showResults = !loading && !loadError && filtered.length > 0;
   const pageCount = Math.max(1, Math.ceil(filtered.length / workspacePageSize));
   const requestedPage = Number(searchParams.get("page"));
@@ -238,33 +230,9 @@ export const SupervisorWorkspaceView: React.FC<{
 
   return (
     <div className="space-y-3">
-      {!stageFilter && !loading && !loadError && (
-        <div className="atlas-grid">
-          <ActionList
-            title="افراد نیازمند اقدام"
-            empty="همه درخواست‌های کارتابل شما رسیدگی شده‌اند."
-            items={pendingUsers.slice(0, 5).map((u) => ({
-              to: "/supervision/users/" + encodeURIComponent(u.id),
-              title: u.fullName,
-              detail: u.pendingCount.toLocaleString("fa-IR") + " درخواست",
-            }))}
-          />
-          <MetricStrip
-            label="خلاصه کارتابل"
-            items={[
-              { label: "افراد تحت هدایت", value: scopedUsers.length },
-              {
-                label: "نیازمند اقدام",
-                value: pendingUsers.length,
-                tone: "warning",
-              },
-            ]}
-          />
-        </div>
-      )}
       <Card variant="default" padding="sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={`text-lg font-bold ${stageFilter ? "max-[899px]:sr-only" : "max-[899px]:basis-full"}`}>{title}</h1>
+          <h1 className={stageFilter ? "text-lg font-bold max-[899px]:sr-only" : "sr-only"}>{stageFilter === "APPRENTICE" ? "کارآموزان" : stageFilter === "INTERN" ? "پژوهشگران" : "کارتابل افراد"}</h1>
           <div className="relative flex-1 max-[899px]:basis-full">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
