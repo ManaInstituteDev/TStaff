@@ -357,6 +357,7 @@ export const DEMO_APPLICANTS: DemoApplicant[] = [
     "APPROVED",
     "0000000001",
     "حساب نمونه کارآموز پس از تأیید علمی فعال شده است.",
+    { initialSupervisorId: DEMO_SUPERVISOR_ID },
   ),
   applicant(
     "60000000-0000-4000-8000-000000000002",

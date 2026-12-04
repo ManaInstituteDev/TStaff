@@ -26,6 +26,10 @@ describe("Demo Mode Store & Contract Parity", () => {
     const workspace = () => requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
     const applicantId = "60000000-0000-4000-8000-000000000002";
     await login("scientific-supervisor");
+    const assigned = await requestDemo<Array<{ id: string; initialSupervisorId: string | null }>>("/applicants");
+    expect(assigned.map(({ id }) => id)).toContain(applicantId);
+    expect(assigned.every(({ initialSupervisorId }) => initialSupervisorId === "10000000-0000-4000-8000-000000000001")).toBe(true);
+    await expect(requestDemo("/applicants/60000000-0000-4000-8000-000000000003")).rejects.toThrow();
     const [document] = await requestDemo<Array<{ id: string }>>("/documents");
     const approve = () => requestDemo(`/applicants/${applicantId}/decisions`, {
       method: "POST", body: JSON.stringify({ decision: "APPROVED", studyDocumentIds: [document!.id] }),

@@ -199,18 +199,25 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                     {document.currentVersion?.fileName ?? document.versions[0]?.fileName}
                   </p>
                 </div>
-                {!demoMode && !document.archivedAt && (
+                {!document.archivedAt && (
                   <div className="flex flex-wrap gap-2">
                     {document.currentVersion && (
                       <Button
                         variant="secondary"
                         size="sm"
+                        aria-label={`دریافت ${document.currentVersion.title}`}
                         icon={<Download className="h-3.5 w-3.5" />}
-                        onClick={() => void apiClient.download(`/documents/${document.id}/download`, document.currentVersion!.fileName)}
+                        onClick={() => {
+                          const fileName = document.currentVersion?.fileName;
+                          if (!fileName) return;
+                          void apiClient.download(`/documents/${encodeURIComponent(document.id)}/download`, fileName)
+                            .catch((error: unknown) => onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined));
+                        }}
                       >
-                        دریافت جاری
+                        دریافت فایل
                       </Button>
                     )}
+                    {!demoMode && <>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -228,6 +235,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                     <Button variant="ghost" size="sm" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => void archiveDocument(document.id)} loading={isBusy}>
                       بایگانی
                     </Button>
+                    </>}
                   </div>
                 )}
               </div>

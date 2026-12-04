@@ -496,7 +496,9 @@ export function getDemoApplicants(): ApplicantItem[] {
   if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(user.role)) {
     throw new Error("فهرست پذیرش در دسترس این نقش نیست.");
   }
-  return state.applicants.map((a) => ({ ...a }));
+  return state.applicants
+    .filter((applicant) => user.role !== "SCIENTIFIC_SUPERVISOR" || applicant.initialSupervisorId === user.id)
+    .map((applicant) => ({ ...applicant }));
 }
 
 export function getDemoApplicant(id: string): ApplicantItem {
