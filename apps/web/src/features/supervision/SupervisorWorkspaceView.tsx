@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, FolderGit2, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderGit2, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
@@ -27,9 +27,12 @@ function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
 }
 
-export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[] }) {
+export function WorkspaceUserCards({ users, mobileOnly = true }: {
+  users: SupervisorWorkspaceUser[];
+  mobileOnly?: boolean;
+}) {
   return (
-    <ul className="space-y-3 min-[900px]:hidden">
+    <ul className={mobileOnly ? "space-y-3 min-[900px]:hidden" : "grid gap-3 sm:grid-cols-2"}>
       {users.map((user) => (
         <li key={user.id}>
           <Link
@@ -52,6 +55,38 @@ export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[]
         </li>
       ))}
     </ul>
+  );
+}
+
+const workspacePageSize = 10;
+
+function WorkspacePagination({ page, total, onPageChange }: {
+  page: number;
+  total: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pages = [...new Set([1, page - 1, page, page + 1, total])]
+    .filter((number) => number >= 1 && number <= total).sort((a, b) => a - b);
+  const buttonClass = "inline-flex h-9 min-w-8 items-center justify-center rounded-full text-sm font-semibold disabled:opacity-40";
+  return (
+    <nav aria-label="صفحه‌بندی کارتابل افراد" className="flex flex-wrap items-center justify-center gap-1">
+      <button type="button" aria-label="صفحهٔ قبل" disabled={page === 1} className={buttonClass} onClick={() => onPageChange(page - 1)}>
+        <ChevronRight size={17} aria-hidden="true" />
+      </button>
+      {pages.map((number, index) => (
+        <React.Fragment key={number}>
+          {index > 0 && number - pages[index - 1]! > 1 && <span aria-hidden="true">…</span>}
+          <button type="button" aria-label={`صفحهٔ ${dashboardNumber.format(number)}`} aria-current={page === number ? "page" : undefined}
+            className={`${buttonClass} ${page === number ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
+            onClick={() => onPageChange(number)}>
+            {dashboardNumber.format(number)}
+          </button>
+        </React.Fragment>
+      ))}
+      <button type="button" aria-label="صفحهٔ بعد" disabled={page === total} className={buttonClass} onClick={() => onPageChange(page + 1)}>
+        <ChevronLeft size={17} aria-hidden="true" />
+      </button>
+    </nav>
   );
 }
 
@@ -170,6 +205,7 @@ export const SupervisorWorkspaceView: React.FC<{
 
   const setFilterQuery = (nextQ: string, nextPendingOnly: boolean) => {
     const next = new URLSearchParams(searchParams);
+    if (!stageFilter) next.delete("page");
     if (nextQ.trim()) next.set("q", nextQ);
     else next.delete("q");
     if (nextPendingOnly) next.set("pending", "1");
@@ -195,6 +231,10 @@ export const SupervisorWorkspaceView: React.FC<{
         ? "پژوهشگران"
         : "کارتابل افراد";
   const showResults = !loading && !loadError && filtered.length > 0;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / workspacePageSize));
+  const requestedPage = Number(searchParams.get("page"));
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
+  const pageUsers = filtered.slice((page - 1) * workspacePageSize, page * workspacePageSize);
 
   return (
     <div className="space-y-3">
@@ -224,8 +264,8 @@ export const SupervisorWorkspaceView: React.FC<{
       )}
       <Card variant="default" padding="sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={`text-lg font-bold ${stageFilter ? "max-[899px]:sr-only" : ""}`}>{title}</h1>
-          <div className={`relative flex-1 ${stageFilter ? "max-[899px]:basis-full" : ""}`}>
+          <h1 className={`text-lg font-bold ${stageFilter ? "max-[899px]:sr-only" : "max-[899px]:basis-full"}`}>{title}</h1>
+          <div className="relative flex-1 max-[899px]:basis-full">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
@@ -270,7 +310,7 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
           </div>
         </div>
-        <div className={`mt-3 border-t border-[var(--line)] pt-1 ${stageFilter && showResults ? "hidden min-[900px]:block" : ""}`}>
+        <div className={`mt-3 border-t border-[var(--line)] pt-1 ${showResults ? (stageFilter ? "hidden min-[900px]:block" : "hidden") : ""}`}>
           {loading ? (
             <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
           ) : loadError ? (
@@ -301,6 +341,17 @@ export const SupervisorWorkspaceView: React.FC<{
         </div>
       </Card>
       {stageFilter && showResults && <WorkspaceUserCards users={filtered} />}
+      {!stageFilter && showResults && (
+        <>
+          <WorkspaceUserCards users={pageUsers} mobileOnly={false} />
+          {pageCount > 1 && <WorkspacePagination page={page} total={pageCount} onPageChange={(nextPage) => {
+            const next = new URLSearchParams(searchParams);
+            if (nextPage === 1) next.delete("page");
+            else next.set("page", String(nextPage));
+            setSearchParams(next);
+          }} />}
+        </>
+      )}
     </div>
   );
 };
