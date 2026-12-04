@@ -15,6 +15,7 @@ import {
 } from "../../shared/ui/StateFeedback.js";
 import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { PendingActionDot } from "./PendingActionDot.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -24,15 +25,6 @@ type Notice = (
 
 function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
-}
-
-function PendingActionDot() {
-  return (
-    <>
-      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#B86223]" />
-      <span className="sr-only">نیازمند اقدام</span>
-    </>
-  );
 }
 
 export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[] }) {

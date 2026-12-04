@@ -5,6 +5,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { Card } from "../../shared/ui/Card.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { PendingActionDot } from "./PendingActionDot.js";
 
 export function SupervisorResearchDirectory() {
   const [users, setUsers] = useState<SupervisorWorkspaceUser[] | null>(null);
@@ -46,14 +47,20 @@ export function SupervisorResearchDirectory() {
         !users ? <LoadingState message="در حال بارگذاری پرونده‌ها…" /> :
         rows.length === 0 ? <EmptyState title="پرونده‌ای یافت نشد" /> :
         <ul className="space-y-2">
-          {rows.map(({ user, item }) => (
-            <li key={item.id}>
-              <Link className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 hover:underline" to={`/projects/${encodeURIComponent(item.id)}?researcherId=${encodeURIComponent(user.id)}`}>
-                <span><strong className="block">{item.title}</strong><span className="text-sm text-[var(--muted)]">{user.fullName} · <bdi>{item.code}</bdi></span></span>
-                <span className="text-sm">{item.status === "ARCHIVED" ? "آرشیوشده" : item.status === "SUSPENDED" ? "تعلیق‌شده" : "جاری"}</span>
-              </Link>
-            </li>
-          ))}
+          {rows.map(({ user, item }) => {
+            const needsAction = item.canReview && item.status !== "ARCHIVED" && (
+              item.stages.some(({ status }) => status === "SUBMITTED") ||
+              user.changeRequests.some(({ researchCaseId, status }) => researchCaseId === item.id && status === "PENDING")
+            );
+            return (
+              <li key={item.id}>
+                <Link className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 hover:underline" to={`/projects/${encodeURIComponent(item.id)}?researcherId=${encodeURIComponent(user.id)}`}>
+                  <span><strong className="flex items-center gap-2">{item.title}{needsAction && <PendingActionDot />}</strong><span className="text-sm text-[var(--muted)]">{user.fullName} · <bdi>{item.code}</bdi></span></span>
+                  <span className="text-sm">{item.status === "ARCHIVED" ? "آرشیوشده" : item.status === "SUSPENDED" ? "تعلیق‌شده" : "جاری"}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>}
     </div>
   );
