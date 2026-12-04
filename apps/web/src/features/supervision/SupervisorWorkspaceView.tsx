@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, FolderGit2, Search } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   StageStatus,
   StageType,
@@ -17,10 +17,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
-import {
-  dashboardNumber,
-  formatDashboardFollowUp,
-} from "./scientific-dashboard.js";
+import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 
 type Notice = (
@@ -113,41 +110,45 @@ export function WorkspaceUserCards({ users }: { users: SupervisorWorkspaceUser[]
   );
 }
 
-function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
+export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
+  const navigate = useNavigate();
   return (
-    <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول پژوهشگران" tabIndex={0}>
-      <table className="w-full min-w-[35rem] text-start text-sm">
+    <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
+      <table className="w-full text-start text-sm">
         <thead className="text-xs text-[var(--muted)]">
           <tr>
             <th scope="col" className="p-3 text-start">
               نام و مشخصات
             </th>
             <th scope="col" className="p-3 text-start">
-              مرحلهٔ فعلی
-            </th>
-            <th scope="col" className="p-3 text-start">
-              قدیمی‌ترین اقدام باز
-            </th>
-            <th scope="col" className="p-3 text-start">
-              وضعیت
-            </th>
-            <th scope="col" className="p-3 text-start">
-              پرونده
+              مسئله‌پژوهی
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
           {users.map((user) => {
             const profilePath = workspaceProfilePath(user.id);
-            const date = formatDashboardFollowUp(user.oldestPendingAt);
+            const activeCases = user.cases.filter(({ status }) =>
+              status !== "ARCHIVED" && status !== "SUSPENDED" && status !== "COMPLETED",
+            );
             return (
               <tr
                 key={user.id}
-                className="hover:bg-[var(--surface-muted)] focus-within:bg-[var(--surface-muted)]"
+                className="cursor-pointer hover:bg-[var(--surface-muted)] focus-within:bg-[var(--surface-muted)]"
+                onClick={(event) => {
+                  if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("a"))) return;
+                  void navigate(profilePath);
+                }}
               >
                 <th scope="row" className="p-3 text-start">
-                  <Link to={profilePath} className="font-bold hover:underline">
+                  <Link to={profilePath} className="inline-flex items-center gap-2 font-bold hover:underline">
                     {user.fullName}
+                    {user.pendingCount > 0 && (
+                      <>
+                        <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#B86223]" />
+                        <span className="sr-only">نیازمند اقدام</span>
+                      </>
+                    )}
                   </Link>
                   <bdi className="block text-xs font-normal text-[var(--muted)]">
                     {user.phoneNumber}
@@ -159,10 +160,9 @@ function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
                   )}
                 </th>
                 <td className="p-3">
-                  <p>{currentStageSummary(user)}</p>
-                  {user.cases.length > 0 && (
-                    <ul className="mt-1 flex flex-wrap gap-1.5">
-                      {user.cases.map((project) => (
+                  {activeCases.length > 0 ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {activeCases.map((project) => (
                         <li key={project.id}>
                           <Link
                             to={`/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
@@ -177,26 +177,9 @@ function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
                         </li>
                       ))}
                     </ul>
-                  )}
-                </td>
-                <td className="p-3 text-[var(--muted)]">
-                  {date && user.oldestPendingAt ? (
-                    <time dateTime={user.oldestPendingAt}>{date}</time>
                   ) : (
-                    "—"
+                    <span className="text-xs text-[var(--muted)]">پژوهش فعالی ندارد</span>
                   )}
-                </td>
-                <td className="p-3">
-                  <WorkspaceUserStatus pendingCount={user.pendingCount} />
-                </td>
-                <td className="p-3">
-                  <Link
-                    to={profilePath}
-                    aria-label={`مشاهدهٔ پروندهٔ ${user.fullName}`}
-                    className="inline-flex items-center rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--surface)]"
-                  >
-                    مشاهده
-                  </Link>
                 </td>
               </tr>
             );

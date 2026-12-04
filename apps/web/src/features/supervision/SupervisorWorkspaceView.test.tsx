@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { describe, expect, it } from "vitest";
-import { WorkspaceUserCards } from "./SupervisorWorkspaceView.js";
+import { WorkspaceUserCards, WorkspaceUsersTable } from "./SupervisorWorkspaceView.js";
 
 const apprentice: SupervisorWorkspaceUser = {
   id: "assigned/user",
@@ -44,4 +44,22 @@ describe("mobile scientific workspace (FR-027, AT-24)", () => {
     expect(markup).toContain("کارورز · بدون پرونده فعال");
     expect(markup).toContain("به‌روز");
   });
+});
+
+it("links profiles and active research separately in the workspace table (FR-027, AT-24)", () => {
+  const project = { id: "case/one", code: "101", title: "پژوهش جاری", subject: "", status: "SOURCES_STAGE", version: 1, stages: [] };
+  const markup = renderToStaticMarkup(
+    <StaticRouter location="/supervision/users">
+      <WorkspaceUsersTable users={[{ ...apprentice, stage: "INTERN", cases: [
+        project,
+        { ...project, id: "archive", title: "پژوهش آرشیوشده", status: "ARCHIVED" },
+      ] }]} />
+    </StaticRouter>,
+  );
+  expect(markup).toContain("مسئله‌پژوهی");
+  expect(markup).toContain("نیازمند اقدام");
+  expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
+  expect(markup).toContain('href="/projects/case%2Fone?researcherId=assigned%2Fuser"');
+  expect(markup).not.toContain("پژوهش آرشیوشده");
+  expect(markup).not.toContain("قدیمی‌ترین اقدام باز");
 });
