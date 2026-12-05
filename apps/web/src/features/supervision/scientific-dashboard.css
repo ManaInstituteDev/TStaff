@@ -168,13 +168,58 @@
 }
 
 .scientific-dashboard__ring {
+  position: relative;
   display: grid;
   width: min(80%, clamp(8.5rem, 20.8dvh, 12.5rem));
   aspect-ratio: 1;
   margin: clamp(0.9rem, 1.5vw, 1.35rem) auto 0.75rem;
   place-items: center;
   border-radius: 50%;
-  background: var(--line);
+  background: transparent;
+}
+
+.scientific-dashboard__ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.scientific-dashboard__ring-svg circle {
+  cursor: pointer;
+  transition: opacity 140ms ease, stroke-width 140ms ease;
+}
+
+.scientific-dashboard__ring-svg circle:hover,
+.scientific-dashboard__ring-svg circle:focus-visible {
+  stroke-width: 18;
+  outline: none;
+}
+
+.scientific-dashboard__ring > span {
+  position: relative;
+  z-index: 1;
+}
+
+.scientific-dashboard__ring-value {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  min-width: 1.8rem;
+  height: 1.8rem;
+  padding-inline: 0.3rem;
+  transform: translate(-50%, -50%);
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 999px;
+  background: #162f48;
+  box-shadow: 0 2px 6px #162f4840;
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .scientific-dashboard__ring > span {
@@ -191,15 +236,37 @@
 .scientific-dashboard__legend {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.25rem 0.75rem;
+  margin-block-start: 0.25rem;
   color: var(--muted);
   font-size: 0.75rem;
 }
 
 .scientific-dashboard__legend > * {
+  list-style: none;
+}
+
+.scientific-dashboard__legend button {
   display: inline-flex;
+  min-height: 1.8rem;
   align-items: center;
   gap: 0.3rem;
+  padding: 0.15rem 0.25rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  text-align: start;
+}
+
+.scientific-dashboard__legend button:hover,
+.scientific-dashboard__legend button:focus-visible {
+  background: var(--surface-muted);
+  outline: 2px solid var(--figma-teal);
+  outline-offset: 1px;
+}
+
+.scientific-dashboard__legend strong {
+  display: none;
 }
 
 .scientific-dashboard__dot {
@@ -287,6 +354,10 @@
   .scientific-dashboard__charts {
     grid-template: auto / repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
+  }
+
+  .scientific-dashboard__legend strong {
+    display: inline;
   }
 }
 

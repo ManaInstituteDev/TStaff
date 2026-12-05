@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { Link } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
@@ -85,13 +86,21 @@ function ResearchChart({
   research,
   researchTotal,
 }: Pick<ScientificDashboardData, "research" | "researchTotal">) {
-  let end = 0;
-  const stops = research
+  const [activeStage, setActiveStage] = useState<string | null>(null);
+  const circumference = 2 * Math.PI * 40;
+  let start = 0;
+  const segments = research
     .filter(({ count }) => count > 0)
-    .map(({ color, count }) => {
-      const start = end;
-      end += (count / researchTotal) * 100;
-      return `${color} ${start}% ${end}%`;
+    .map((stage) => {
+      const fraction = countFraction(stage.count, researchTotal);
+      const segment = {
+        ...stage,
+        start,
+        length: circumference * fraction,
+        angle: (start + fraction / 2) * 360 - 90,
+      };
+      start += fraction;
+      return segment;
     });
 
   return (
@@ -104,35 +113,71 @@ function ResearchChart({
             : "پژوهش فعالی در کارتابل شما نیست."}
         </p>
       </header>
-      <div
-        className="scientific-dashboard__ring"
-        style={
-          stops.length
-            ? { background: `conic-gradient(${stops.join(", ")})` }
-            : undefined
-        }
-      >
+      <div className="scientific-dashboard__ring" onMouseLeave={() => setActiveStage(null)}>
+        <svg className="scientific-dashboard__ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+          {segments.map((segment) => (
+            <circle
+              key={segment.key}
+              cx="50"
+              cy="50"
+              r="40"
+              fill="none"
+              stroke={segment.color}
+              strokeWidth="15"
+              strokeDasharray={`${segment.length} ${circumference - segment.length}`}
+              strokeDashoffset={-circumference * segment.start}
+              transform="rotate(-90 50 50)"
+              className={activeStage === segment.key ? "is-active" : undefined}
+              onMouseEnter={() => setActiveStage(segment.key)}
+              onFocus={() => setActiveStage(segment.key)}
+              onBlur={() => setActiveStage(null)}
+            />
+          ))}
+        </svg>
         <span aria-label={`${dashboardNumber.format(researchTotal)} پژوهش`}>
           {dashboardNumber.format(researchTotal)}
         </span>
+        {segments.filter(({ key }) => key === activeStage).map((segment) => {
+          const radians = (segment.angle * Math.PI) / 180;
+          const x = 50 + Math.cos(radians) * 40;
+          const y = 50 + Math.sin(radians) * 40;
+          return (
+            <bdi
+              key={segment.key}
+              className="scientific-dashboard__ring-value"
+              style={{ left: `${x}%`, top: `${y}%` }}
+              aria-hidden="true"
+            >
+              {dashboardNumber.format(segment.count)}
+            </bdi>
+          );
+        })}
       </div>
       {researchTotal > 0 && (
         <ul className="scientific-dashboard__legend">
-          {research
-            .filter(({ count }) => count > 0)
-            .map(({ key, label, count, color }) => (
+          {segments.map(({ key, label, count, color }) => (
               <li key={key}>
-                <span
-                  className="scientific-dashboard__dot"
-                  style={{ backgroundColor: color }}
-                />
-                {label} <strong>{dashboardNumber.format(count)}</strong>
+                <button
+                  type="button"
+                  onMouseEnter={() => setActiveStage(key)}
+                  onFocus={() => setActiveStage(key)}
+                  onBlur={() => setActiveStage(null)}
+                  aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
+                >
+                  <span className="scientific-dashboard__dot" style={{ backgroundColor: color }} />
+                  <span>{label}</span>
+                  <strong>{dashboardNumber.format(count)}</strong>
+                </button>
               </li>
             ))}
         </ul>
       )}
     </section>
   );
+}
+
+function countFraction(count: number, total: number) {
+  return total > 0 ? count / total : 0;
 }
 
 function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
