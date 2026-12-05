@@ -2,7 +2,7 @@ import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios
 import { AccountProfileDetailsSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
-import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
+import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson, getDemoProvincialRequests } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
   assignDemoProvincialManager,
@@ -211,6 +211,8 @@ export async function requestDemo<T>(
     result = getDemoProvincialCoverage();
   } else if (method === "GET" && path === "/reporting/provincial-people") {
     result = getDemoProvincialPeople();
+  } else if (method === "GET" && path === "/reporting/provincial-requests") {
+    result = getDemoProvincialRequests();
   } else if (method === "GET" && /^\/reporting\/provincial-people\/[^/]+$/.test(path)) {
     result = getDemoProvincialPerson(decodeURIComponent(path.split("/").at(-1)!));
   } else if (method === "GET" && path === "/research-cases") {

@@ -53,8 +53,13 @@ export class ReportingController {
   @Get("provincial-people")
   @RequireRoles("PROVINCIAL_DIRECTOR")
   async getProvincialPeople(@Req() request: { user: { id: string } }) {
-    const people = await this.provincialPeople!.list(request.user.id);
-    return people.map((applicant) => applicant.toJSON());
+    return this.provincialPeople!.directory(request.user.id);
+  }
+
+  @Get("provincial-requests")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialRequests(@Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.requests(request.user.id);
   }
 
   @Get("provincial-people/:id")

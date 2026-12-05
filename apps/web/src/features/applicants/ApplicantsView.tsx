@@ -62,12 +62,15 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     (currentUser?.role === "SYSTEM_ADMIN" ||
       applicant.initialSupervisorId === currentUser?.id);
 
-  const [applicants, setApplicants] = useState<ApplicantItem[]>([]);
+  const [applicants, setApplicants] = useState<Array<ApplicantItem & {
+    accountStage?: "APPRENTICE" | "INTERN" | null;
+  }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const filterStatus = searchParams.get("status") ?? "ALL";
   const q = searchParams.get("q") ?? "";
+  const peopleTab = searchParams.get("tab") ?? "admissions";
 
   const [decisionTarget, setDecisionTarget] = useState<{
     item: ApplicantItem;
@@ -87,7 +90,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.get<ApplicantItem[]>(
+      const data = await apiClient.get<typeof applicants>(
         provincialPeople ? "/reporting/provincial-people" : "/applicants",
       );
       setApplicants(data);
@@ -267,7 +270,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const filteredApplicants = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const matches = applicants.filter((a) => {
-      if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
+      if (provincialPeople && peopleTab !== "admissions") {
+        if (a.accountStage !== (peopleTab === "researchers" ? "INTERN" : "APPRENTICE")) return false;
+      } else if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
         .toLowerCase()
@@ -278,12 +283,12 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       Number(needsScientificAdmissionAction(b, currentUser?.id)) -
       Number(needsScientificAdmissionAction(a, currentUser?.id)),
     );
-  }, [applicants, compact, currentUser?.id, filterStatus, q]);
+  }, [applicants, compact, currentUser?.id, filterStatus, peopleTab, provincialPeople, q]);
 
-  const statusFilters = [
+  const statusFilters = provincialPeople && peopleTab !== "admissions" ? [] : [
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
-    { key: "APPROVED", label: "تأییدشده (کارآموز)" },
+    { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
     { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
     { key: "REJECTED", label: "ردشده" },
     { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
@@ -333,6 +338,24 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       />}
 
       {provincialPeople && (
+        <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
+          {[
+            { id: "researchers", label: "پژوهشگران" },
+            { id: "apprentices", label: "کارآموزان" },
+            { id: "admissions", label: "پذیرش علمی" },
+          ].map(({ id, label }) => (
+            <Link
+              key={id}
+              to={`/admissions?tab=${id}`}
+              aria-current={peopleTab === id ? "page" : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-semibold ${peopleTab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {provincialPeople && peopleTab === "admissions" && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">ثبت عضو جدید</h2>

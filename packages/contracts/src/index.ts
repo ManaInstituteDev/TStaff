@@ -948,7 +948,20 @@ export const ProvincialCoverageSchema = z.object({
 });
 export type ProvincialCoverage = z.infer<typeof ProvincialCoverageSchema>;
 
+const ProvincialRequestSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+});
+export type ProvincialDashboardRequest = z.infer<typeof ProvincialRequestSchema> & {
+  applicantId: string;
+  fullName: string;
+};
+
 export const ProvincialPersonActivitySchema = z.object({
+  supervisorName: z.string().nullable().optional(),
+  requests: z.array(ProvincialRequestSchema).optional(),
   admission: z.array(z.object({
     action: z.string(),
     occurredAt: z.string(),
@@ -962,6 +975,8 @@ export const ProvincialPersonActivitySchema = z.object({
     title: z.string(),
     status: z.string(),
     updatedAt: z.string(),
+    stages: z.array(z.object({ stageType: z.string(), status: z.string() })).optional(),
+    history: z.array(z.object({ action: z.string(), occurredAt: z.string() })).optional(),
   })),
 });
 export type ProvincialPersonActivity = z.infer<typeof ProvincialPersonActivitySchema>;

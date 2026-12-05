@@ -445,7 +445,9 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
     expect(coverage.body).toEqual({ registeredPeople: 1, submittedPeople: 0, reviewingPeople: 0, activeResearchCases: 0 });
     const own = await get("/reporting/provincial-people/applicant-0");
     expect(own.status).toBe(HttpStatus.OK);
-    expect(own.body.activity).toEqual({ admission: [], account: null, research: [] });
+    expect(own.body.activity).toEqual({
+      admission: [], account: null, research: [], supervisorName: null, requests: [],
+    });
     const other = await get("/reporting/provincial-people/applicant-1");
     expect(other.status).toBe(HttpStatus.FORBIDDEN);
     const otherRole = await get("/reporting/provincial-coverage", trackingId, "TRACKING_DIRECTOR");

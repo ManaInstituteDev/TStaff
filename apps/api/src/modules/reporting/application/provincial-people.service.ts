@@ -8,6 +8,7 @@ import { AuditService } from "../../audit/application/audit.service.js";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { ProvincialApplicantScope } from "../../applicants/application/provincial-applicant-scope.js";
 import { ResearchService } from "../../research/application/research.service.js";
+import { ChangeRequestsService } from "../../research/application/change-requests.service.js";
 
 @Injectable()
 export class ProvincialPeopleService {
@@ -22,13 +23,64 @@ export class ProvincialPeopleService {
       "findAggregateIdsByAction" | "queryEvents"
     >,
     @Inject(IdentityService)
-    private readonly identity: Pick<IdentityService, "getUsersByApplicantIds">,
+    private readonly identity: Pick<IdentityService, "getUsersByApplicantIds" | "getById" | "getStudyEvaluationForUser">,
     @Inject(ResearchService)
     private readonly research: Pick<ResearchService, "listCasesForResearchers">,
+    @Inject(ChangeRequestsService)
+    private readonly changes: Pick<ChangeRequestsService, "list">,
   ) {}
 
   async list(managerId: string) {
     return this.scope.list(managerId);
+  }
+
+  async directory(managerId: string) {
+    const applicants = await this.list(managerId);
+    const users = await this.identity.getUsersByApplicantIds(
+      applicants.filter(({ status }) => status === "APPROVED").map(({ id }) => id),
+    );
+    const byApplicant = new Map(users.map((user) => [user.applicantId, user]));
+    return applicants.map((applicant) => ({
+      ...applicant.toJSON(),
+      accountStage: byApplicant.get(applicant.id)?.stage ?? null,
+    }));
+  }
+
+  async requests(managerId: string) {
+    const applicants = await this.list(managerId);
+    const users = await this.identity.getUsersByApplicantIds(
+      applicants.filter(({ status }) => status === "APPROVED").map(({ id }) => id),
+    );
+    const byApplicant = new Map(applicants.map((applicant) => [applicant.id, applicant]));
+    const cases = await this.research.listCasesForResearchers(users.map(({ id }) => id));
+    const groups = await Promise.all(users.map(async (user) => {
+      const applicant = byApplicant.get(user.applicantId ?? "");
+      if (!applicant) return [];
+      const requests = await this.userRequests(user.id, cases.filter((item) => item.researcherId === user.id));
+      return requests.map((request) => ({ ...request, applicantId: applicant.id, fullName: applicant.fullName }));
+    }));
+    return groups.flat().sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
+  private async userRequests(userId: string, cases: Awaited<ReturnType<ResearchService["listCasesForResearchers"]>>) {
+    const [evaluation, requests] = await Promise.all([
+      this.identity.getStudyEvaluationForUser(userId),
+      Promise.all(cases.map(async (item) => (await this.changes.list(item.id, userId)).map((request) => ({
+        id: request.id,
+        title: `درخواست بازگشایی مرحله · ${item.title}`,
+        status: request.status,
+        createdAt: request.createdAt,
+      })))),
+    ]);
+    return [
+      ...(evaluation ? [{
+        id: evaluation.id,
+        title: "درخواست ارزیابی مطالعه و ارتقا",
+        status: evaluation.status,
+        createdAt: evaluation.createdAt.toISOString(),
+      }] : []),
+      ...requests.flat(),
+    ];
   }
 
   async coverage(managerId: string): Promise<ProvincialCoverage> {
@@ -67,7 +119,7 @@ export class ProvincialPeopleService {
       );
     }
 
-    const [events, [user]] = await Promise.all([
+    const [events, [user], supervisor] = await Promise.all([
       this.audit.queryEvents({
         aggregateType: "Applicant",
         aggregateId: applicantId,
@@ -76,20 +128,28 @@ export class ProvincialPeopleService {
       this.identity.getUsersByApplicantIds(
         applicant.status === "APPROVED" ? [applicantId] : [],
       ),
+      applicant.initialSupervisorId ? this.identity.getById(applicant.initialSupervisorId) : null,
     ]);
     const cases = await this.research.listCasesForResearchers(
       user ? [user.id] : [],
     );
     const activity: ProvincialPersonActivity = {
+      supervisorName: supervisor?.fullName ?? null,
+      requests: user ? await this.userRequests(user.id, cases) : [],
       admission: events.map(({ action, createdAt }) => ({
         action,
         occurredAt: createdAt.toISOString(),
       })),
       account: user ? { stage: user.stage, isActive: user.isActive } : null,
-      research: cases.map((item) => {
-        const { id, title, status, updatedAt } = item.toJSON();
-        return { id, title, status, updatedAt };
-      }),
+      research: await Promise.all(cases.map(async (item) => {
+        const { id, title, status, updatedAt, stages } = item.toJSON();
+        const history = await this.audit.queryEvents({ aggregateType: "ResearchCase", aggregateId: id, limit: 50 });
+        return {
+          id, title, status, updatedAt,
+          stages: stages.map(({ stageType, status }) => ({ stageType, status })),
+          history: history.map(({ action, createdAt }) => ({ action, occurredAt: createdAt.toISOString() })),
+        };
+      })),
     };
     return { applicant: applicant.toJSON(), activity };
   }

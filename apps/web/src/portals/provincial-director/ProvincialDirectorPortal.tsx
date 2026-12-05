@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { UserPlus } from "lucide-react";
-import { provinceNameFromId, type ProvincialCoverage } from "@tstaff/contracts";
+import { provinceNameFromId, type ProvincialCoverage, type ProvincialDashboardRequest } from "@tstaff/contracts";
 import { Link } from "react-router-dom";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -21,6 +21,7 @@ const metrics = [
 export function ProvincialDirectorPortal() {
   const [provinces, setProvinces] = useState<string[]>([]);
   const [coverage, setCoverage] = useState<ProvincialCoverage | null>(null);
+  const [requests, setRequests] = useState<ProvincialDashboardRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,13 +29,15 @@ export function ProvincialDirectorPortal() {
     if (!background) setLoading(true);
     if (!background) setError(null);
     try {
-      const [stats, scopes] = await Promise.all([
+      const [stats, scopes, activity] = await Promise.all([
         apiClient.get<ProvincialCoverage>("/reporting/provincial-coverage"),
         apiClient.get<Array<{ provinceId: string; revokedAt?: string | null }>>(
           "/organization/scopes",
         ),
+        apiClient.get<ProvincialDashboardRequest[]>("/reporting/provincial-requests"),
       ]);
       setCoverage(stats);
+      setRequests(activity);
       setProvinces(
         scopes
           .filter(({ revokedAt }) => !revokedAt)
@@ -78,6 +81,20 @@ export function ProvincialDirectorPortal() {
       ) : (
         coverage && (
           <>
+            <Card variant="default" title="درخواست‌های کاربران">
+              {requests.length ? (
+                <ul className="divide-y divide-[var(--line)]">
+                  {requests.map(({ id, applicantId, title, fullName, status }) => (
+                    <li key={id}>
+                      <Link className="atlas-row" to={`/admissions/people/${encodeURIComponent(applicantId)}`}>
+                        <strong>{fullName}</strong>
+                        <small>{title} · {status === "PENDING" ? "در انتظار رسیدگی" : status === "APPROVED" ? "تأییدشده" : status === "REJECTED" ? "ردشده" : status}</small>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-[var(--muted)]">درخواستی ثبت نشده است.</p>}
+            </Card>
             <Card variant="default" title="افراد تحت پوشش">
               <CountBars
                 items={metrics.map(({ key, label }) => ({

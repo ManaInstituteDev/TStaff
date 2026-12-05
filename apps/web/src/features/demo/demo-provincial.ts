@@ -31,7 +31,18 @@ function currentProvincial(state: DemoState) {
 
 export function getDemoProvincialPeople() {
   const state = readDemoState();
-  return registeredPeople(state, currentProvincial(state).id);
+  return registeredPeople(state, currentProvincial(state).id).map((applicant) => ({
+    ...applicant,
+    accountStage: applicant.status === "APPROVED"
+      ? state.users.find(({ phoneNumber }) => phoneNumber === applicant.phoneNumber)?.stage ?? null
+      : null,
+  }));
+}
+
+export function getDemoProvincialRequests() {
+  return getDemoProvincialPeople().flatMap(({ id, fullName }) =>
+    (getDemoProvincialPerson(id).activity.requests ?? []).map((request) => ({ ...request, applicantId: id, fullName })),
+  );
 }
 
 export function getDemoProvincialCoverage(): ProvincialCoverage {
@@ -85,15 +96,25 @@ export function getDemoProvincialPerson(id: string) {
       ]
     : [];
   const activity: ProvincialPersonActivity = {
+    supervisorName: applicant.initialSupervisorId
+      ? state.users.find(({ id: userId }) => userId === applicant.initialSupervisorId)?.fullName ?? null
+      : null,
+    requests: user ? state.evaluations.filter(({ userId }) => userId === user.id).map((evaluation) => ({
+      id: evaluation.id,
+      title: "درخواست ارزیابی مطالعه و ارتقا",
+      status: evaluation.status,
+      createdAt: evaluation.createdAt,
+    })) : [],
     admission,
     account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
     research: user
       ? state.researchCases
           .filter(({ researcherId }) => researcherId === user.id)
-          .map(({ id, title, status, updatedAt, createdAt }) => ({
+          .map(({ id, title, status, stages, updatedAt, createdAt }) => ({
             id,
             title,
             status,
+            stages,
             updatedAt: updatedAt ?? createdAt ?? applicant.updatedAt!,
           }))
       : [],

@@ -9,6 +9,32 @@ const admissionLabels: Record<string, string> = {
   APPLICANT_REOPEN_REQUESTED: "درخواست بازگشایی ثبت شد",
 };
 
+const requestStatus: Record<string, string> = {
+  PENDING: "در انتظار رسیدگی",
+  APPROVED: "تأییدشده",
+  REJECTED: "ردشده",
+};
+
+const stageLabels: Record<string, string> = {
+  SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
+};
+
+const stageStatus: Record<string, string> = {
+  PENDING: "در انتظار شروع", IN_PROGRESS: "در حال انجام", SUBMITTED: "ارسال‌شده",
+  REVIEW_REQUIRED: "نیازمند بازبینی", APPROVED: "تأییدشده", REVISION_REQUESTED: "نیازمند اصلاح",
+};
+
+const researchEvents: Record<string, string> = {
+  RESEARCH_CASE_CREATED: "پرونده پژوهش ایجاد شد",
+  STAGE_SUBMITTED: "مرحله برای بررسی ارسال شد",
+  SOURCES_SUBMITTED: "منابع برای بررسی ارسال شد",
+  STAGE_REVIEW_DECIDED: "نتیجهٔ بررسی مرحله ثبت شد",
+  STAGE_ROLLED_BACK: "مرحله بازگشایی شد",
+  CHANGE_REQUESTED: "درخواست بازگشایی ثبت شد",
+  CHANGE_REQUEST_DECIDED: "نتیجهٔ درخواست بازگشایی ثبت شد",
+  SCENARIO_REVIEWED: "نتیجهٔ بررسی سناریو ثبت شد",
+};
+
 function formatDate(value: string) {
   return new Date(value).toLocaleString("fa-IR");
 }
@@ -26,6 +52,21 @@ export function ApplicantActivity({
   );
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <Card variant="default" title="مدیر علمی منتسب">
+        <p className="text-sm">{activity.supervisorName ?? "تعیین نشده"}</p>
+      </Card>
+      <Card variant="default" title="درخواست‌های کاربر">
+        {activity.requests?.length ? (
+          <ul className="divide-y divide-[var(--line)]">
+            {activity.requests.map(({ id, title, status, createdAt }) => (
+              <li key={id} className="space-y-1 py-2 text-sm">
+                <p>{title}</p>
+                <p className="text-xs text-[var(--muted)]">{requestStatus[status] ?? status} · {formatDate(createdAt)}</p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-[var(--muted)]">درخواستی ثبت نشده است.</p>}
+      </Card>
       <Card variant="default" title="فعالیت پذیرش">
         {events.length ? (
           <ul className="divide-y divide-[var(--line)]">
@@ -67,7 +108,7 @@ export function ApplicantActivity({
             </p>
             {activity.research.length > 0 && (
               <ul className="divide-y divide-[var(--line)]">
-                {activity.research.map(({ id, title, updatedAt }) => (
+                {activity.research.map(({ id, title, stages, history, updatedAt }) => (
                   <li
                     key={id}
                     className="flex flex-wrap justify-between gap-2 py-2"
@@ -79,6 +120,23 @@ export function ApplicantActivity({
                     >
                       {formatDate(updatedAt)}
                     </time>
+                    {stages?.length ? (
+                      <ul className="w-full space-y-1 text-xs text-[var(--muted)]">
+                        {stages.map(({ stageType, status }) => (
+                          <li key={stageType}>{stageLabels[stageType] ?? stageType} · {stageStatus[status] ?? status}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {history?.some(({ action }) => researchEvents[action]) && (
+                      <details className="w-full text-xs">
+                        <summary className="cursor-pointer">تاریخچهٔ پژوهش</summary>
+                        <ul className="mt-2 space-y-1">
+                          {history.filter(({ action }) => researchEvents[action]).map(({ action, occurredAt }, index) => (
+                            <li key={`${action}-${occurredAt}-${index}`}>{researchEvents[action]} · {formatDate(occurredAt)}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>
