@@ -183,26 +183,25 @@ function ResearchChart({
       >
         <svg
           className="scientific-dashboard__connectors"
-          viewBox="0 0 100 100"
+          viewBox="0 10 100 80"
           aria-hidden="true"
         >
           {segments.map((segment) => {
             const radians = (segment.angle * Math.PI) / 180;
-            const x1 = 50 + Math.cos(radians) * 29;
-            const y1 = 50 + Math.sin(radians) * 29;
+            const x1 = 50 + Math.cos(radians) * 26.8;
+            const y1 = 50 + Math.sin(radians) * 26.8;
             const right =
               segment.key === "SOURCES" || segment.key === "EXPLANATION";
             const lower =
               segment.key === "EXPLANATION" || segment.key === "PRESCRIPTION";
-            const x2 = right ? 58 : 42;
-            const y2 = lower ? 83 : 17;
-            const curve = lower ? 5 : -5;
+            const x2 = right ? 75 : 25;
+            const y2 = lower ? 79 : 21;
             return (
               <path
                 key={segment.key}
-                d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${(y1 + y2) / 2 + curve} ${x2} ${y2}`}
+                d={`M ${x1} ${y1} Q ${x1} ${y2} ${x2} ${y2}`}
                 stroke={segment.color}
-                className={`scientific-dashboard__connector scientific-dashboard__connector--${segment.key.toLowerCase()}`}
+                className="scientific-dashboard__connector"
               />
             );
           })}
@@ -212,10 +211,7 @@ function ResearchChart({
             const right = key === "SOURCES" || key === "EXPLANATION";
             const lower = key === "EXPLANATION" || key === "PRESCRIPTION";
             return (
-              <li
-                key={key}
-                className={`${right ? "is-right" : "is-left"} ${lower ? "is-lower" : "is-upper"}`}
-              >
+              <li key={key}>
                 <button
                   type="button"
                   onMouseEnter={() => setActiveStage(key)}
@@ -223,8 +219,8 @@ function ResearchChart({
                   onBlur={() => setActiveStage(null)}
                   aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
                   style={{
-                    left: right ? "60%" : "40%",
-                    top: lower ? "83%" : "17%",
+                    left: right ? "75%" : "25%",
+                    top: lower ? "91%" : "9%",
                   }}
                 >
                   <span
@@ -259,6 +255,7 @@ function ResearchChart({
                   activeStage === segment.key ? "is-active" : undefined
                 }
                 onMouseEnter={() => setActiveStage(segment.key)}
+                onMouseLeave={() => setActiveStage(null)}
                 onFocus={() => setActiveStage(segment.key)}
                 onBlur={() => setActiveStage(null)}
               />
