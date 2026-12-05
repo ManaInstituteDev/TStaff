@@ -359,6 +359,18 @@ function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
   );
 }
 
+export function ManagementDashboardPanels({ data }: { data: ScientificDashboardData }) {
+  return (
+    <div className="scientific-dashboard__panels">
+      <WorkQueue rows={data.rows} />
+      <div className="scientific-dashboard__charts">
+        <ResearchChart research={data.research} researchTotal={data.researchTotal} />
+        <PeopleChart groups={data.groups} />
+      </div>
+    </div>
+  );
+}
+
 export function ScientificSupervisorDashboard() {
   const dashboard = useScientificDashboard();
   if (!dashboard) return null;
@@ -372,16 +384,7 @@ export function ScientificSupervisorDashboard() {
       ) : state.status === "error" ? (
         <ErrorState message={state.message} onRetry={retry} />
       ) : (
-        <div className="scientific-dashboard__panels">
-          <WorkQueue rows={state.data.rows} />
-          <div className="scientific-dashboard__charts">
-            <ResearchChart
-              research={state.data.research}
-              researchTotal={state.data.researchTotal}
-            />
-            <PeopleChart groups={state.data.groups} />
-          </div>
-        </div>
+        <ManagementDashboardPanels data={state.data} />
       )}
     </div>
   );

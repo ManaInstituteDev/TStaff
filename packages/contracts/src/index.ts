@@ -959,6 +959,14 @@ export type ProvincialDashboardRequest = z.infer<typeof ProvincialRequestSchema>
   fullName: string;
 };
 
+export type ProvincialDirectoryCase = {
+  id: string;
+  code: string;
+  title: string;
+  status: string;
+  stages: { stageType: string; status: string }[];
+};
+
 const provincialStageLabels: Record<string, string> = {
   SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
 };

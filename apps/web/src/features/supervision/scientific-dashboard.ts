@@ -1,6 +1,5 @@
 import type {
-  ResearchCaseSnapshot,
-  SupervisorWorkspaceUser,
+  ProvincialDirectoryCase,
 } from "@tstaff/contracts";
 import type { ApplicantItem } from "../../shared/types.js";
 import { needsScientificAdmissionAction } from "../applicants/admissions-priority.js";
@@ -51,7 +50,7 @@ export function formatDashboardFollowUp(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : followUpDate.format(date);
 }
 
-function currentResearchStage(project: ResearchCaseSnapshot) {
+function currentResearchStage(project: ProvincialDirectoryCase) {
   if (["COMPLETED", "SUSPENDED", "ARCHIVED"].includes(project.status))
     return null;
   const stage =
@@ -70,18 +69,28 @@ function currentResearchStage(project: ResearchCaseSnapshot) {
 }
 
 export function summarizeScientificDashboard(
-  users: SupervisorWorkspaceUser[],
+  users: {
+    id: string;
+    fullName: string;
+    phoneNumber: string;
+    stage: string;
+    pendingCount: number;
+    oldestPendingAt: string | null;
+    cases: (ProvincialDirectoryCase & { canReview?: boolean })[];
+  }[],
   applicants: ApplicantItem[],
   supervisorId: string,
+  provincial = false,
 ) {
   const admissions = applicants.filter((item) =>
-    needsScientificAdmissionAction(item, supervisorId),
+    provincial ? item.status === "IN_REVIEW" || item.status === "REOPEN_REQUESTED"
+      : needsScientificAdmissionAction(item, supervisorId),
   );
   const pendingUsers = users.filter((user) => user.pendingCount > 0);
   const projects = new Map(
     users
       .flatMap((user) => user.cases)
-      .filter((project) => project.canReview)
+      .filter((project) => provincial || project.canReview)
       .map((project) => [project.id, currentResearchStage(project)]),
   );
   const activeProjects = [...projects.values()].filter(
@@ -91,7 +100,7 @@ export function summarizeScientificDashboard(
   return {
     rows: [
       ...admissions.map((item) => ({
-        to: `/admissions/${encodeURIComponent(item.id)}`,
+        to: `/admissions/${provincial ? "people/" : ""}${encodeURIComponent(item.id)}`,
         name: item.fullName,
         phoneNumber: item.phoneNumber,
         group: "پذیرش علمی",
@@ -99,7 +108,7 @@ export function summarizeScientificDashboard(
         date: item.createdAt,
       })),
       ...pendingUsers.map((user) => ({
-        to: `/supervision/users/${encodeURIComponent(user.id)}`,
+        to: `${provincial ? "/admissions/people" : "/supervision/users"}/${encodeURIComponent(user.id)}`,
         name: user.fullName,
         phoneNumber: user.phoneNumber,
         group: user.stage === "INTERN" ? "کارورز" : "کارآموز",

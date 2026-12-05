@@ -17,6 +17,7 @@ import { AppPortalDispatcher } from "../portals/AppPortalDispatcher.js";
 import { ResearchCasesView } from "../features/research/ResearchCasesView.js";
 import { ProjectCreatePage } from "../features/research/ProjectCreatePage.js";
 import { ApplicantsView } from "../features/applicants/ApplicantsView.js";
+import { SupervisorPeopleView } from "../features/supervision/SupervisorPeopleView.js";
 import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.js";
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
@@ -115,7 +116,9 @@ function RouteContent() {
   if (/^\/admissions\/[^/]+\/?$/.test(pathname))
     return <ApplicantDetailPage onNotify={notify} />;
   if (pathname.startsWith("/admissions"))
-    return <ApplicantsView onNotify={notify} />;
+    return currentUser.role === "PROVINCIAL_DIRECTOR"
+      ? <SupervisorPeopleView onNotify={notify} provincial />
+      : <ApplicantsView onNotify={notify} />;
   return <AppPortalDispatcher onNotify={notify} />;
 }
 

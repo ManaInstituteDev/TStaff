@@ -41,10 +41,18 @@ export class ProvincialPeopleService {
       applicants.filter(({ status }) => status === "APPROVED").map(({ id }) => id),
     );
     const byApplicant = new Map(users.map((user) => [user.applicantId, user]));
-    return applicants.map((applicant) => ({
-      ...applicant.toJSON(),
-      accountStage: byApplicant.get(applicant.id)?.stage ?? null,
-    }));
+    const cases = await this.research.listCasesForResearchers(users.map(({ id }) => id));
+    return applicants.map((applicant) => {
+      const user = byApplicant.get(applicant.id);
+      return {
+        ...applicant.toJSON(),
+        accountStage: user?.stage ?? null,
+        cases: user ? cases.filter((item) => item.researcherId === user.id).map((item) => {
+          const { id, code, title, status, stages } = item.toJSON();
+          return { id, code, title, status, stages: stages.map(({ stageType, status }) => ({ stageType, status })) };
+        }) : [],
+      };
+    });
   }
 
   async requests(managerId: string) {

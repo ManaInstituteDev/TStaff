@@ -64,16 +64,13 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     (currentUser?.role === "SYSTEM_ADMIN" ||
       applicant.initialSupervisorId === currentUser?.id);
 
-  const [applicants, setApplicants] = useState<Array<ApplicantItem & {
-    accountStage?: "APPRENTICE" | "INTERN" | null;
-  }>>([]);
+  const [applicants, setApplicants] = useState<ApplicantItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const filterStatus = searchParams.get("status") ?? "ALL";
   const q = searchParams.get("q") ?? "";
-  const peopleTab = searchParams.get("tab") ?? "admissions";
-  const collapsibleSearch = provincialPeople && peopleTab === "admissions";
+  const collapsibleSearch = provincialPeople;
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [decisionTarget, setDecisionTarget] = useState<{
@@ -275,9 +272,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const filteredApplicants = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const matches = applicants.filter((a) => {
-      if (provincialPeople && peopleTab !== "admissions") {
-        if (a.accountStage !== (peopleTab === "researchers" ? "INTERN" : "APPRENTICE")) return false;
-      } else if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
+      if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
         .toLowerCase()
@@ -288,7 +283,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       Number(needsScientificAdmissionAction(b, currentUser?.id)) -
       Number(needsScientificAdmissionAction(a, currentUser?.id)),
     );
-  }, [applicants, compact, currentUser?.id, filterStatus, peopleTab, provincialPeople, q]);
+  }, [applicants, compact, currentUser?.id, filterStatus, q]);
 
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const pageCount = Math.max(1, Math.ceil(filteredApplicants.length / PEOPLE_PAGE_SIZE));
@@ -312,7 +307,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     return `?${next.toString()}`;
   };
 
-  const statusFilters = provincialPeople && peopleTab !== "admissions" ? [] : [
+  const statusFilters = [
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
     { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
@@ -341,7 +336,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             { label: selectedApplicant?.fullName ?? "جزئیات پرونده" },
           ]} />
         </div>
-        <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} />
+        <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} provincialPerson={provincialPeople} />
       </section>
     );
   }
@@ -365,24 +360,6 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         }
       />}
 
-      {provincialPeople && (
-        <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
-          {[
-            { id: "researchers", label: "پژوهشگران" },
-            { id: "apprentices", label: "کارآموزان" },
-            { id: "admissions", label: "پذیرش علمی" },
-          ].map(({ id, label }) => (
-            <Link
-              key={id}
-              to={`/admissions?tab=${id}`}
-              aria-current={peopleTab === id ? "page" : undefined}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${peopleTab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      )}
       {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>

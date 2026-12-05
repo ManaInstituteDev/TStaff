@@ -21,20 +21,26 @@ type Notice = (
   message?: string,
 ) => void;
 
+export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt"> & {
+  canCreateResearch?: boolean;
+  cases: Pick<SupervisorWorkspaceUser["cases"][number], "id" | "code" | "title" | "status">[];
+};
+
 function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
 }
 
-export function WorkspaceUserCards({ users, mobileOnly = true }: {
-  users: SupervisorWorkspaceUser[];
+export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = workspaceProfilePath }: {
+  users: WorkspaceListPerson[];
   mobileOnly?: boolean;
+  profilePath?: (id: string) => string;
 }) {
   return (
     <ul className={mobileOnly ? "space-y-3 min-[900px]:hidden" : "grid gap-3 sm:grid-cols-2"}>
       {users.map((user) => (
         <li key={user.id}>
           <Link
-            to={workspaceProfilePath(user.id)}
+            to={profilePath(user.id)}
             className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           >
             <div className="flex items-center gap-3">
@@ -88,7 +94,11 @@ function WorkspacePagination({ page, total, onPageChange }: {
   );
 }
 
-export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[] }) {
+export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false }: {
+  users: WorkspaceListPerson[];
+  profilePath?: (id: string) => string;
+  readOnly?: boolean;
+}) {
   const navigate = useNavigate();
   return (
     <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
@@ -105,7 +115,7 @@ export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
           {users.map((user) => {
-            const profilePath = workspaceProfilePath(user.id);
+            const personPath = profilePath(user.id);
             const activeCases = user.cases.filter(({ status }) =>
               status !== "ARCHIVED" && status !== "SUSPENDED" && status !== "COMPLETED",
             );
@@ -115,18 +125,18 @@ export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[
                 className="cursor-pointer hover:bg-[var(--surface-muted)] focus-within:bg-[var(--surface-muted)]"
                 onClick={(event) => {
                   if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("a"))) return;
-                  void navigate(profilePath);
+                  void navigate(personPath);
                 }}
               >
                 <th scope="row" className="p-3 text-start">
-                  <Link to={profilePath} className="inline-flex items-center gap-2 font-bold hover:underline">
+                  <Link to={personPath} className="inline-flex items-center gap-2 font-bold hover:underline">
                     {user.fullName}
                     {user.pendingCount > 0 && <PendingActionDot />}
                   </Link>
                   <bdi className="block text-xs font-normal text-[var(--muted)]">
                     {user.phoneNumber}
                   </bdi>
-                  {!user.canCreateResearch && (
+                  {!readOnly && !user.canCreateResearch && (
                     <Badge variant="neutral" size="sm">
                       فقط انتساب پژوهش
                     </Badge>
@@ -138,7 +148,7 @@ export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[
                       {activeCases.map((project) => (
                         <li key={project.id}>
                           <Link
-                            to={`/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
+                            to={readOnly ? personPath : `/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
                             className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs text-[var(--forest)] hover:underline"
                           >
                             <FolderGit2
@@ -166,8 +176,11 @@ export function WorkspaceUsersTable({ users }: { users: SupervisorWorkspaceUser[
 export const SupervisorWorkspaceView: React.FC<{
   onNotify: Notice;
   stageFilter?: "INTERN" | "APPRENTICE";
-}> = ({ onNotify, stageFilter }) => {
-  const [users, setUsers] = useState<SupervisorWorkspaceUser[]>([]);
+  readOnly?: boolean;
+  loadPeople?: () => Promise<WorkspaceListPerson[]>;
+  profilePath?: (id: string) => string;
+}> = ({ onNotify, stageFilter, readOnly = false, loadPeople, profilePath }) => {
+  const [users, setUsers] = useState<WorkspaceListPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -179,11 +192,11 @@ export const SupervisorWorkspaceView: React.FC<{
     setLoading(true);
     setLoadError(null);
     try {
-      const response = await apiClient.get<{
+      const people = loadPeople ? await loadPeople() : (await apiClient.get<{
         users: SupervisorWorkspaceUser[];
         total: number;
-      }>("/scientific-supervisors/me/workspace");
-      setUsers(response.users);
+      }>("/scientific-supervisors/me/workspace")).users;
+      setUsers(people);
     } catch (error) {
       const message =
         error instanceof Error
@@ -195,7 +208,7 @@ export const SupervisorWorkspaceView: React.FC<{
     } finally {
       setLoading(false);
     }
-  }, [onNotify]);
+  }, [loadPeople, onNotify]);
 
   useEffect(() => {
     void load();
@@ -203,7 +216,7 @@ export const SupervisorWorkspaceView: React.FC<{
 
   const setFilterQuery = (nextQ: string, nextPendingOnly: boolean) => {
     const next = new URLSearchParams(searchParams);
-    if (!stageFilter) next.delete("page");
+    if (!stageFilter || readOnly) next.delete("page");
     if (nextQ.trim()) next.set("q", nextQ);
     else next.delete("q");
     if (nextPendingOnly) next.set("pending", "1");
@@ -223,10 +236,11 @@ export const SupervisorWorkspaceView: React.FC<{
     return searchable.includes(needle);
   });
   const showResults = !loading && !loadError && filtered.length > 0;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / workspacePageSize));
+  const pageSize = readOnly ? 5 : workspacePageSize;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const requestedPage = Number(searchParams.get("page"));
   const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
-  const pageUsers = filtered.slice((page - 1) * workspacePageSize, page * workspacePageSize);
+  const pageUsers = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <div className="space-y-3">
@@ -304,14 +318,14 @@ export const SupervisorWorkspaceView: React.FC<{
               }
             />
           ) : (
-            <WorkspaceUsersTable users={filtered} />
+            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} />
           )}
         </div>
       </Card>
-      {stageFilter && showResults && <WorkspaceUserCards users={filtered} />}
-      {!stageFilter && showResults && (
+      {stageFilter && showResults && <WorkspaceUserCards users={readOnly ? pageUsers : filtered} profilePath={profilePath} />}
+      {(!stageFilter || readOnly) && showResults && (
         <>
-          <WorkspaceUserCards users={pageUsers} mobileOnly={false} />
+          {!stageFilter && <WorkspaceUserCards users={pageUsers} mobileOnly={false} profilePath={profilePath} />}
           {pageCount > 1 && <WorkspacePagination page={page} total={pageCount} onPageChange={(nextPage) => {
             const next = new URLSearchParams(searchParams);
             if (nextPage === 1) next.delete("page");

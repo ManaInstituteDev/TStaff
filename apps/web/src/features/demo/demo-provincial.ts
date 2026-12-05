@@ -37,6 +37,11 @@ export function getDemoProvincialPeople() {
     accountStage: applicant.status === "APPROVED"
       ? state.users.find(({ phoneNumber }) => phoneNumber === applicant.phoneNumber)?.stage ?? null
       : null,
+    cases: applicant.status === "APPROVED"
+      ? state.researchCases.filter(({ researcherId }) => researcherId && state.users.some(
+          ({ id, phoneNumber }) => id === researcherId && phoneNumber === applicant.phoneNumber,
+        )).map(({ id, code, title, status, stages }) => ({ id, code, title, status, stages }))
+      : [],
   }));
 }
 
