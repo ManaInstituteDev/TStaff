@@ -75,9 +75,37 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
         },
       ],
     };
+    const explanationProject: ResearchCaseSnapshot = {
+      ...project,
+      id: "explanation",
+      stages: [
+        { id: "sources", stageType: "SOURCES", status: "APPROVED", version: 1 },
+        { id: "explanation", stageType: "EXPLANATION", status: "SUBMITTED", version: 1 },
+      ],
+    };
+    const scenarioProject: ResearchCaseSnapshot = {
+      ...project,
+      id: "scenario",
+      stages: [
+        { id: "sources", stageType: "SOURCES", status: "APPROVED", version: 1 },
+        { id: "explanation", stageType: "EXPLANATION", status: "APPROVED", version: 1 },
+        { id: "prescription", stageType: "PRESCRIPTION", status: "APPROVED", version: 1 },
+        { id: "scenario", stageType: "SCENARIO", status: "IN_PROGRESS", version: 1 },
+      ],
+    };
     const data = summarizeScientificDashboard(
       [
-        { ...user, cases: [project] },
+        {
+          ...user,
+          cases: [
+            project,
+            explanationProject,
+            scenarioProject,
+            { ...project, id: "completed", status: "COMPLETED" },
+            { ...project, id: "suspended", status: "SUSPENDED" },
+            { ...project, id: "archived", status: "ARCHIVED" },
+          ],
+        },
         {
           ...user,
           id: "historic",
@@ -89,7 +117,10 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
       "supervisor",
     );
 
-    expect(data.research.map(({ count }) => count)).toEqual([1, 0, 0, 0]);
-    expect(summarizeScientificDashboard([], [], "supervisor").rows).toEqual([]);
+    expect(data.research.map(({ count }) => count)).toEqual([1, 1, 0, 1]);
+    expect(data.researchTotal).toBe(3);
+    const empty = summarizeScientificDashboard([], [], "supervisor");
+    expect(empty.rows).toEqual([]);
+    expect(empty.researchTotal).toBe(0);
   });
 });
