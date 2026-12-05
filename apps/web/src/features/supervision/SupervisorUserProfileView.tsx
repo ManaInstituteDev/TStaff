@@ -98,8 +98,12 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
           item.stages.some(
             ({ status }) => status === "SUBMITTED" || status === "REVIEW_REQUIRED",
           );
+        const isCompleted = (item: (typeof profile.cases)[number]) =>
+          item.status === "COMPLETED" ||
+          (item.stages.length > 0 &&
+            item.stages.every(({ status }) => status === "APPROVED"));
         const rank = (item: (typeof profile.cases)[number]) =>
-          needsReview(item) ? 0 : item.status === "COMPLETED" ? 2 : 1;
+          needsReview(item) ? 0 : isCompleted(item) ? 2 : 1;
         return rank(a) - rank(b);
       })
     : [];
