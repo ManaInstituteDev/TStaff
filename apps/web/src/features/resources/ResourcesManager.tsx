@@ -583,7 +583,8 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>
-              <div className="flex justify-end md:col-span-2">
+              <div className="flex items-center justify-between gap-2 md:col-span-2">
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy}>ذخیره فرد و ادامه</Button>
               </div>
             </form>
@@ -637,7 +638,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 />
               </label>
               <div className="flex justify-between">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(2)}>بازگشت</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy}>ثبت مصاحبه و ادامه</Button>
               </div>
             </form>
@@ -675,7 +676,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 </p>
               )}
               <div className="flex justify-between">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(3)}>بازگشت</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!reportFile}>بارگذاری و ثبت گزارش</Button>
               </div>
             </form>
