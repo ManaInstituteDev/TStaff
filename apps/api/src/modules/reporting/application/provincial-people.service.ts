@@ -1,7 +1,8 @@
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import type {
-  ProvincialCoverage,
-  ProvincialPersonActivity,
+import {
+  provincialStageFollowUps,
+  type ProvincialCoverage,
+  type ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import { ApplicantsService } from "../../applicants/application/applicants.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
@@ -80,6 +81,7 @@ export class ProvincialPeopleService {
         createdAt: evaluation.createdAt.toISOString(),
       }] : []),
       ...requests.flat(),
+      ...cases.flatMap((item) => provincialStageFollowUps(item.toJSON())),
     ];
   }
 

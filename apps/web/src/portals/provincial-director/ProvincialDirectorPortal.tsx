@@ -9,6 +9,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { CountBars } from "../../shared/ui/CountBars.js";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { provincialFollowUpStatus } from "../../features/applicants/ApplicantActivity.js";
 import "../../features/supervision/scientific-dashboard.css";
 
 const metrics = [
@@ -37,7 +38,10 @@ export function ProvincialDirectorPortal() {
         apiClient.get<ProvincialDashboardRequest[]>("/reporting/provincial-requests"),
       ]);
       setCoverage(stats);
-      setRequests(activity);
+      setRequests([...activity].sort((left, right) =>
+        Number(["APPROVED", "REJECTED"].includes(left.status)) - Number(["APPROVED", "REJECTED"].includes(right.status))
+        || right.createdAt.localeCompare(left.createdAt),
+      ));
       setProvinces(
         scopes
           .filter(({ revokedAt }) => !revokedAt)
@@ -81,14 +85,14 @@ export function ProvincialDirectorPortal() {
       ) : (
         coverage && (
           <>
-            <Card variant="default" title="درخواست‌های کاربران">
+            <Card variant="default" title="کارتابل پیگیری کاربران">
               {requests.length ? (
                 <ul className="divide-y divide-[var(--line)]">
                   {requests.map(({ id, applicantId, title, fullName, status }) => (
                     <li key={id}>
                       <Link className="atlas-row" to={`/admissions/people/${encodeURIComponent(applicantId)}`}>
                         <strong>{fullName}</strong>
-                        <small>{title} · {status === "PENDING" ? "در انتظار رسیدگی" : status === "APPROVED" ? "تأییدشده" : status === "REJECTED" ? "ردشده" : status}</small>
+                        <small>{title} · {provincialFollowUpStatus[status] ?? status}</small>
                       </Link>
                     </li>
                   ))}

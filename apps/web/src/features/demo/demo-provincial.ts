@@ -1,6 +1,7 @@
-import type {
-  ProvincialCoverage,
-  ProvincialPersonActivity,
+import {
+  provincialStageFollowUps,
+  type ProvincialCoverage,
+  type ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import type { CurrentUser } from "../../shared/types.js";
 import { DEMO_SUPERVISOR_ID } from "./demo-seed.js";
@@ -95,29 +96,39 @@ export function getDemoProvincialPerson(id: string) {
         },
       ]
     : [];
+  const cases = user ? state.researchCases.filter(({ researcherId }) => researcherId === user.id) : [];
   const activity: ProvincialPersonActivity = {
     supervisorName: applicant.initialSupervisorId
       ? state.users.find(({ id: userId }) => userId === applicant.initialSupervisorId)?.fullName ?? null
       : null,
-    requests: user ? state.evaluations.filter(({ userId }) => userId === user.id).map((evaluation) => ({
+    requests: user ? [...state.evaluations.filter(({ userId }) => userId === user.id).map((evaluation) => ({
       id: evaluation.id,
       title: "درخواست ارزیابی مطالعه و ارتقا",
       status: evaluation.status,
       createdAt: evaluation.createdAt,
-    })) : [],
+    })),
+    ...state.changeRequests.flatMap((request) => {
+      const research = cases.find(({ id: caseId }) => caseId === request.researchCaseId);
+      return research ? [{
+        id: request.id,
+        title: `درخواست بازگشایی مرحله · ${research.title}`,
+        status: request.status,
+        createdAt: request.createdAt,
+      }] : [];
+    }),
+    ...cases.flatMap((research) => provincialStageFollowUps({
+      ...research,
+      updatedAt: research.updatedAt ?? research.createdAt ?? applicant.updatedAt!,
+    }))] : [],
     admission,
     account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
-    research: user
-      ? state.researchCases
-          .filter(({ researcherId }) => researcherId === user.id)
-          .map(({ id, title, status, stages, updatedAt, createdAt }) => ({
+    research: cases.map(({ id, title, status, stages, updatedAt, createdAt }) => ({
             id,
             title,
             status,
             stages,
             updatedAt: updatedAt ?? createdAt ?? applicant.updatedAt!,
-          }))
-      : [],
+          })),
   };
   return { applicant, activity };
 }

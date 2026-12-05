@@ -317,6 +317,13 @@ describe("Demo Mode Store & Contract Parity", () => {
     });
     const before = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
     expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 1, activeResearchCases: 4 });
+    const followUps = await requestDemo<Array<{ fullName: string; status: string }>>("/reporting/provincial-requests");
+    expect(followUps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fullName: "زهرا قاسمی", status: "SUBMITTED" }),
+      expect.objectContaining({ fullName: "مهدی ابراهیمی", status: "REVISION_REQUESTED" }),
+      expect.objectContaining({ fullName: "ریحانه شریفی", status: "SUBMITTED" }),
+      expect.objectContaining({ fullName: "سارا کریمی", status: "SUBMITTED" }),
+    ]));
     const [person] = await requestDemo<Array<{ provinceId: string }>>("/reporting/provincial-people");
     const created = await requestDemo<{ id: string; status: string }>("/applicants", {
       method: "POST",

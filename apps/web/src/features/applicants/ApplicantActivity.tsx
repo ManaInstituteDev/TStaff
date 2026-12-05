@@ -9,10 +9,13 @@ const admissionLabels: Record<string, string> = {
   APPLICANT_REOPEN_REQUESTED: "درخواست بازگشایی ثبت شد",
 };
 
-const requestStatus: Record<string, string> = {
+export const provincialFollowUpStatus: Record<string, string> = {
   PENDING: "در انتظار رسیدگی",
   APPROVED: "تأییدشده",
   REJECTED: "ردشده",
+  SUBMITTED: "در انتظار بررسی مدیر علمی",
+  REVISION_REQUESTED: "در انتظار اصلاح کارورز",
+  REVIEW_REQUIRED: "نیازمند بازبینی",
 };
 
 const stageLabels: Record<string, string> = {
@@ -55,13 +58,13 @@ export function ApplicantActivity({
       <Card variant="default" title="مدیر علمی منتسب">
         <p className="text-sm">{activity.supervisorName ?? "تعیین نشده"}</p>
       </Card>
-      <Card variant="default" title="درخواست‌های کاربر">
+      <Card variant="default" title="موارد پیگیری و درخواست‌ها">
         {activity.requests?.length ? (
           <ul className="divide-y divide-[var(--line)]">
             {activity.requests.map(({ id, title, status, createdAt }) => (
               <li key={id} className="space-y-1 py-2 text-sm">
                 <p>{title}</p>
-                <p className="text-xs text-[var(--muted)]">{requestStatus[status] ?? status} · {formatDate(createdAt)}</p>
+                <p className="text-xs text-[var(--muted)]">{provincialFollowUpStatus[status] ?? status} · {formatDate(createdAt)}</p>
               </li>
             ))}
           </ul>

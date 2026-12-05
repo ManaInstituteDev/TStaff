@@ -959,6 +959,29 @@ export type ProvincialDashboardRequest = z.infer<typeof ProvincialRequestSchema>
   fullName: string;
 };
 
+const provincialStageLabels: Record<string, string> = {
+  SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
+};
+
+export function provincialStageFollowUps(
+  research: {
+    title: string;
+    status: string;
+    updatedAt: string;
+    stages: readonly { id: string; stageType: string; status: string; updatedAt?: string }[];
+  },
+): z.infer<typeof ProvincialRequestSchema>[] {
+  if (research.status === "ARCHIVED" || research.status === "COMPLETED") return [];
+  return research.stages
+    .filter(({ status }) => ["SUBMITTED", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(status))
+    .map((stage) => ({
+      id: stage.id,
+      title: `${provincialStageLabels[stage.stageType] ?? stage.stageType} · ${research.title}`,
+      status: stage.status,
+      createdAt: stage.updatedAt ?? research.updatedAt,
+    }));
+}
+
 export const ProvincialPersonActivitySchema = z.object({
   supervisorName: z.string().nullable().optional(),
   requests: z.array(ProvincialRequestSchema).optional(),
