@@ -640,9 +640,9 @@ export const SupervisorUserProfileView: React.FC<{
                     <Badge variant="info" size="sm">
                       {c.code}
                     </Badge>
-                    <div className="flex items-center gap-2 text-xs text-[#496479]">
+                    {!provincial && <div className="flex items-center gap-2 text-xs text-[#496479]">
                       <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
-                    </div>
+                    </div>}
                   </div>
                   <h3 className="mt-2 text-base font-bold text-[#162F48]">
                     {c.title}
@@ -672,14 +672,14 @@ export const SupervisorUserProfileView: React.FC<{
                     ))}
                   </div>
                 </div>
-                {!provincial && <div className="flex justify-end border-t border-[#087674]/10 pt-2">
+                <div className="flex justify-end border-t border-[#087674]/10 pt-2">
                   <Link
-                    to={`/projects/${encodeURIComponent(c.id)}?researcherId=${encodeURIComponent(profile.id)}`}
+                    to={`/projects/${encodeURIComponent(c.id)}?${provincial ? "applicantId" : "researcherId"}=${encodeURIComponent(profile.id)}`}
                     className="rounded-xl bg-[#087674] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
                   >
-                    مشاهده مراحل و محتوا
+                    {provincial ? "مشاهده مراحل و گزارش‌ها" : "مشاهده مراحل و محتوا"}
                   </Link>
-                </div>}
+                </div>
               </Card>
             ))}
           </div>

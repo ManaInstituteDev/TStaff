@@ -612,6 +612,16 @@ function accessibleDemoCase(state: DemoState, caseId: string) {
   if (!rc) return null;
   if (rc.researcherId === user.id || ["TRACKING_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)) return rc;
   if (user.role === "SCIENTIFIC_SUPERVISOR" && rc.supervisors?.some((s) => s.userId === user.id && s.isActive)) return rc;
+  if (user.role === "PROVINCIAL_DIRECTOR") {
+    const owner = state.users.find(({ id }) => id === rc.researcherId);
+    const hasScopedApplicant = owner && state.applicants.some((applicant) =>
+      applicant.status === "APPROVED" && applicant.phoneNumber === owner.phoneNumber &&
+      applicant.createdById === user.id && state.scopes.some(({ managerId, provinceId, revokedAt }) =>
+        managerId === user.id && provinceId === applicant.provinceId && !revokedAt,
+      ),
+    );
+    if (hasScopedApplicant) return rc;
+  }
   return null;
 }
 

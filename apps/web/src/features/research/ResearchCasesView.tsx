@@ -129,9 +129,11 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const { caseId, stageType, resourceId } = useParams();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
-  const context = researcherId
-    ? `?researcherId=${encodeURIComponent(researcherId)}`
-    : "";
+  const isProvincial = currentUser?.role === "PROVINCIAL_DIRECTOR";
+  const applicantId = isProvincial ? query.get("applicantId") : null;
+  const context = applicantId
+    ? `?applicantId=${encodeURIComponent(applicantId)}`
+    : researcherId ? `?researcherId=${encodeURIComponent(researcherId)}` : "";
   const casePath = (id: string) =>
     `/projects/${encodeURIComponent(id)}${context}`;
   const demoMode = isDemoMode();
@@ -150,9 +152,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
       (item) => item.stageType === (resourceId ? "SOURCES" : stageType),
     ) ?? null;
   const canReview = canManage && selectedCase?.canReview === true;
-  const parentPath = researcherId
-    ? `/supervision/users/${encodeURIComponent(researcherId)}`
-    : "/projects";
+  const parentPath = isProvincial
+    ? applicantId ? `/admissions/people/${encodeURIComponent(applicantId)}` : "/admissions?tab=researchers"
+    : researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/projects";
 
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeReason, setChangeReason] = useState("");
@@ -365,7 +367,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
       <div className="research-detail space-y-3">
         <PageHeader
           breadcrumbs={[
-            ...(researcherId
+            ...(isProvincial
+              ? [{ label: "پروفایل پژوهشگر", to: parentPath }]
+              : researcherId
               ? [
                   { label: "پژوهشگران", to: "/supervision/users" },
                   { label: "پروفایل پژوهشگر", to: parentPath },
@@ -499,7 +503,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         <PageHeader
           title={selectedCase.title}
           breadcrumbs={[
-            ...(researcherId
+            ...(isProvincial
+              ? [{ label: "پروفایل پژوهشگر", to: parentPath }]
+              : researcherId
               ? [
                   { label: "پژوهشگران", to: "/supervision/users" },
                   { label: "پروفایل پژوهشگر", to: parentPath },

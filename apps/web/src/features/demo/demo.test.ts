@@ -324,6 +324,19 @@ describe("Demo Mode Store & Contract Parity", () => {
       expect.objectContaining({ fullName: "ریحانه شریفی", status: "SUBMITTED" }),
       expect.objectContaining({ fullName: "سارا کریمی", status: "SUBMITTED" }),
     ]));
+    const revision = await requestDemo<{ canReview: boolean; stages: Array<{ id: string; stageType: string }> }>(
+      "/research-cases/80000000-0000-4000-8000-000000000022",
+    );
+    expect(revision.canReview).toBe(false);
+    const explanation = revision.stages.find(({ stageType }) => stageType === "EXPLANATION")!;
+    const reports = await requestDemo<Array<{ id: string; decisions: Array<{ reason: string }> }>>(
+      `/stages/${explanation.id}/submissions`,
+    );
+    expect(reports.flatMap(({ decisions }) => decisions).some(({ reason }) => reason.includes("غیبت"))).toBe(true);
+    await expect(requestDemo(`/submissions/${reports[0]!.id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "APPROVED", reason: "بازخورد آزمایشی", caseVersion: 3 }),
+    })).rejects.toThrow();
     const [person] = await requestDemo<Array<{ provinceId: string }>>("/reporting/provincial-people");
     const created = await requestDemo<{ id: string; status: string }>("/applicants", {
       method: "POST",

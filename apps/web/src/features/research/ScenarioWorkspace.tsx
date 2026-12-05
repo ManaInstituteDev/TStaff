@@ -216,6 +216,24 @@ export const ScenarioWorkspace: React.FC<{
             <div><dt className="text-[#496479]">استان</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.province || "-"}</dd></div>
             <div><dt className="text-[#496479]">دسته‌بندی</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.category || "-"}</dd></div>
           </dl>
+          {scenario.versions?.some(({ version }) => version !== scenario.version) && (
+            <details className="border-t pt-2">
+              <summary className="cursor-pointer text-sm font-semibold">نسخه‌های پیشین سناریو</summary>
+              <ul className="mt-2 space-y-3">
+                {[...scenario.versions].filter(({ version }) => version !== scenario.version)
+                  .sort((left, right) => right.version - left.version).map((version) => (
+                    <li key={version.version} className="space-y-2 border-t pt-2 text-sm">
+                      <p className="font-semibold">{version.title} · نسخهٔ {version.version.toLocaleString("fa-IR")}</p>
+                      <RecordedAt value={version.createdAt} />
+                      <p className="whitespace-pre-wrap">{version.summary}</p>
+                      {parseContent(version.content).fileId && (
+                        <Button size="sm" variant="secondary" onClick={() => download(scenario, version)}>دریافت فایل نسخه</Button>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          )}
         </Card>)}
             </li>
           ))}
