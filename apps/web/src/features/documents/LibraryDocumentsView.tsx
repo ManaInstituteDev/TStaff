@@ -1,7 +1,8 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Download, FileText } from "lucide-react";
 import { useParams } from "react-router-dom";
-import type { PublishedLibraryDocumentDto, StudyEvaluationStatus } from "@tstaff/contracts";
+import { isAccountProfileComplete, type AccountProfile, type PublishedLibraryDocumentDto, type StudyEvaluationStatus } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -27,6 +28,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const [documents, setDocuments] = useState<PublishedLibraryDocumentDto[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<PublishedLibraryDocumentDto | null>(null);
   const [evaluation, setEvaluation] = useState<StudyEvaluationStatus | null>(null);
+  const [profileComplete, setProfileComplete] = useState(false);
   const [studyDialog, setStudyDialog] = useState(false);
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +70,12 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const loadEvaluation = useCallback(async (background = false) => {
     if (!isApprentice) return;
     try {
-      setEvaluation(await apiClient.get<StudyEvaluationStatus | null>("/users/study-evaluations/my-status"));
+      const [status, profile] = await Promise.all([
+        apiClient.get<StudyEvaluationStatus | null>("/users/study-evaluations/my-status"),
+        apiClient.get<AccountProfile>("/auth/profile"),
+      ]);
+      setEvaluation(status);
+      setProfileComplete(isAccountProfileComplete(profile));
     } catch {
       if (!background) setEvaluation(null);
     }
@@ -88,7 +95,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
     try {
       await apiClient.post(`/documents/${targetId}/versions/${currentVersion.id}/read`);
       await loadData();
-      onNotify("success", "مطالعه ثبت شد", `نسخه ${currentVersion.version} «${currentVersion.title}» ثبت شد.`);
+      onNotify("success", "مطالعه ثبت شد", `مطالعهٔ «${currentVersion.title}» ثبت شد.`);
     } catch (error) {
       onNotify("error", "ثبت مطالعه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
@@ -105,7 +112,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   };
 
   const submitEvaluation = async () => {
-    if (!progress.canRequestEvaluation || evaluation?.status === "PENDING" || evaluation?.status === "APPROVED") return;
+    if (!profileComplete || !progress.canRequestEvaluation || evaluation?.status === "PENDING" || evaluation?.status === "APPROVED") return;
     setIsSubmitting(true);
     try {
       const result = await apiClient.post<StudyEvaluationStatus>("/users/study-evaluations/request", {
@@ -141,7 +148,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       <section className="space-y-5" aria-labelledby="doc-detail-title">
         <PageHeader
           title={version.title}
-          subtitle={`${version.category} · نسخه ${version.version}`}
+          subtitle={<>{version.category}{version.publishedAt && <> · <RecordedAt value={version.publishedAt} /></>}</>}
           breadcrumbs={[
             { label: "منابع آموزشی", to: "/library" },
             { label: version.title },
@@ -186,25 +193,8 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
     );
   }
 
-  const unread = documents.filter(({ currentVersion }) => !currentVersion.isRead);
   const pending = evaluation?.status === "PENDING";
   const approved = evaluation?.status === "APPROVED";
-
-  async function confirmStudy() {
-    setIsSubmitting(true);
-    try {
-      for (const { id, currentVersion } of unread) {
-        await apiClient.post(`/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(currentVersion.id)}/read`);
-      }
-      setStudyDialog(false);
-      onNotify("success", "مطالعهٔ اسناد ثبت شد");
-    } catch (error) {
-      onNotify("error", "ثبت مطالعه کامل نشد", error instanceof Error ? error.message : undefined);
-    } finally {
-      await loadData();
-      setIsSubmitting(false);
-    }
-  }
 
   return (
     <section className="space-y-5" aria-labelledby={showHeader ? "library-title" : undefined}>
@@ -228,11 +218,9 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       ) : (
         <Card variant="default" title="اسناد منتشرشده" action={isApprentice && (
           pending || approved ? <Button variant="primary" size="sm" disabled>{pending ? "در انتظار بررسی" : "بررسی تأیید شد"}</Button>
-          : (unread.length > 0 || progress.canRequestEvaluation) && (
-            <Button variant="primary" size="sm" onClick={() => setStudyDialog(true)}>
-              {unread.length > 0 ? "مطالعه شد" : "درخواست بررسی"}
+          : <Button variant="primary" size="sm" disabled={!profileComplete || !progress.canRequestEvaluation} onClick={() => setStudyDialog(true)}>
+              درخواست بررسی
             </Button>
-          )
         )}>
           <div className="overflow-x-auto" role="region" aria-label="جدول منابع آموزشی" tabIndex={0}>
           <table className="w-full text-start text-sm">
@@ -240,8 +228,12 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             <tbody className="divide-y divide-[var(--line)]">
               {documents.map((document) => (
                 <tr key={document.id}>
-                  <th scope="row" className="p-3 text-start">{document.currentVersion.title}</th>
+                  <th scope="row" className="p-3 text-start">
+                    {document.currentVersion.title}
+                    <span className="block text-xs font-normal text-[var(--muted)]"><RecordedAt value={document.currentVersion.publishedAt} /></span>
+                  </th>
                   <td className="p-3 text-end">
+                    {isApprentice && <Button variant="ghost" size="sm" disabled={document.currentVersion.isRead || busyVersionId !== null} loading={busyVersionId === document.currentVersion.id} onClick={() => void markRead(document)}>مطالعه شد</Button>}
                     <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} />} onClick={() => void download(document)}>دریافت فایل</Button>
                   </td>
                 </tr>
@@ -254,18 +246,14 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
           )}
         </Card>
       )}
-      <Modal isOpen={studyDialog} onClose={() => { if (!isSubmitting) setStudyDialog(false); }} title={unread.length > 0 ? "ثبت مطالعه" : "درخواست بررسی"} maxWidth="sm">
+      <Modal isOpen={studyDialog} onClose={() => { if (!isSubmitting) setStudyDialog(false); }} title="درخواست بررسی" maxWidth="sm">
         <div className="space-y-4">
-          {unread.length > 0 ? (
-            <p>با تأیید، مطالعهٔ نسخهٔ فعلی همهٔ اسناد این فهرست ثبت می‌شود.</p>
-          ) : (
-            <label className="block text-sm">
+<label className="block text-sm">
               یادداشت برای مدیر علمی (اختیاری)
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} rows={3} className="mt-2 w-full rounded-xl border p-3" />
             </label>
-          )}
-          <Button variant="primary" loading={isSubmitting} onClick={() => void (unread.length > 0 ? confirmStudy() : submitEvaluation())}>
-            {unread.length > 0 ? "تأیید مطالعه" : "ارسال درخواست"}
+          <Button variant="primary" loading={isSubmitting} onClick={() => void submitEvaluation()}>
+            ارسال درخواست
           </Button>
         </div>
       </Modal>

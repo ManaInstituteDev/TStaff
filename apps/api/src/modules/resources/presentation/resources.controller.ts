@@ -11,6 +11,7 @@ import {
   Inject,
   Req,
   ForbiddenException,
+  ConflictException,
   forwardRef,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
@@ -18,6 +19,7 @@ import {
   CreateResourceDtoSchema,
   CreateInterviewDtoSchema,
   CreateInterviewReportDtoSchema,
+  WithdrawInterviewReportDtoSchema,
   ResourceOrganizationDtoSchema,
   UpdateResourceDtoSchema,
   UpdateInterviewDtoSchema,
@@ -83,7 +85,7 @@ export class ResourcesController {
       return {
         ...resource.toJSON(),
         hasInterview: !!interview,
-        interview: interview ? { ...interview.toJSON(), hasReport: reports.length > 0, reportsCount: reports.length, latestReport: reports.at(-1)?.toJSON() ?? null } : null,
+        interview: interview ? { ...interview.toJSON(), hasReport: Boolean(reports.at(-1)?.toJSON().storedObjectId), reportsCount: reports.length, latestReport: reports.at(-1)?.toJSON() ?? null } : null,
         organization: await this.resourcesService.getOrganizationByResourceId(resource.id),
       };
     }));
@@ -135,6 +137,20 @@ export class ResourcesController {
     const interview =
       await this.resourcesService.getInterviewByResourceId(resourceId);
     return interview ? interview.toJSON() : null;
+  }
+
+  @Post("interviews/:interviewId/reports/withdraw")
+  @HttpCode(HttpStatus.OK)
+  async withdrawReport(@Param("interviewId") interviewId: string, @Body() body: unknown, @Req() request: any) {
+    const { expectedVersion } = WithdrawInterviewReportDtoSchema.parse(body);
+    const interview = await this.resourcesService.getInterviewById(interviewId);
+    if (!interview) throw new ForbiddenException("مصاحبه یافت نشد");
+    const resource = await this.resourcesService.getResourceById(interview.resourceId);
+    await this.researchService.assertOwnerCanEditStage(resource.researchCaseId, "SOURCES", request.user.id);
+    if (!await this.resourcesService.withdrawReport(interviewId, expectedVersion, request.user.id)) {
+      throw new ConflictException({ code: "STALE_REVISION", message: "نسخهٔ جاری گزارش تغییر کرده است." });
+    }
+    return { withdrawn: true };
   }
 
   @Post("interviews/:interviewId/reports")

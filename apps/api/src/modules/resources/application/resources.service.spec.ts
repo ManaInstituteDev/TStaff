@@ -171,5 +171,13 @@ describe("ResourcesService & Strict 1:1 Interview Rule (D-07, AT-30)", () => {
     // Now all resources have 1 interview and 1 report -> passes!
     const completeness = await service.assertSourcesStageCompleteness("case-1");
     expect(completeness.isComplete).toBe(true);
+    // FR-058 / AT-30: withdrawing the current attachment keeps the prior version.
+    await expect(service.withdrawReport(int2.id, 9, "researcher-1")).resolves.toBe(false);
+    await expect(service.withdrawReport(int2.id, 1, "researcher-1")).resolves.toBe(true);
+    const revisions = await service.getReportsByInterviewId(int2.id);
+    expect(revisions.map((revision) => revision.toJSON().storedObjectId)).toEqual([
+      "00000000-0000-4000-8000-000000000002", null,
+    ]);
+    await expect(service.assertSourcesStageCompleteness("case-1")).rejects.toThrow(IncompleteSourcesStageError);
   });
 });

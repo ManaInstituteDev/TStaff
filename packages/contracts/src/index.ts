@@ -547,6 +547,9 @@ export const CreateInterviewReportDtoSchema = z.object({
   fileId: z.string().uuid(),
   content: z.string().max(20000).optional(),
 });
+export const WithdrawInterviewReportDtoSchema = z.object({
+  expectedVersion: z.number().int().positive(),
+});
 export type CreateInterviewReportDto = z.infer<
   typeof CreateInterviewReportDtoSchema
 >;

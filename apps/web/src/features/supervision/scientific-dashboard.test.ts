@@ -4,7 +4,10 @@ import type {
 } from "@tstaff/contracts";
 import { describe, expect, it } from "vitest";
 import type { ApplicantItem } from "../../shared/types.js";
-import { summarizeScientificDashboard } from "./scientific-dashboard.js";
+import {
+  paginateDashboardRows,
+  summarizeScientificDashboard,
+} from "./scientific-dashboard.js";
 
 const pendingAt = "2026-11-20T08:30:00Z";
 const user: SupervisorWorkspaceUser = {
@@ -31,6 +34,22 @@ const applicant: ApplicantItem = {
   initialSupervisorId: "supervisor",
   createdAt: pendingAt,
 };
+
+describe("dashboard queue pagination", () => {
+  it("pages through rows and clamps a stale page when the result count shrinks", () => {
+    const rows = Array.from({ length: 23 }, (_, index) => index + 1);
+    expect(paginateDashboardRows(rows, 2)).toMatchObject({
+      page: 2,
+      totalPages: 3,
+      rows: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    });
+    expect(paginateDashboardRows(rows.slice(0, 4), 3)).toMatchObject({
+      page: 1,
+      totalPages: 1,
+      rows: [1, 2, 3, 4],
+    });
+  });
+});
 
 describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-048, AT-24, AT-40)", () => {
   it("links actionable assigned admissions and users to their existing files", () => {
@@ -75,9 +94,57 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
         },
       ],
     };
+    const explanationProject: ResearchCaseSnapshot = {
+      ...project,
+      id: "explanation",
+      stages: [
+        { id: "sources", stageType: "SOURCES", status: "APPROVED", version: 1 },
+        {
+          id: "explanation",
+          stageType: "EXPLANATION",
+          status: "SUBMITTED",
+          version: 1,
+        },
+      ],
+    };
+    const scenarioProject: ResearchCaseSnapshot = {
+      ...project,
+      id: "scenario",
+      stages: [
+        { id: "sources", stageType: "SOURCES", status: "APPROVED", version: 1 },
+        {
+          id: "explanation",
+          stageType: "EXPLANATION",
+          status: "APPROVED",
+          version: 1,
+        },
+        {
+          id: "prescription",
+          stageType: "PRESCRIPTION",
+          status: "APPROVED",
+          version: 1,
+        },
+        {
+          id: "scenario",
+          stageType: "SCENARIO",
+          status: "IN_PROGRESS",
+          version: 1,
+        },
+      ],
+    };
     const data = summarizeScientificDashboard(
       [
-        { ...user, cases: [project] },
+        {
+          ...user,
+          cases: [
+            project,
+            explanationProject,
+            scenarioProject,
+            { ...project, id: "completed", status: "COMPLETED" },
+            { ...project, id: "suspended", status: "SUSPENDED" },
+            { ...project, id: "archived", status: "ARCHIVED" },
+          ],
+        },
         {
           ...user,
           id: "historic",
@@ -89,7 +156,10 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
       "supervisor",
     );
 
-    expect(data.research.map(({ count }) => count)).toEqual([1, 0, 0, 0]);
-    expect(summarizeScientificDashboard([], [], "supervisor").rows).toEqual([]);
+    expect(data.research.map(({ count }) => count)).toEqual([1, 1, 0, 1]);
+    expect(data.researchTotal).toBe(3);
+    const empty = summarizeScientificDashboard([], [], "supervisor");
+    expect(empty.rows).toEqual([]);
+    expect(empty.researchTotal).toBe(0);
   });
 });

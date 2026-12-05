@@ -21,10 +21,13 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [busy, setBusy] = useState(false);
-  const [allowRedirect, setAllowRedirect] = useState(false);
+  const [savedPath, setSavedPath] = useState<string | null>(null);
 
-  const isDirty = !allowRedirect && !busy && (title.trim().length > 0 || subject.trim().length > 0);
+  const isDirty = !savedPath && (title.trim().length > 0 || subject.trim().length > 0);
   const blocker = useUnsavedChanges(isDirty);
+  useEffect(() => {
+    if (savedPath) navigate(savedPath, { replace: true });
+  }, [navigate, savedPath]);
 
   const loadInterns = useCallback(async () => {
     try {
@@ -70,13 +73,12 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
         researcherId,
       };
       const created = await apiClient.post<{ id: string; code: string }>("/research-cases", payload);
-      setAllowRedirect(true);
+      setSavedPath(`/projects/${encodeURIComponent(created.id)}?researcherId=${encodeURIComponent(researcherId)}`);
       onNotify(
         "success",
         "پرونده پژوهشی ایجاد شد",
         `پرونده با کد ${created.code} در مرحله آغازین منابع ایجاد گردید.`,
       );
-      navigate(`/projects/${encodeURIComponent(created.id)}?researcherId=${encodeURIComponent(researcherId)}`, { replace: true });
     } catch (err) {
       onNotify("error", "خطا در ایجاد پرونده", err instanceof Error ? err.message : undefined);
     } finally {

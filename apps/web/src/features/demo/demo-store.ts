@@ -1,6 +1,6 @@
 import { isAccountProfileComplete } from "@tstaff/contracts";
 import type { AccountProfileDetails } from "@tstaff/contracts";
-import { CreateStageSubmissionDtoSchema } from "@tstaff/contracts";
+import { CreateStageSubmissionDtoSchema, SubmitReviewDecisionDtoSchema } from "@tstaff/contracts";
 import {
   IRAN_PROVINCES,
   provinceNameFromId,
@@ -75,8 +75,10 @@ export interface DemoState {
   caseScenarios?: typeof DEMO_CASE_SCENARIOS;
   stageReports?: Record<string, {
     id: string; version: number; content: string; status: string; submittedAt: string; fileName: string;
+    decisions?: { id: string; decision: string; reason: string; decidedAt: string; feedbackFileId?: string }[];
   }[]>;
   sourceResources?: ResourceItem[];
+  sourceReportHistory?: Record<string, NonNullable<NonNullable<ResourceItem["interview"]>["latestReport"]>[]>;
   sourceHistory?: Record<string, { id: string; action: string; occurredAt: string; decision?: string; notes?: string }[]>;
   accountProfiles?: Record<string, AccountProfileDetails>;
   version: 2;
@@ -163,6 +165,8 @@ export function readDemoState(): DemoState {
       researchCases: Array.isArray(parsed.researchCases) ? [
         ...parsed.researchCases.map((item) => ({
           ...item,
+          supervisors: item.supervisors ?? seed.researchCases.find((sample) =>
+            sample.id === item.id && sample.researcherId === item.researcherId)?.supervisors,
           code: item.code === "TS-DEMO-001" || item.code === "20000000-0000-4000-8000-0000000000031"
             ? seed.researchCases.find(({ id }) => id === item.id)?.code ?? item.code : item.code,
           stages: item.stages.map((stage) => {
@@ -448,6 +452,7 @@ export function getDemoSupervisorReviews() {
   const supervisor = requireDemoSession(state);
   if (supervisor.role !== "SCIENTIFIC_SUPERVISOR") return [];
   return state.researchCases.flatMap((c) => {
+    if (!c.supervisors?.some(({ userId, isActive }) => userId === supervisor.id && isActive)) return [];
     const researcher = state.users.find((u) => u.id === c.researcherId);
     return c.stages
       .filter((s) => s.status === "SUBMITTED" && s.stageType !== "SCENARIO")
@@ -478,6 +483,7 @@ export function getDemoSupervisorScenarios() {
     return {
       id: sc.id,
       version: sc.version,
+      createdAt: sc.versions.find(({ version }) => version === sc.version)?.createdAt,
       caseVersion: researchCase?.version ?? 1,
       title: sc.title,
       summary: sc.summary,
@@ -618,15 +624,21 @@ export function getDemoResearchCases(researcherId?: string | null) {
   if (user.role === "SCIENTIFIC_SUPERVISOR") {
     return state.researchCases.filter(
       (rc) => (!researcherId || rc.researcherId === researcherId) && rc.supervisors?.some((s) => s.userId === user.id && s.isActive),
-    );
+    ).map((rc) => ({ ...rc, canReview: true }));
   }
   return [];
 }
 
 export function getDemoResearchCase(caseId: string) {
-  const rc = accessibleDemoCase(readDemoState(), caseId);
+  const state = readDemoState();
+  const user = requireDemoSession(state);
+  const rc = accessibleDemoCase(state, caseId);
   if (!rc) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
-  return rc;
+  return {
+    ...rc,
+    canReview: user.role === "SCIENTIFIC_SUPERVISOR" &&
+      Boolean(rc.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)),
+  };
 }
 
 export function getDemoCaseResources(caseId: string) {
@@ -647,7 +659,88 @@ export function getDemoStageSubmissions(stageId: string) {
       decidedAt: new Date(Date.parse(item.submittedAt) + 3600000).toISOString(),
     }] : [],
   }));
-  return [...(state.stageReports?.[stageId] ?? []).map((item) => ({ ...item, decisions: [] })), ...seeded];
+  const dynamic = state.stageReports?.[stageId] ?? [];
+  const dynamicIds = new Set(dynamic.map(({ id }) => id));
+  return [...dynamic, ...seeded.filter(({ id }) => !dynamicIds.has(id))];
+}
+
+export async function uploadDemoStageFeedback(file: File) {
+  if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 25 * 1024 * 1024) {
+    throw new Error("فایل باید PDF یا DOCX و حداکثر ۲۵ مگابایت باشد.");
+  }
+  const user = requireDemoSession(readDemoState());
+  if (user.role !== "SCIENTIFIC_SUPERVISOR" && user.role !== "SYSTEM_ADMIN") {
+    throw new Error("بارگذاری پیوست بازخورد برای این حساب مجاز نیست.");
+  }
+  const id = crypto.randomUUID();
+  const cache = await caches.open("tstaff-demo-stage-feedback");
+  await cache.put(`/demo-stage-feedback-files/${id}`, new Response(file));
+  return { id, originalName: file.name, scanStatus: "AVAILABLE" as const };
+}
+
+export function submitDemoStageReview(submissionId: string, input: unknown) {
+  const dto = SubmitReviewDecisionDtoSchema.parse(input);
+  updateDemoState((state) => {
+    const user = requireDemoSession(state);
+    if (user.role !== "SCIENTIFIC_SUPERVISOR" && user.role !== "SYSTEM_ADMIN") {
+      throw new Error("ثبت بازخورد برای این حساب مجاز نیست.");
+    }
+    const candidate = Object.entries(state.stageReports ?? {}).flatMap(([stageId, reports]) =>
+      (reports ?? []).filter(({ id }) => id === submissionId).map((report) => ({ stageId, report })),
+    )[0] ?? Object.entries(DEMO_STAGE_SUBMISSIONS).flatMap(([stageId, reports]) =>
+      (reports ?? []).filter(({ id }) => id === submissionId).map((report) => ({
+        stageId,
+        report: { ...report, fileName: "" },
+      })),
+    )[0];
+    if (!candidate) throw new Error("گزارش برای بررسی پیدا نشد.");
+    const project = state.researchCases.find((item) => item.stages.some(({ id }) => id === candidate.stageId));
+    const stage = project?.stages.find(({ id }) => id === candidate.stageId);
+    const assigned = project?.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive);
+    if (!project || !stage || !assigned || !["EXPLANATION", "PRESCRIPTION"].includes(stage.stageType) ||
+        stage.status !== "SUBMITTED" || candidate.report.status !== "SUBMITTED") {
+      throw new Error("این گزارش برای این مدیر علمی قابل داوری نیست.");
+    }
+    if (project.version !== dto.caseVersion || candidate.report.version !== dto.expectedVersion) {
+      throw new Error("نسخه پرونده یا گزارش تغییر کرده است. صفحه را تازه‌سازی کنید.");
+    }
+    const decidedAt = new Date().toISOString();
+    const nextStatus = dto.decision === "APPROVED" ? "APPROVED" : "REVISION_REQUIRED";
+    const stageStatus = dto.decision === "APPROVED" ? "APPROVED" : "REVISION_REQUESTED";
+    const stageOrder = ["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"];
+    const currentIndex = stageOrder.indexOf(stage.stageType);
+    const nextStageType = stageOrder[currentIndex + 1];
+    const storedReports = state.stageReports?.[candidate.stageId] ?? [];
+    const reviewReports = storedReports.some(({ id }) => id === submissionId)
+      ? storedReports
+      : [...storedReports, candidate.report];
+    return {
+      state: {
+        ...state,
+        stageReports: {
+          ...state.stageReports,
+          [candidate.stageId]: reviewReports.map((report) => report.id !== submissionId ? report : {
+              ...report,
+              status: nextStatus,
+              decisions: [{ id: crypto.randomUUID(), decision: dto.decision, reason: dto.reason, decidedAt,
+                ...(dto.feedbackFileId ? { feedbackFileId: dto.feedbackFileId } : {}) }, ...(report.decisions ?? [])],
+            }),
+        },
+        researchCases: state.researchCases.map((item) => item.id !== project.id ? item : {
+          ...item,
+          version: item.version + 1,
+          updatedAt: decidedAt,
+          status: dto.decision === "APPROVED" ? `${nextStageType}_STAGE` : item.status,
+          stages: item.stages.map((current) => current.id === stage.id
+            ? { ...current, status: stageStatus }
+            : dto.decision === "APPROVED" && current.stageType === nextStageType && current.status === "PENDING"
+              ? { ...current, status: "IN_PROGRESS" }
+              : current),
+        }),
+      },
+      result: undefined,
+    };
+  });
 }
 
 export async function submitDemoStageReport(stageId: string, input: { content: string; expectedVersion: number }, file: File) {

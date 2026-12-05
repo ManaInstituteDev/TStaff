@@ -1,4 +1,4 @@
-import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema } from "@tstaff/contracts";
+import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, ReviewDecisionDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
 import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
 import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
@@ -28,12 +28,65 @@ function initialHistory(caseId: string) {
 
 export function demoSources(method: string, path: string, body: unknown) {
   const sources = path.match(/^\/research-cases\/([^/]+)\/(resources(?:\/complete)?|sources-history)$/);
-  const resourceRoute = path.match(/^\/(resources|interviews)\/([^/]+)(?:\/(organization|interview|reports))?$/);
+  const review = path.match(/^\/research-cases\/([^/]+)\/stages\/SOURCES\/review$/);
+  const resourceRoute = path.match(/^\/(resources|interviews)\/([^/]+)(?:\/(organization|interview|reports(?:\/withdraw)?))?$/);
   if (sources?.[2] === "sources-history" && method === "GET") {
     getDemoResearchCase(sources[1]!);
     return { value: readDemoState().sourceHistory?.[sources[1]!] ?? initialHistory(sources[1]!) };
   }
-  if (!["POST", "PATCH"].includes(method) || (!sources && !resourceRoute)) return undefined;
+  if (!["POST", "PATCH"].includes(method) || (!sources && !review && !resourceRoute)) return undefined;
+
+  if (method === "POST" && review) {
+    const decision = ReviewDecisionDtoSchema.parse(body);
+    const value = updateDemoState<unknown>((state) => {
+      const user = requireDemoSession(state);
+      const research = state.researchCases.find(({ id }) => id === review[1]);
+      if (!research) throw new Error("پرونده در حساب نمایشی پیدا نشد.");
+      const current = research.stages.find(({ stageType }) => stageType === "SOURCES");
+      if (user.role !== "SCIENTIFIC_SUPERVISOR" ||
+          !research.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)) {
+        throw new Error("فقط مدیر علمی پرونده می‌تواند منابع را بررسی کند.");
+      }
+      if (!current || current.status !== "SUBMITTED" || decision.expectedVersion !== research.version) {
+        throw new Error("نسخه پرونده تغییر کرده یا منابع در انتظار بررسی نیست.");
+      }
+      if (decision.decision === "APPROVED") {
+        const resources = (state.sourceResources ?? DEMO_CASE_RESOURCES).filter(({ researchCaseId }) => researchCaseId === research.id);
+        if (!resources.length || resources.some(({ interview }) => !interview?.hasReport)) {
+          throw new Error("مصاحبه و گزارش همه منابع باید تکمیل باشد.");
+        }
+      }
+      const nextStatus = decision.decision === "APPROVED" ? "APPROVED" as const : "REVISION_REQUESTED" as const;
+      const now = new Date().toISOString();
+      const updatedCase = {
+        ...research,
+        status: decision.decision === "APPROVED" ? research.status : "SOURCES_STAGE",
+        version: research.version + 1,
+        updatedAt: now,
+        stages: research.stages.map((stage) => stage.stageType === "SOURCES"
+          ? { ...stage, status: nextStatus }
+          : decision.decision === "APPROVED" && stage.stageType === "EXPLANATION" && stage.status === "PENDING"
+            ? { ...stage, status: "IN_PROGRESS" as const }
+            : stage),
+      };
+      return {
+        state: {
+          ...state,
+          researchCases: state.researchCases.map((item) => item.id === research.id ? updatedCase : item),
+          sourceHistory: {
+            ...state.sourceHistory,
+            [research.id]: [
+              { id: crypto.randomUUID(), action: "STAGE_REVIEW_DECIDED", decision: decision.decision,
+                occurredAt: now, ...(decision.notes ? { notes: decision.notes } : {}) },
+              ...(state.sourceHistory?.[research.id] ?? initialHistory(research.id)),
+            ],
+          },
+        },
+        result: updatedCase,
+      };
+    });
+    return { value };
+  }
 
   const value = updateDemoState<unknown>((state) => {
     const user = requireDemoSession(state);
@@ -54,7 +107,7 @@ export function demoSources(method: string, path: string, body: unknown) {
     const transition = (status: "IN_PROGRESS" | "SUBMITTED", action: string, notes?: string) => ({
       ...state,
       researchCases: state.researchCases.map((item) => item.id !== research.id ? item : {
-        ...item, version: (item.version ?? 1) + 1, status: "SOURCES_STAGE",
+        ...item, version: (item.version ?? 1) + 1, status: "SOURCES_STAGE", updatedAt: new Date().toISOString(),
         stages: item.stages.map((current) => current.stageType === "SOURCES"
           ? { ...current, status }
           : stage.status === "APPROVED" ? { ...current, status: "REVIEW_REQUIRED" as const } : current),
@@ -93,9 +146,16 @@ export function demoSources(method: string, path: string, body: unknown) {
     } else if (existing.interview && resourceRoute?.[1] === "interviews") {
       const interview = existing.interview;
       if (resourceRoute[3] === "reports") {
-        const { title } = CreateInterviewReportDtoSchema.parse(body);
+        const { title, fileId } = CreateInterviewReportDtoSchema.parse(body);
         const version = (interview.reportsCount ?? 0) + 1;
-        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version } } };
+        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version, storedObjectId: fileId, createdAt: new Date().toISOString() } } };
+      } else if (resourceRoute[3] === "reports/withdraw") {
+        const { expectedVersion } = WithdrawInterviewReportDtoSchema.parse(body);
+        const current = interview.latestReport;
+        if (!interview.hasReport || !current || current.version !== expectedVersion) throw new Error("نسخهٔ جاری گزارش تغییر کرده است.");
+        const version = expectedVersion + 1;
+        updated = { ...existing, interview: { ...interview, hasReport: false, reportsCount: version,
+          latestReport: { id: crypto.randomUUID(), title: current.title, version } } };
       } else {
         const data = UpdateInterviewDtoSchema.parse(body);
         const edited = { ...interview, ...data, conductedAt: data.conductedAt ? new Date(data.conductedAt).toISOString() : interview.conductedAt };
@@ -105,7 +165,11 @@ export function demoSources(method: string, path: string, body: unknown) {
     } else {
       updated = { ...existing, ...UpdateResourceDtoSchema.parse(body) };
     }
-    return { state: { ...state, sourceResources: resources.map((item) => item.id === updated.id ? updated : item) }, result: result ?? updated };
+    const previous = existing.interview?.latestReport;
+    return { state: { ...state, sourceResources: resources.map((item) => item.id === updated.id ? updated : item),
+      ...(previous && updated.interview?.latestReport?.id !== previous.id
+        ? { sourceReportHistory: { ...state.sourceReportHistory, [existing.id]: [...(state.sourceReportHistory?.[existing.id] ?? []), previous] } }
+        : {}) }, result: result ?? updated };
   });
   return { value };
 }

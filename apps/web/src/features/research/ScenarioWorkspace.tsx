@@ -13,6 +13,7 @@ import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { Input } from "../../shared/ui/Input.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
@@ -26,6 +27,8 @@ interface ScenarioItem {
   summary: string;
   content: string;
   status: string;
+  createdAt?: string;
+  updatedAt?: string;
   createdById?: string | null;
   versions?: ScenarioVersionDto[];
   decisions?: ScenarioDecisionDto[];
@@ -127,7 +130,7 @@ export const ScenarioWorkspace: React.FC<{
     try {
       const items = await apiClient.get<ScenarioItem[]>(`/research-cases/${caseId}/scenarios`);
       setList(items);
-      select(items.find((item) => item.id === selectedId) ?? items[0] ?? null);
+      select(items.find((item) => item.id === selectedId) ?? null);
     } catch (error) {
       onNotify("error", "سناریوها بارگذاری نشدند", error instanceof Error ? error.message : undefined);
     } finally { setLoading(false); }
@@ -190,24 +193,18 @@ export const ScenarioWorkspace: React.FC<{
             <li key={item.id}>
               <button type="button" disabled={busy || dirty} aria-pressed={scenario?.id === item.id && !editing}
                 className="motion-control flex w-full flex-wrap justify-between gap-2 rounded-xl border p-3 text-start hover:bg-[var(--surface-muted)]"
-                onClick={() => select(item)}>
+                onClick={() => select(scenario?.id === item.id ? null : item)}>
                 <span className="break-words font-bold">{item.title}</span><span>{statusLabelFa(item.status)}</span>
               </button>
-            </li>
-          ))}
-        </ul>
-        {!list.length && !loading && <p className="text-sm">هنوز سناریویی ثبت نشده است.</p>}
-      </Card>
-
-      {loading ? (
-        <LoadingState message="در حال دریافت سناریو..." />
-      ) : scenario && !editing ? (
-        <Card variant="default" className="space-y-3">
+              {scenario?.id === item.id && !editing && (<Card variant="default" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-base font-bold text-[#162F48]">{scenario.title}</h4>
             <Badge variant={scenario.status === "APPROVED_INTERNAL" ? "success" : "warning"} size="sm">
-              {statusLabelFa(scenario.status)} · نسخه {scenario.version}
+              {statusLabelFa(scenario.status)}
             </Badge>
+          </div>
+          <div className="text-xs text-[var(--muted)]">
+            <RecordedAt value={scenario.updatedAt ?? scenario.versions?.find(({ version }) => version === scenario.version)?.createdAt ?? scenario.createdAt} />
           </div>
           {canEdit && ["DRAFT", "APPROVED_INTERNAL"].includes(scenario.status) && (
             <Button size="sm" variant="secondary" onClick={() => select(scenario, true)}>ویرایش سناریو</Button>
@@ -219,8 +216,14 @@ export const ScenarioWorkspace: React.FC<{
             <div><dt className="text-[#496479]">استان</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.province || "-"}</dd></div>
             <div><dt className="text-[#496479]">دسته‌بندی</dt><dd className="mt-1 font-semibold text-[#162F48]">{parsedCurrent.category || "-"}</dd></div>
           </dl>
-        </Card>
-      ) : null}
+        </Card>)}
+            </li>
+          ))}
+        </ul>
+        {!list.length && !loading && <p className="text-sm">هنوز سناریویی ثبت نشده است.</p>}
+      </Card>
+
+      {loading && <LoadingState message="در حال دریافت سناریو..." />}
 
       {!loading && canEdit && editing && (
         <Card variant="default">
@@ -298,21 +301,6 @@ export const ScenarioWorkspace: React.FC<{
         </Card>
       )}
 
-      {scenario?.versions && scenario.versions.length > 0 && (
-        <Card variant="default" className="space-y-2">
-          <h4 className="text-xs font-bold text-[#162F48]">تاریخچه نسخه‌های سناریو ({scenario.versions.length})</h4>
-          <ul className="divide-y divide-[#087674]/10 text-xs">
-            {scenario.versions.map((v) => (
-              <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="font-semibold text-[#162F48]">نسخه {v.version}: {v.title}</span>
-                {parseContent(v.content).fileId && <Button size="sm" variant="secondary" onClick={() => download(scenario, v)}>دریافت فایل نسخه</Button>}
-                <span className="text-[#496479]">{statusLabelFa(v.status)} · {new Date(v.createdAt).toLocaleString("fa-IR")}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
       {scenario?.decisions && scenario.decisions.length > 0 && (
         <Card variant="default" className="space-y-2">
           <h4 className="text-xs font-bold text-[#162F48]">سوابق بررسی علمی سناریو ({scenario.decisions.length})</h4>
@@ -321,10 +309,10 @@ export const ScenarioWorkspace: React.FC<{
               <li key={d.id} className="space-y-1 py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant={d.decision === "APPROVED" ? "success" : "warning"} size="sm">
-                    {d.decision === "APPROVED" ? "تأییدشده" : "نیازمند اصلاح"} · نسخه {d.actualVersion}
+                    {d.decision === "APPROVED" ? "تأییدشده" : "نیازمند اصلاح"}
                   </Badge>
                   <span className="text-[#496479]">
-                    {d.reviewerName || "مدیر علمی"} · {new Date(d.decidedAt).toLocaleString("fa-IR")}
+                    {d.reviewerName || "مدیر علمی"} · <RecordedAt value={d.decidedAt} />
                   </span>
                 </div>
                 <p className="text-[#162F48]">{d.reason}</p>

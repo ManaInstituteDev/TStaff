@@ -228,7 +228,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       case "APPROVED":
         return (
           <Badge variant="success" dot>
-            تأیید علمی (کارآموز فعال)
+            تأیید شده
           </Badge>
         );
       case "IN_REVIEW":

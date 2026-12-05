@@ -1,7 +1,9 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
+import { ResourceReadOnlyStep } from "./ResourceReadOnlyStep.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Building2, FileCheck2, Mic, Plus, UserRound } from "lucide-react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Building2, FileCheck2, Mic, Plus, RotateCcw, UserRound } from "lucide-react";
 import { IRAN_PROVINCES, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
@@ -44,6 +46,7 @@ export interface ResourcesManagerProps {
   canAddApproved?: boolean;
   onNotify: Notice;
   canEdit?: boolean;
+  canReview?: boolean;
   caseVersion: number;
   stageStatus: StageStatus;
   onWorkflowChanged: () => Promise<void>;
@@ -56,6 +59,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   canAddApproved = false,
   onNotify,
   canEdit: canEditStage = true,
+  canReview = false,
   caseVersion,
   stageStatus,
   onWorkflowChanged,
@@ -76,7 +80,6 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const { resourceId } = useParams();
-  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const wizardOpen = !!resourceId;
@@ -95,16 +98,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const sourcePath = `/projects/${caseId}/stages/SOURCES${query.get("researcherId") ? `?researcherId=${query.get("researcherId")}` : ""}`;
 
   const loadedResource = useRef<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const skipNextBlockRef = useRef(false);
-  const blocker = useUnsavedChanges(dirty && !skipNextBlockRef.current);
-
-  useEffect(() => {
-    skipNextBlockRef.current = false;
-  }, [pathname, search]);
+  const dirtyRef = useRef(false);
+  const blocker = useUnsavedChanges(() => dirtyRef.current);
 
   const [selectedResource, setSelectedResource] = useState<ResourceItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewNotes, setReviewNotes] = useState("");
   const [personName, setPersonName] = useState("");
   const [personAge, setPersonAge] = useState("");
   const [position, setPosition] = useState("");
@@ -133,6 +132,29 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       onNotify("success", "منابع برای بررسی ارسال شد", "مرحله بعد پس از تأیید مدیر علمی باز می‌شود.");
     } catch (error) {
       onNotify("error", "اتمام منابع انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewSources = async (decision: "APPROVED" | "REVISION_REQUESTED") => {
+    if (busy) return;
+    if (decision === "REVISION_REQUESTED" && reviewNotes.trim().length < 5) {
+      onNotify("warning", "دلیل اصلاح را بنویسید", "برای درخواست اصلاح، دست‌کم ۵ نویسه لازم است.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiClient.post(`/research-cases/${caseId}/stages/SOURCES/review`, {
+        decision,
+        notes: reviewNotes.trim(),
+        expectedVersion: caseVersion,
+      });
+      setReviewNotes("");
+      await onWorkflowChanged();
+      onNotify("success", decision === "APPROVED" ? "منابع تأیید شد" : "درخواست اصلاح ثبت شد");
+    } catch (error) {
+      onNotify("error", "ثبت بازخورد انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -217,13 +239,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     if (resourceId === "new") {
       resetPersonForm();
       loadedResource.current = resourceId;
-      setDirty(false);
+      dirtyRef.current = false;
     } else {
       const resource = resources.find((item) => item.id === resourceId);
       if (resource) {
         populate(resource);
         loadedResource.current = resourceId;
-        setDirty(false);
+        dirtyRef.current = false;
       }
     }
   }, [resourceId, loading, resources]);
@@ -251,8 +273,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
         ? await apiClient.patch<ResourceItem>(`/resources/${selectedResource.id}`, data)
         : await apiClient.post<ResourceItem>(`/research-cases/${caseId}/resources`, data);
       setSelectedResource((current) => (current ? { ...current, ...resource } : resource));
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       navigate(resourcePath(resource.id, 2), { replace: resourceId === "new" });
       await loadResources();
       await onWorkflowChanged();
@@ -277,8 +298,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           description: organizationDescription.trim(),
         });
       }
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       setWizardStep(3);
       await loadResources();
       await onWorkflowChanged();
@@ -320,8 +340,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             }
           : current,
       );
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       setWizardStep(4);
       await loadResources();
       await onWorkflowChanged();
@@ -338,7 +357,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     if (!selectedResource?.interview?.id || !reportFile) return;
     setBusy(true);
     try {
-      const uploaded = isDemoMode() ? { id: crypto.randomUUID(), scanStatus: "AVAILABLE" as const, size: reportFile.size, originalName: reportFile.name } :
+      const demoFileId = isDemoMode() ? crypto.randomUUID() : null;
+      if (demoFileId) {
+        const cache = await caches.open("tstaff-demo-source-reports");
+        await cache.put(`/demo-source-files/${demoFileId}`, new Response(reportFile));
+      }
+      const uploaded = demoFileId ? { id: demoFileId, scanStatus: "AVAILABLE" as const, size: reportFile.size, originalName: reportFile.name } :
         uploadedFile?.scanStatus === "QUARANTINED"
           ? await apiClient.post<UploadedFile>(`/files/${uploadedFile.id}/rescan`)
           : await apiClient.upload<UploadedFile>("/files", reportFile);
@@ -353,8 +377,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       });
       await loadResources();
       await onWorkflowChanged();
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       navigate(sourcePath);
       onNotify("success", "گزارش مکتوب ثبت شد", "گزارش نسخه‌دار و به‌صورت خصوصی به مصاحبه پیوست شد.");
     } catch (error) {
@@ -364,29 +387,60 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     }
   };
 
+  const currentReport = selectedResource?.interview?.hasReport ? selectedResource.interview.latestReport : null;
+  const orderedHistory = [...history].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+  const withdrawReport = async () => {
+    if (!selectedResource?.interview || !currentReport || busy) return;
+    setBusy(true);
+    try {
+      await apiClient.post(`/interviews/${encodeURIComponent(selectedResource.interview.id)}/reports/withdraw`, {
+        expectedVersion: currentReport.version,
+      });
+      await loadResources();
+      onNotify("success", "فایل از گزارش جاری برداشته شد");
+    } catch (error) {
+      onNotify("error", "برداشتن فایل انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally { setBusy(false); }
+  };
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {wizardOpen && (
-          <button type="button" onClick={() => navigate(sourcePath)} className="text-xs font-semibold text-[#087674] hover:underline">
-            بازگشت به فهرست منابع
-          </button>
-        )}
-        <div className="flex flex-wrap gap-2">
+      {!wizardOpen && canReview && stageStatus === "SUBMITTED" && (
+        <section className="space-y-3 rounded-xl border border-[#087674]/20 bg-white p-3 text-sm">
+          <label className="block text-xs font-semibold text-[#162F48]">
+            بازخورد مدیر علمی
+            <textarea
+              rows={4}
+              value={reviewNotes}
+              onChange={(event) => setReviewNotes(event.target.value)}
+              disabled={busy}
+              className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-white p-3 text-sm font-normal text-[#162F48]"
+              placeholder="بازخورد یا موارد نیازمند اصلاح را بنویسید..."
+            />
+          </label>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" size="sm" loading={busy} icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => void reviewSources("REVISION_REQUESTED")}>
+              درخواست اصلاح
+            </Button>
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void reviewSources("APPROVED")}>
+              تأیید منابع
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {!wizardOpen && !canReview && <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" disabled={!canEditStage || loading || resources.length === 0 || resources.some((resource) => !resource.interview?.hasReport) || busy} onClick={() => void submitSources()}>
             اتمام منابع و ارسال برای تأیید
           </Button>
           <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canEditStage && !canAddApproved} onClick={startNew}>
             افزودن منبع
           </Button>
-        </div>
-      </div>
+        </div>}
 
-      {!canEdit && stageStatus !== "APPROVED" && (
+      {!canEdit && !canReview && stageStatus !== "APPROVED" && stageStatus !== "SUBMITTED" && (
         <div className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-xs text-[#496479]">
-          {stageStatus === "SUBMITTED"
-            ? "منابع برای بررسی ارسال شده و در کارتابل مدیر علمی قرار دارد."
-            : "این مرحله فعلاً فقط برای مشاهده در دسترس است."}
+          این مرحله فعلاً فقط برای مشاهده در دسترس است.
         </div>
       )}
 
@@ -396,16 +450,33 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           {historyError ? <p>دریافت تاریخچه ناموفق بود.</p> : history.length === 0 ? (
             <p>هنوز سابقه‌ای ثبت نشده است.</p>
           ) : (
-            <ol className="mt-2 space-y-2">
-              {history.map((entry) => (
-                <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
-                  <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
-                  {" · "}
-                  <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
-                  {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol className="mt-2">
+                {orderedHistory.slice(0, 1).map((entry) => (
+                  <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
+                    <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
+                    {" · "}
+                    <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
+                    {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
+                  </li>
+                ))}
+              </ol>
+              {orderedHistory.length > 1 && (
+                <details className="mt-2 border-t border-[#087674]/10 pt-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-[#087674]">نمایش بیشتر</summary>
+                  <ol className="mt-2 space-y-2">
+                    {orderedHistory.slice(1).map((entry) => (
+                      <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
+                        <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
+                        {" · "}
+                        <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
+                        {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </>
           )}
         </section>
       )}
@@ -450,7 +521,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                     <Mic className="h-3.5 w-3.5 text-[#087674]" />
                     <span>
                       مصاحبه {resource.interview.hasReport ? "و گزارش ثبت شده" : "ثبت شده؛ گزارش در انتظار"}
-                      {resource.interview.latestReport ? ` · نسخه ${resource.interview.latestReport.version}` : ""}
+                      {resource.interview.latestReport?.createdAt && <> · <RecordedAt value={resource.interview.latestReport.createdAt} /></>}
                     </span>
                   </div>
                 )}
@@ -484,11 +555,8 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       <UnsavedChangesDialog blocker={blocker} />
 
       {wizardOpen && (
-        <Card variant="elevated" className="space-y-4" onChange={() => setDirty(true)}>
+        <Card variant="elevated" className="space-y-4" onChange={() => { dirtyRef.current = true; }}>
           <div>
-            <Link to={sourcePath} className="mb-2 inline-block text-xs font-semibold text-[#087674] underline">
-              بازگشت به منابع پژوهش
-            </Link>
             <h4 className="text-lg font-bold text-[#162F48]">{selectedResource?.title ?? "ثبت منبع پژوهشی"}</h4>
             <p className="mt-1 text-xs text-[#496479]">
               {steps[wizardStep - 1]} · گام {wizardStep} از ۴
@@ -501,47 +569,17 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             </p>
           )}
 
-          {!canEdit && selectedResource && (
-            <dl className="grid gap-3 rounded-2xl bg-[#EAF3FA]/60 p-4 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs text-[#496479]">سن</dt><dd className="font-semibold text-[#162F48]">{selectedResource.personAge ?? "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">سمت</dt><dd className="font-semibold text-[#162F48]">{selectedResource.position || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">استان / شهرستان</dt><dd className="font-semibold text-[#162F48]">{selectedResource.province || "-"} / {selectedResource.county || "-"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">تماس</dt><dd className="font-semibold text-[#162F48]">{selectedResource.contactInfo || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">مجموعه</dt><dd className="font-semibold text-[#162F48]">{selectedResource.organization?.name || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">مصاحبه</dt><dd className="font-semibold text-[#162F48]">{selectedResource.interview ? new Date(selectedResource.interview.conductedAt).toLocaleString("fa-IR") : "ثبت نشده"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-[#496479]">یادداشت مصاحبه</dt><dd className="text-xs leading-6 text-[#162F48]">{selectedResource.interview?.notes || "ثبت نشده"}</dd></div>
-              {selectedResource.interview?.latestReport?.storedObjectId && (
-                <div className="sm:col-span-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      void apiClient.download(
-                        `/files/${selectedResource.interview!.latestReport!.storedObjectId}/download`,
-                        selectedResource.interview!.latestReport!.title,
-                      )
-                    }
-                  >
-                    دریافت گزارش مکتوب
-                  </Button>
-                </div>
-              )}
-            </dl>
-          )}
-
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {steps.map((step, index) => {
               const target = (index + 1) as WizardStep;
-              const available = canEdit && (target === 1 || !!selectedResource) && (target < 4 || !!selectedResource?.interview?.id);
+              const available = canEdit ? (target === 1 || !!selectedResource) && (target < 4 || !!selectedResource?.interview?.id) : !!selectedResource;
               return (
                 <button
                   type="button"
                   key={step}
                   disabled={!available}
-                  onClick={() => {
-                    skipNextBlockRef.current = true;
-                    setWizardStep(target);
-                  }}
+                  aria-current={target === wizardStep ? "step" : undefined}
+                  onClick={() => setWizardStep(target)}
                   className={`rounded-xl px-2 py-2 text-center text-xs font-medium disabled:opacity-40 ${
                     target === wizardStep
                       ? "bg-[#087674] text-[#FFFFFF]"
@@ -555,6 +593,16 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
               );
             })}
           </div>
+
+          {!canEdit && selectedResource && (
+            <>
+              <ResourceReadOnlyStep resource={selectedResource} step={wizardStep}
+                onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")} />
+              <Button type="button" size="sm" variant="ghost" onClick={() => navigate(sourcePath)}>
+                بازگشت به منابع و مصاحبه‌ها
+              </Button>
+            </>
+          )}
 
           {wizardStep === 1 && canEdit && (
             <form onSubmit={savePerson} className="grid gap-3 text-right md:grid-cols-2">
@@ -577,7 +625,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 </select>
               </label>
               <Input label="شهرستان" value={county} onChange={(event) => setCounty(event.target.value)} />
-              <Input label="راه ارتباطی" value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} />
+              <Input label="شماره تلفن" type="tel" value={contactInfo} onChange={(event) => setContactInfo(event.target.value)} />
               <label className="block text-xs font-medium text-[#162F48] md:col-span-2">
                 توضیحات فرد
                 <textarea
@@ -587,7 +635,8 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>
-              <div className="flex justify-end md:col-span-2">
+              <div className="flex items-center justify-between gap-2 md:col-span-2">
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy}>ذخیره فرد و ادامه</Button>
               </div>
             </form>
@@ -610,11 +659,11 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>
-              <div className="flex flex-wrap justify-between gap-2">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(1)}>بازگشت</Button>
-                <div className="flex gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setWizardStep(3)}>بدون مجموعه، ادامه</Button>
-                  <Button type="submit" variant="primary" loading={busy}>ذخیره مجموعه و ادامه</Button>
+              <div className="flex items-center justify-between gap-1">
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
+                <div className="flex items-center gap-1">
+                  <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setWizardStep(3)}>رد کردن</Button>
+                  <Button type="submit" size="sm" variant="primary" loading={busy}>ذخیره و ادامه</Button>
                 </div>
               </div>
             </form>
@@ -641,7 +690,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 />
               </label>
               <div className="flex justify-between">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(2)}>بازگشت</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy}>ثبت مصاحبه و ادامه</Button>
               </div>
             </form>
@@ -649,10 +698,15 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
 
           {wizardStep === 4 && canEdit && (
             <form onSubmit={uploadReport} className="space-y-3 text-right">
-              {selectedResource?.interview?.hasReport && (
-                <p className="text-xs font-semibold text-[#B83B2B]">
-                  نسخه {selectedResource.interview.latestReport?.version} قبلاً ثبت شده است؛ فایل جدید به‌عنوان نسخه بعدی نگهداری می‌شود.
-                </p>
+              {currentReport && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">
+                  <span>{currentReport.title}{currentReport.createdAt && <> · <RecordedAt value={currentReport.createdAt} /></>}</span>
+                  {currentReport.storedObjectId && <Button type="button" size="sm" variant="secondary" onClick={() => {
+                    void apiClient.download(`/files/${currentReport.storedObjectId}/download`, currentReport.title)
+                      .catch(() => onNotify("error", "دریافت فایل انجام نشد"));
+                  }}>دریافت فایل</Button>}
+                  <Button type="button" variant="danger" size="sm" loading={busy} onClick={() => void withdrawReport()}>برداشتن فایل از گزارش جاری</Button>
+                </div>
               )}
               <p className="text-xs text-[#496479]">
                 گزارش مکتوب با محدودیت ۲۵ مگابایت و صرفاً در قالب پی‌دی‌اف یا ورد پذیرفته می‌شود. فایل تا تأیید اسکن در دسترس دانلود نیست.
@@ -674,7 +728,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                 </p>
               )}
               <div className="flex justify-between">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(3)}>بازگشت</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!reportFile}>بارگذاری و ثبت گزارش</Button>
               </div>
             </form>

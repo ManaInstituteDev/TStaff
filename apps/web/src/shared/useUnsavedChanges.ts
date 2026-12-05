@@ -2,24 +2,25 @@ import { useCallback } from "react";
 import { useBeforeUnload, useBlocker, type BlockerFunction } from "react-router-dom";
 
 /** Protect drafts on both in-app navigation and browser refresh/close. */
-export function useUnsavedChanges(dirty: boolean) {
+export function useUnsavedChanges(dirty: boolean | (() => boolean)) {
+  const isDirty = useCallback(() => typeof dirty === "function" ? dirty() : dirty, [dirty]);
   const shouldBlock = useCallback<BlockerFunction>(
     ({ currentLocation, nextLocation }) =>
-      dirty &&
+      isDirty() &&
       `${currentLocation.pathname}${currentLocation.search}` !==
         `${nextLocation.pathname}${nextLocation.search}`,
-    [dirty],
+    [isDirty],
   );
   const blocker = useBlocker(shouldBlock);
   useBeforeUnload(
     useCallback(
       (event) => {
-        if (dirty) {
+        if (isDirty()) {
           event.preventDefault();
           event.returnValue = "";
         }
       },
-      [dirty],
+      [isDirty],
     ),
   );
   return blocker;

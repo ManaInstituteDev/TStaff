@@ -482,6 +482,7 @@ export const DEMO_RESEARCH_CASES: ResearchCaseItem[] = [
     code: `4050823757032${number}`,
     researcherId: "20000000-0000-4000-8000-000000000003",
     title, subject, status: "ARCHIVED", version: 1,
+    supervisors: [{ id: sampleId("83", String(number).padStart(3, "0")), userId: DEMO_SUPERVISOR_ID, role: "MAIN_SUPERVISOR", isActive: true }],
     createdAt: `${date}T09:00:00.000Z`,
     updatedAt: `${date}T12:00:00.000Z`,
     stages: (["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"] as const).map((stageType, index) => ({
