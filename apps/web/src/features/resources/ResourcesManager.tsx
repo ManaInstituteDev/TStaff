@@ -1,4 +1,5 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
+import { ResourceReadOnlyStep } from "./ResourceReadOnlyStep.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -500,43 +501,16 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             </p>
           )}
 
-          {!canEdit && selectedResource && (
-            <dl className="grid gap-3 rounded-2xl bg-[#EAF3FA]/60 p-4 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs text-[#496479]">سن</dt><dd className="font-semibold text-[#162F48]">{selectedResource.personAge ?? "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">سمت</dt><dd className="font-semibold text-[#162F48]">{selectedResource.position || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">استان / شهرستان</dt><dd className="font-semibold text-[#162F48]">{selectedResource.province || "-"} / {selectedResource.county || "-"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">تماس</dt><dd className="font-semibold text-[#162F48]">{selectedResource.contactInfo || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">مجموعه</dt><dd className="font-semibold text-[#162F48]">{selectedResource.organization?.name || "ثبت نشده"}</dd></div>
-              <div><dt className="text-xs text-[#496479]">مصاحبه</dt><dd className="font-semibold text-[#162F48]">{selectedResource.interview ? new Date(selectedResource.interview.conductedAt).toLocaleString("fa-IR") : "ثبت نشده"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-[#496479]">یادداشت مصاحبه</dt><dd className="text-xs leading-6 text-[#162F48]">{selectedResource.interview?.notes || "ثبت نشده"}</dd></div>
-              {selectedResource.interview?.latestReport?.storedObjectId && (
-                <div className="sm:col-span-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      void apiClient.download(
-                        `/files/${selectedResource.interview!.latestReport!.storedObjectId}/download`,
-                        selectedResource.interview!.latestReport!.title,
-                      )
-                    }
-                  >
-                    دریافت گزارش مکتوب
-                  </Button>
-                </div>
-              )}
-            </dl>
-          )}
-
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {steps.map((step, index) => {
               const target = (index + 1) as WizardStep;
-              const available = canEdit && (target === 1 || !!selectedResource) && (target < 4 || !!selectedResource?.interview?.id);
+              const available = canEdit ? (target === 1 || !!selectedResource) && (target < 4 || !!selectedResource?.interview?.id) : !!selectedResource;
               return (
                 <button
                   type="button"
                   key={step}
                   disabled={!available}
+                  aria-current={target === wizardStep ? "step" : undefined}
                   onClick={() => setWizardStep(target)}
                   className={`rounded-xl px-2 py-2 text-center text-xs font-medium disabled:opacity-40 ${
                     target === wizardStep
@@ -551,6 +525,11 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
               );
             })}
           </div>
+
+          {!canEdit && selectedResource && (
+            <ResourceReadOnlyStep resource={selectedResource} step={wizardStep}
+              onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")} />
+          )}
 
           {wizardStep === 1 && canEdit && (
             <form onSubmit={savePerson} className="grid gap-3 text-right md:grid-cols-2">
