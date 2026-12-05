@@ -1,8 +1,17 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { FolderGit2, Plus, RotateCcw, Search } from "lucide-react";
-import type { ResearchChangeRequestDto, StageStatus, StageType } from "@tstaff/contracts";
+import type {
+  ResearchChangeRequestDto,
+  StageStatus,
+  StageType,
+} from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { useAuth } from "../../features/auth/AuthContext.js";
 import type { ResearchCaseItem } from "../../shared/types.js";
@@ -13,13 +22,21 @@ import { Modal } from "../../shared/ui/Modal.js";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
-import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "../../shared/ui/StateFeedback.js";
 import { ResourcesManager } from "../resources/ResourcesManager.js";
 import { StageSubmissionWorkspace } from "./StageSubmissionWorkspace.js";
 import { ScenarioWorkspace } from "./ScenarioWorkspace.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 
-type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
+type Notice = (
+  type: "success" | "error" | "info" | "warning",
+  title: string,
+  message?: string,
+) => void;
 
 const stages: Array<{ type: StageType; label: string }> = [
   { type: "SOURCES", label: "منابع و مصاحبه‌ها" },
@@ -32,7 +49,10 @@ const displayCode = (code: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
 const projectBreadcrumb = (code: string) => {
-  const ordinal = /^(?:\d{13}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})([1-9]\d*)$/i.exec(code)?.[1];
+  const ordinal =
+    /^(?:\d{13}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})([1-9]\d*)$/i.exec(
+      code,
+    )?.[1];
   return ordinal ? `پژوهش ${BigInt(ordinal).toLocaleString("fa-IR")}` : "پژوهش";
 };
 
@@ -46,12 +66,30 @@ const statusLabel: Record<StageStatus, string> = {
 };
 
 const stageAppearance: Record<StageStatus, { marker: string; tile: string }> = {
-  PENDING: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
-  IN_PROGRESS: { marker: "bg-[#a0a9ad]", tile: "border-[var(--line)] bg-transparent" },
-  SUBMITTED: { marker: "bg-[#d3a12b]", tile: "border-[#bb8a22]/50 bg-[#efc551]/15" },
-  REVIEW_REQUIRED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
-  REVISION_REQUESTED: { marker: "bg-[#ba511d]", tile: "border-[#ba511d]/55 bg-[#ba511d]/15" },
-  APPROVED: { marker: "bg-[#368253]", tile: "border-[#368253]/45 bg-[#368253]/10" },
+  PENDING: {
+    marker: "bg-[#a0a9ad]",
+    tile: "border-[var(--line)] bg-transparent",
+  },
+  IN_PROGRESS: {
+    marker: "bg-[#a0a9ad]",
+    tile: "border-[var(--line)] bg-transparent",
+  },
+  SUBMITTED: {
+    marker: "bg-[#d3a12b]",
+    tile: "border-[#bb8a22]/50 bg-[#efc551]/15",
+  },
+  REVIEW_REQUIRED: {
+    marker: "bg-[#ba511d]",
+    tile: "border-[#ba511d]/55 bg-[#ba511d]/15",
+  },
+  REVISION_REQUESTED: {
+    marker: "bg-[#ba511d]",
+    tile: "border-[#ba511d]/55 bg-[#ba511d]/15",
+  },
+  APPROVED: {
+    marker: "bg-[#368253]",
+    tile: "border-[#368253]/45 bg-[#368253]/10",
+  },
 };
 
 const caseStates = {
@@ -66,7 +104,14 @@ function caseState(item: ResearchCaseItem): keyof typeof caseStates {
   if (item.status === "COMPLETED") return "completed";
   if (item.status === "SUSPENDED") return "suspended";
   if (item.status === "ARCHIVED") return "archived";
-  return item.stages.some(({ status }) => status === "SUBMITTED" || status === "REVIEW_REQUIRED" || status === "REVISION_REQUESTED") ? "waiting" : "active";
+  return item.stages.some(
+    ({ status }) =>
+      status === "SUBMITTED" ||
+      status === "REVIEW_REQUIRED" ||
+      status === "REVISION_REQUESTED",
+  )
+    ? "waiting"
+    : "active";
 }
 
 export interface ResearchCasesViewProps {
@@ -75,30 +120,46 @@ export interface ResearchCasesViewProps {
   canManage?: boolean;
 }
 
-export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, researcherId, canManage = false }) => {
+export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
+  onNotify,
+  researcherId,
+  canManage = false,
+}) => {
   const { currentUser } = useAuth();
   const { caseId, stageType, resourceId } = useParams();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
-  const context = researcherId ? `?researcherId=${encodeURIComponent(researcherId)}` : "";
-  const casePath = (id: string) => `/projects/${encodeURIComponent(id)}${context}`;
+  const context = researcherId
+    ? `?researcherId=${encodeURIComponent(researcherId)}`
+    : "";
+  const casePath = (id: string) =>
+    `/projects/${encodeURIComponent(id)}${context}`;
   const demoMode = isDemoMode();
   const ownerId = researcherId ?? currentUser?.id;
 
   const [cases, setCases] = useState<ResearchCaseItem[]>([]);
-  const [changeRequests, setChangeRequests] = useState<ResearchChangeRequestDto[]>([]);
+  const [changeRequests, setChangeRequests] = useState<
+    ResearchChangeRequestDto[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const selectedCase = cases.find((item) => item.id === caseId) ?? null;
-  const selectedStage = selectedCase?.stages.find((item) => item.stageType === (resourceId ? "SOURCES" : stageType)) ?? null;
+  const selectedStage =
+    selectedCase?.stages.find(
+      (item) => item.stageType === (resourceId ? "SOURCES" : stageType),
+    ) ?? null;
   const canReview = canManage && selectedCase?.canReview === true;
-  const parentPath = researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/projects";
+  const parentPath = researcherId
+    ? `/supervision/users/${encodeURIComponent(researcherId)}`
+    : "/projects";
 
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeReason, setChangeReason] = useState("");
   const [changeTarget, setChangeTarget] = useState<StageType>("SOURCES");
-  const [changeDecisionNotes, setChangeDecisionNotes] = useState<Record<string, string>>({});
+  const [changeDecisionNotes, setChangeDecisionNotes] = useState<
+    Record<string, string>
+  >({});
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [rollbackTarget, setRollbackTarget] = useState<StageType>("SOURCES");
   const [rollbackReason, setRollbackReason] = useState("");
@@ -114,8 +175,14 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     setLoadError(null);
     try {
       const updatedCases = caseId
-        ? [await apiClient.get<ResearchCaseItem>(`/research-cases/${encodeURIComponent(caseId)}`)]
-        : await apiClient.get<ResearchCaseItem[]>(`/research-cases?researcherId=${encodeURIComponent(ownerId!)}`);
+        ? [
+            await apiClient.get<ResearchCaseItem>(
+              `/research-cases/${encodeURIComponent(caseId)}`,
+            ),
+          ]
+        : await apiClient.get<ResearchCaseItem[]>(
+            `/research-cases?researcherId=${encodeURIComponent(ownerId!)}`,
+          );
       setCases(updatedCases);
       if (caseId && updatedCases[0]) {
         try {
@@ -130,7 +197,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         setChangeRequests([]);
       }
     } catch (error) {
-      const msg = error instanceof Error ? error.message : "دریافت پرونده‌ها ناموفق بود.";
+      const msg =
+        error instanceof Error ? error.message : "دریافت پرونده‌ها ناموفق بود.";
       setCases([]);
       setLoadError(msg);
       onNotify("error", "پرونده‌ها بارگذاری نشدند", msg);
@@ -148,11 +216,14 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     if (!selectedCase) return;
     setBusy(true);
     try {
-      await apiClient.post(`/research-cases/${selectedCase.id}/rollback-stage`, {
-        targetStage: rollbackTarget,
-        reason: rollbackReason,
-        expectedVersion: selectedCase.version,
-      });
+      await apiClient.post(
+        `/research-cases/${selectedCase.id}/rollback-stage`,
+        {
+          targetStage: rollbackTarget,
+          reason: rollbackReason,
+          expectedVersion: selectedCase.version,
+        },
+      );
       onNotify(
         "success",
         "بازگشت مرحله ثبت شد",
@@ -163,23 +234,42 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       navigate(casePath(selectedCase.id));
       await loadCases();
     } catch (error) {
-      if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
-        onNotify("warning", "تضاد نسخه (409)", "نسخه پرونده تغییر کرده است. اطلاعات مجدداً بارگذاری می‌شود.");
+      if (
+        error instanceof ApiError &&
+        (error.problem.status === 409 ||
+          error.problem.code === "STALE_REVISION")
+      ) {
+        onNotify(
+          "warning",
+          "تضاد نسخه (409)",
+          "نسخه پرونده تغییر کرده است. اطلاعات مجدداً بارگذاری می‌شود.",
+        );
         setRollbackOpen(false);
         await loadCases();
       } else {
-        onNotify("error", "بازگشت مرحله انجام نشد", error instanceof Error ? error.message : undefined);
+        onNotify(
+          "error",
+          "بازگشت مرحله انجام نشد",
+          error instanceof Error ? error.message : undefined,
+        );
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const decideChangeRequest = async (req: ResearchChangeRequestDto, decision: "APPROVED" | "REJECTED") => {
+  const decideChangeRequest = async (
+    req: ResearchChangeRequestDto,
+    decision: "APPROVED" | "REJECTED",
+  ) => {
     if (!selectedCase) return;
     const reasonText = (changeDecisionNotes[req.id] ?? "").trim();
     if (reasonText.length < 5) {
-      onNotify("warning", "توضیح تصمیم الزامی است", "حداقل ۵ کاراکتر توضیح بنویسید.");
+      onNotify(
+        "warning",
+        "توضیح تصمیم الزامی است",
+        "حداقل ۵ کاراکتر توضیح بنویسید.",
+      );
       return;
     }
     setBusy(true);
@@ -195,15 +285,29 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       );
       onNotify(
         decision === "APPROVED" ? "success" : "info",
-        decision === "APPROVED" ? "درخواست بازگشایی تأیید شد" : "درخواست بازگشایی رد شد",
+        decision === "APPROVED"
+          ? "درخواست بازگشایی تأیید شد"
+          : "درخواست بازگشایی رد شد",
       );
       await loadCases();
     } catch (error) {
-      if (error instanceof ApiError && (error.problem.status === 409 || error.problem.code === "STALE_REVISION")) {
-        onNotify("warning", "تضاد هم‌زمان (نسخهٔ قدیمی)", "این درخواست قبلاً تصمیم‌گیری شده است.");
+      if (
+        error instanceof ApiError &&
+        (error.problem.status === 409 ||
+          error.problem.code === "STALE_REVISION")
+      ) {
+        onNotify(
+          "warning",
+          "تضاد هم‌زمان (نسخهٔ قدیمی)",
+          "این درخواست قبلاً تصمیم‌گیری شده است.",
+        );
         await loadCases();
       } else {
-        onNotify("error", "ثبت تصمیم انجام نشد", error instanceof Error ? error.message : undefined);
+        onNotify(
+          "error",
+          "ثبت تصمیم انجام نشد",
+          error instanceof Error ? error.message : undefined,
+        );
       }
     } finally {
       setBusy(false);
@@ -211,27 +315,35 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
   };
 
   const stageNavigation = selectedCase ? (
-        <Card variant="default" padding={selectedStage ? "sm" : "md"}>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {stages.map(({ type, label }) => {
-              const stage = selectedCase.stages.find((item) => item.stageType === type);
-              if (!stage) return null;
-              const tileStyle = stageAppearance[stage.status].tile;
-              return (
-                <button
-                  type="button"
-                  key={stage.id} aria-current={selectedStage?.id === stage.id ? "page" : undefined}
-                  onClick={() => navigate(`/projects/${selectedCase.id}/stages/${stage.stageType}${context}`)}
-                  className={`rounded-xl border ${selectedStage ? "p-2" : "p-4"} text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
-                >
-                  <div className="text-xs font-bold text-[#162F48]">{label}</div>
-                  <div className="mt-2 text-xs font-medium text-[#496479]">{statusLabel[stage.status]}</div>
-                </button>
-              );
-            })}
-          </div>
-
-        </Card>
+    <Card variant="default" padding={selectedStage ? "sm" : "md"}>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {stages.map(({ type, label }) => {
+          const stage = selectedCase.stages.find(
+            (item) => item.stageType === type,
+          );
+          if (!stage) return null;
+          const tileStyle = stageAppearance[stage.status].tile;
+          return (
+            <button
+              type="button"
+              key={stage.id}
+              aria-current={selectedStage?.id === stage.id ? "page" : undefined}
+              onClick={() =>
+                navigate(
+                  `/projects/${selectedCase.id}/stages/${stage.stageType}${context}`,
+                )
+              }
+              className={`rounded-xl border ${selectedStage ? "p-2" : "p-4"} text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
+            >
+              <div className="text-xs font-bold text-[#162F48]">{label}</div>
+              <div className="mt-2 text-xs font-medium text-[#496479]">
+                {statusLabel[stage.status]}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
   ) : null;
 
   if (selectedCase && selectedStage) {
@@ -239,20 +351,40 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       (!demoMode || selectedStage.stageType === "SOURCES") &&
       selectedCase.researcherId === currentUser?.id &&
       selectedCase.status !== "COMPLETED" &&
-      ["PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status);
-    const stageLabel = stages.find((stage) => stage.type === selectedStage.stageType)?.label ?? "مرحله پژوهش";
+      [
+        "PENDING",
+        "IN_PROGRESS",
+        "REVIEW_REQUIRED",
+        "REVISION_REQUESTED",
+      ].includes(selectedStage.status);
+    const stageLabel =
+      stages.find((stage) => stage.type === selectedStage.stageType)?.label ??
+      "مرحله پژوهش";
 
     return (
       <div className="research-detail space-y-3">
         <PageHeader
           breadcrumbs={[
-            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
-            { label: projectBreadcrumb(selectedCase.code), to: casePath(selectedCase.id) },
+            ...(researcherId
+              ? [
+                  { label: "پژوهشگران", to: "/supervision/users" },
+                  { label: "پروفایل پژوهشگر", to: parentPath },
+                ]
+              : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
+            {
+              label: projectBreadcrumb(selectedCase.code),
+              to: casePath(selectedCase.id),
+            },
             { label: stageLabel },
           ]}
           actions={
             canReview && !demoMode ? (
-              <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setRollbackOpen(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RotateCcw className="h-3.5 w-3.5" />}
+                onClick={() => setRollbackOpen(true)}
+              >
                 بازگشت به مرحله قبلی
               </Button>
             ) : undefined
@@ -263,7 +395,11 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         {selectedStage.stageType === "SOURCES" && (
           <ResourcesManager
             caseId={selectedCase.id}
-            canAddApproved={selectedCase.researcherId === currentUser?.id && selectedStage.status === "APPROVED" && selectedCase.status !== "COMPLETED"}
+            canAddApproved={
+              selectedCase.researcherId === currentUser?.id &&
+              selectedStage.status === "APPROVED" &&
+              selectedCase.status !== "COMPLETED"
+            }
             caseVersion={selectedCase.version}
             canEdit={canEdit}
             canReview={canReview}
@@ -272,7 +408,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             onNotify={onNotify}
           />
         )}
-        {(selectedStage.stageType === "EXPLANATION" || selectedStage.stageType === "PRESCRIPTION") && (
+        {(selectedStage.stageType === "EXPLANATION" ||
+          selectedStage.stageType === "PRESCRIPTION") && (
           <StageSubmissionWorkspace
             key={selectedStage.id}
             stageStatus={selectedStage.status}
@@ -280,8 +417,16 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             stageId={selectedStage.id}
             stageType={selectedStage.stageType}
             canReview={canReview}
-            canEdit={selectedCase.researcherId === currentUser?.id &&
-              ["APPROVED", "PENDING", "IN_PROGRESS", "REVIEW_REQUIRED", "REVISION_REQUESTED"].includes(selectedStage.status)}
+            canEdit={
+              selectedCase.researcherId === currentUser?.id &&
+              [
+                "APPROVED",
+                "PENDING",
+                "IN_PROGRESS",
+                "REVIEW_REQUIRED",
+                "REVISION_REQUESTED",
+              ].includes(selectedStage.status)
+            }
             onWorkflowChanged={loadCases}
             onNotify={onNotify}
           />
@@ -307,7 +452,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               مرحله مقصد
               <select
                 value={rollbackTarget}
-                onChange={(event) => setRollbackTarget(event.target.value as StageType)}
+                onChange={(event) =>
+                  setRollbackTarget(event.target.value as StageType)
+                }
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-sm text-[#162F48]"
               >
                 {stages.slice(0, 3).map((stage) => (
@@ -329,8 +476,16 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               />
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setRollbackOpen(false)}>انصراف</Button>
-              <Button type="submit" variant="primary" loading={busy}>ثبت بازگشت</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setRollbackOpen(false)}
+              >
+                انصراف
+              </Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                ثبت بازگشت
+              </Button>
             </div>
           </form>
         </Modal>
@@ -344,13 +499,28 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
         <PageHeader
           title={selectedCase.title}
           breadcrumbs={[
-            ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
+            ...(researcherId
+              ? [
+                  { label: "پژوهشگران", to: "/supervision/users" },
+                  { label: "پروفایل پژوهشگر", to: parentPath },
+                ]
+              : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
             { label: projectBreadcrumb(selectedCase.code) },
           ]}
-          backTo={{ label: researcherId ? "بازگشت به پروفایل پژوهشگر" : "بازگشت به پژوهش‌ها", to: parentPath }}
+          backTo={{
+            label: researcherId
+              ? "بازگشت به پروفایل پژوهشگر"
+              : "بازگشت به پژوهش‌ها",
+            to: parentPath,
+          }}
           actions={
             canReview && !demoMode ? (
-              <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setRollbackOpen(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RotateCcw className="h-3.5 w-3.5" />}
+                onClick={() => setRollbackOpen(true)}
+              >
                 بازگشت به مرحله قبلی
               </Button>
             ) : undefined
@@ -366,7 +536,11 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setChangeTarget(selectedCase.stages.find((stage) => stage.status === "APPROVED")!.stageType);
+                  setChangeTarget(
+                    selectedCase.stages.find(
+                      (stage) => stage.status === "APPROVED",
+                    )!.stageType,
+                  );
                   setChangeOpen(true);
                 }}
               >
@@ -377,20 +551,36 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
 
         {changeRequests.length > 0 && (
           <Card variant="default" className="space-y-3">
-            <h2 className="text-sm font-bold text-[#162F48]">درخواست‌های بازگشایی مراحل ({changeRequests.length})</h2>
+            <h2 className="text-sm font-bold text-[#162F48]">
+              درخواست‌های بازگشایی مراحل ({changeRequests.length})
+            </h2>
             <div className="space-y-3">
               {changeRequests.map((req) => (
-                <div key={req.id} className="rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/50 p-3 text-xs space-y-2">
+                <div
+                  key={req.id}
+                  className="rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/50 p-3 text-xs space-y-2"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge variant="info" size="sm">
-                        {stages.find((s) => s.type === req.targetStage)?.label ?? req.targetStage}
+                        {stages.find((s) => s.type === req.targetStage)
+                          ?.label ?? req.targetStage}
                       </Badge>
                       <Badge
-                        variant={req.status === "PENDING" ? "danger" : req.status === "APPROVED" ? "success" : "neutral"}
+                        variant={
+                          req.status === "PENDING"
+                            ? "danger"
+                            : req.status === "APPROVED"
+                              ? "success"
+                              : "neutral"
+                        }
                         size="sm"
                       >
-                        {req.status === "PENDING" ? "در انتظار بررسی" : req.status === "APPROVED" ? "تأییدشده" : "ردشده"}
+                        {req.status === "PENDING"
+                          ? "در انتظار بررسی"
+                          : req.status === "APPROVED"
+                            ? "تأییدشده"
+                            : "ردشده"}
                       </Badge>
                     </div>
                     <span className="text-[#496479]">
@@ -398,7 +588,11 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                     </span>
                   </div>
                   <p className="text-[#162F48]">دلیل درخواست: {req.reason}</p>
-                  {req.decisionReason && <p className="font-medium text-[#087674]">پاسخ مدیر علمی: {req.decisionReason}</p>}
+                  {req.decisionReason && (
+                    <p className="font-medium text-[#087674]">
+                      پاسخ مدیر علمی: {req.decisionReason}
+                    </p>
+                  )}
 
                   {canReview && req.status === "PENDING" && !demoMode && (
                     <div className="space-y-2 border-t border-[#087674]/10 pt-2">
@@ -406,14 +600,33 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                         type="text"
                         placeholder="توضیح تصمیم مدیر علمی (حداقل ۵ کاراکتر)..."
                         value={changeDecisionNotes[req.id] ?? ""}
-                        onChange={(e) => setChangeDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                        onChange={(e) =>
+                          setChangeDecisionNotes((prev) => ({
+                            ...prev,
+                            [req.id]: e.target.value,
+                          }))
+                        }
                         className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2 text-xs text-[#162F48]"
                       />
                       <div className="flex justify-end gap-2">
-                        <Button variant="secondary" size="sm" loading={busy} onClick={() => void decideChangeRequest(req, "REJECTED")}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={busy}
+                          onClick={() =>
+                            void decideChangeRequest(req, "REJECTED")
+                          }
+                        >
                           رد درخواست
                         </Button>
-                        <Button variant="primary" size="sm" loading={busy} onClick={() => void decideChangeRequest(req, "APPROVED")}>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          loading={busy}
+                          onClick={() =>
+                            void decideChangeRequest(req, "APPROVED")
+                          }
+                        >
                           تأیید و بازگشایی مرحله
                         </Button>
                       </div>
@@ -425,24 +638,39 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           </Card>
         )}
 
-        <Modal isOpen={changeOpen} onClose={() => setChangeOpen(false)} title="درخواست بازگشایی مرحله تأییدشده">
+        <Modal
+          isOpen={changeOpen}
+          onClose={() => setChangeOpen(false)}
+          title="درخواست بازگشایی مرحله تأییدشده"
+        >
           <form
             className="space-y-4 text-right"
             onSubmit={async (event) => {
               event.preventDefault();
               setBusy(true);
               try {
-                await apiClient.post(`/research-cases/${selectedCase.id}/change-requests`, {
-                  targetStage: changeTarget,
-                  reason: changeReason.trim(),
-                  expectedVersion: selectedCase.version,
-                });
+                await apiClient.post(
+                  `/research-cases/${selectedCase.id}/change-requests`,
+                  {
+                    targetStage: changeTarget,
+                    reason: changeReason.trim(),
+                    expectedVersion: selectedCase.version,
+                  },
+                );
                 setChangeOpen(false);
                 setChangeReason("");
-                onNotify("success", "درخواست بازبینی ثبت شد", "پس از تصمیم مدیر علمی امکان اصلاح مرحله فراهم می‌شود.");
+                onNotify(
+                  "success",
+                  "درخواست بازبینی ثبت شد",
+                  "پس از تصمیم مدیر علمی امکان اصلاح مرحله فراهم می‌شود.",
+                );
                 await loadCases();
               } catch (error) {
-                onNotify("error", "درخواست ثبت نشد", error instanceof Error ? error.message : undefined);
+                onNotify(
+                  "error",
+                  "درخواست ثبت نشد",
+                  error instanceof Error ? error.message : undefined,
+                );
               } finally {
                 setBusy(false);
               }
@@ -453,13 +681,18 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               <select
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 value={changeTarget}
-                onChange={(event) => setChangeTarget(event.target.value as StageType)}
+                onChange={(event) =>
+                  setChangeTarget(event.target.value as StageType)
+                }
               >
                 {selectedCase.stages
                   .filter((stage) => stage.status === "APPROVED")
                   .map((stage) => (
                     <option key={stage.id} value={stage.stageType}>
-                      {stages.find((item) => item.type === stage.stageType)?.label}
+                      {
+                        stages.find((item) => item.type === stage.stageType)
+                          ?.label
+                      }
                     </option>
                   ))}
               </select>
@@ -477,8 +710,16 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               />
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setChangeOpen(false)}>انصراف</Button>
-              <Button type="submit" variant="primary" loading={busy}>ارسال برای مدیر علمی</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setChangeOpen(false)}
+              >
+                انصراف
+              </Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                ارسال برای مدیر علمی
+              </Button>
             </div>
           </form>
         </Modal>
@@ -494,7 +735,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               مرحله مقصد
               <select
                 value={rollbackTarget}
-                onChange={(event) => setRollbackTarget(event.target.value as StageType)}
+                onChange={(event) =>
+                  setRollbackTarget(event.target.value as StageType)
+                }
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-sm text-[#162F48]"
               >
                 {stages.slice(0, 3).map((stage) => (
@@ -516,8 +759,16 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               />
             </label>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setRollbackOpen(false)}>انصراف</Button>
-              <Button type="submit" variant="primary" loading={busy}>ثبت بازگشت</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setRollbackOpen(false)}
+              >
+                انصراف
+              </Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                ثبت بازگشت
+              </Button>
             </div>
           </form>
         </Modal>
@@ -525,7 +776,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     );
   }
 
-  if (caseId && loading) return <LoadingState message="در حال دریافت پرونده..." />;
+  if (caseId && loading)
+    return <LoadingState message="در حال دریافت پرونده..." />;
   if (caseId && !selectedCase) {
     return (
       <div className="space-y-4">
@@ -537,7 +789,10 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
           title="پرونده در دسترس نیست"
           message={loadError ?? "پرونده پیدا نشد یا اجازه مشاهده آن را ندارید."}
           action={
-            <Link className="text-xs font-semibold text-[#087674] underline" to={parentPath}>
+            <Link
+              className="text-xs font-semibold text-[#087674] underline"
+              to={parentPath}
+            >
               بازگشت به فهرست
             </Link>
           }
@@ -549,17 +804,28 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
   const isIntern = currentUser?.role === "INTERN";
   const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
   const requestedState = query.get("state");
-  const stateFilter = requestedState && Object.hasOwn(caseStates, requestedState) ? requestedState : "";
+  const stateFilter =
+    requestedState && Object.hasOwn(caseStates, requestedState)
+      ? requestedState
+      : "";
   const caseRows = cases.map((item) => ({ item, state: caseState(item) }));
-  const history = isIntern ? caseRows
-    .filter(({ state }) => state === "archived" || state === "completed")
-    .sort((a, b) => (b.item.updatedAt ?? b.item.createdAt ?? "").localeCompare(a.item.updatedAt ?? a.item.createdAt ?? ""))
+  const history = isIntern
+    ? caseRows
+        .filter(({ state }) => state === "archived" || state === "completed")
+        .sort((a, b) =>
+          (b.item.updatedAt ?? b.item.createdAt ?? "").localeCompare(
+            a.item.updatedAt ?? a.item.createdAt ?? "",
+          ),
+        )
     : [];
-  const filteredCases = caseRows.filter(({ item, state }) => isIntern
-    ? state !== "archived" && state !== "completed"
-    : (
-    (!stateFilter || state === stateFilter) && `${item.title} ${displayCode(item.code)} ${item.subject}`.toLowerCase().includes(searchTerm)
-  ));
+  const filteredCases = caseRows.filter(({ item, state }) =>
+    isIntern
+      ? state !== "archived" && state !== "completed"
+      : (!stateFilter || state === stateFilter) &&
+        `${item.title} ${displayCode(item.code)} ${item.subject}`
+          .toLowerCase()
+          .includes(searchTerm),
+  );
   function setCaseFilter(key: "q" | "state", value: string) {
     const next = new URLSearchParams(query);
     if (value) next.set(key, value);
@@ -569,91 +835,183 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
 
   return (
     <div className="space-y-5">
-      {currentUser?.role === "INTERN" ? <DailyCalendar title="مسئله‌پژوهی" /> : <PageHeader
-        title="پرونده‌های پژوهش"
-        subtitle="چرخه منابع، تبیین، تجویز و سناریو · پیشرفت بین مراحل با تأیید مدیر علمی"
-        actions={
-          canManage && ownerId && !demoMode ? (
-            <Link
-              to={`/projects/new?researcherId=${encodeURIComponent(ownerId)}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
-            >
-              <Plus className="h-4 w-4" />
-              ایجاد پرونده جدید
-            </Link>
-          ) : undefined
-        }
-      />}
-
-      {currentUser?.role !== "INTERN" && !loading && !loadError && cases.length > 0 && (
-        <div>
-          <MetricStrip className="workspace-metrics" label="خلاصه پژوهش‌ها" items={[
-            { label: "پژوهش‌های فعال", value: caseRows.filter(({ state }) => state === "active" || state === "waiting").length },
-            { label: "نیازمند اقدام", value: caseRows.filter(({ state }) => state === "waiting").length, tone: "warning" },
-            { label: "تکمیل‌شده", value: caseRows.filter(({ state }) => state === "completed").length, tone: "success" },
-          ]} />
-        </div>
+      {currentUser?.role === "INTERN" ? (
+        <DailyCalendar title="مسئله‌پژوهی" />
+      ) : (
+        <PageHeader
+          title="پرونده‌های پژوهش"
+          subtitle="چرخه منابع، تبیین، تجویز و سناریو · پیشرفت بین مراحل با تأیید مدیر علمی"
+          actions={
+            canManage && ownerId && !demoMode ? (
+              <Link
+                to={`/projects/new?researcherId=${encodeURIComponent(ownerId)}`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
+              >
+                <Plus className="h-4 w-4" />
+                ایجاد پرونده جدید
+              </Link>
+            ) : undefined
+          }
+        />
       )}
-      {!isIntern && (
-      <Card variant="default" padding="sm">
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-44 flex-1">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
-          <input
-            type="search"
-            aria-label="جست‌وجوی پژوهش"
-            placeholder="جست‌وجو بر اساس عنوان، کد یا موضوع..."
-            value={query.get("q") ?? ""}
-            onChange={(event) => setCaseFilter("q", event.target.value)}
-            className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
-          />
+
+      {currentUser?.role !== "INTERN" &&
+        !loading &&
+        !loadError &&
+        cases.length > 0 && (
+          <div>
+            <MetricStrip
+              className="workspace-metrics"
+              label="خلاصه پژوهش‌ها"
+              items={[
+                {
+                  label: "پژوهش‌های فعال",
+                  value: caseRows.filter(
+                    ({ state }) => state === "active" || state === "waiting",
+                  ).length,
+                },
+                {
+                  label: "نیازمند اقدام",
+                  value: caseRows.filter(({ state }) => state === "waiting")
+                    .length,
+                  tone: "warning",
+                },
+                {
+                  label: "تکمیل‌شده",
+                  value: caseRows.filter(({ state }) => state === "completed")
+                    .length,
+                  tone: "success",
+                },
+              ]}
+            />
           </div>
-          <select className="rounded-xl border px-3 py-2 text-sm" value={stateFilter} aria-label="وضعیت پژوهش" onChange={(event) => setCaseFilter("state", event.target.value)}>
-            <option value="">همهٔ وضعیت‌ها</option>
-            {Object.entries(caseStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}
-          </select>
-        </div>
-      </Card>
+        )}
+      {!isIntern && (
+        <Card variant="default" padding="sm">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-44 flex-1">
+              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
+              <input
+                type="search"
+                aria-label="جست‌وجوی پژوهش"
+                placeholder="جست‌وجو بر اساس عنوان، کد یا موضوع..."
+                value={query.get("q") ?? ""}
+                onChange={(event) => setCaseFilter("q", event.target.value)}
+                className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
+              />
+            </div>
+            <select
+              className="rounded-xl border px-3 py-2 text-sm"
+              value={stateFilter}
+              aria-label="وضعیت پژوهش"
+              onChange={(event) => setCaseFilter("state", event.target.value)}
+            >
+              <option value="">همهٔ وضعیت‌ها</option>
+              {Object.entries(caseStates).map(([key, state]) => (
+                <option key={key} value={key}>
+                  {state.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Card>
       )}
 
       {!ownerId && canManage ? (
-        <EmptyState title="پژوهشگری انتخاب نشده است" description="ابتدا از کارتابل پژوهشگران یک فرد را انتخاب کنید." />
+        <EmptyState
+          title="پژوهشگری انتخاب نشده است"
+          description="ابتدا از کارتابل پژوهشگران یک فرد را انتخاب کنید."
+        />
       ) : loading ? (
         <LoadingState message="در حال بارگذاری پرونده‌ها..." />
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadCases()} />
       ) : filteredCases.length === 0 ? (
         <EmptyState
-          title={isIntern ? "پژوهش فعالی وجود ندارد" : cases.length === 0 ? "پرونده‌ای ثبت نشده است" : "پژوهشی با این فیلترها یافت نشد"}
-          description={isIntern ? undefined : cases.length === 0 ? "هنوز پروندهٔ پژوهشی برای این کاربر وجود ندارد." : "جست‌وجو یا وضعیت را تغییر دهید."}
+          title={
+            isIntern
+              ? "پژوهش فعالی وجود ندارد"
+              : cases.length === 0
+                ? "پرونده‌ای ثبت نشده است"
+                : "پژوهشی با این فیلترها یافت نشد"
+          }
+          description={
+            isIntern
+              ? undefined
+              : cases.length === 0
+                ? "هنوز پروندهٔ پژوهشی برای این کاربر وجود ندارد."
+                : "جست‌وجو یا وضعیت را تغییر دهید."
+          }
           icon={<FolderGit2 className="h-8 w-8 text-[#087674]" />}
         />
       ) : (
-        <Card title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"} variant="default">
+        <Card
+          title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"}
+          variant="default"
+        >
           {isIntern && (
             <ul className="grid gap-3 sm:hidden">
               {filteredCases.map(({ item, state }) => {
-                const current = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
-                  ?? item.stages.find(({ status }) => status === "PENDING")
-                  ?? item.stages.at(-1);
-                const label = stages.find(({ type }) => type === current?.stageType)?.label;
+                const current =
+                  item.stages.find(
+                    ({ status }) =>
+                      status !== "APPROVED" && status !== "PENDING",
+                  ) ??
+                  item.stages.find(({ status }) => status === "PENDING") ??
+                  item.stages.at(-1);
+                const label = stages.find(
+                  ({ type }) => type === current?.stageType,
+                )?.label;
                 return (
                   <li key={item.id} className="min-w-0">
-                    <Link to={casePath(item.id)} className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]">
+                    <Link
+                      to={casePath(item.id)}
+                      className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
+                    >
                       <h4 className="break-words font-bold">{item.title}</h4>
-                      {item.createdAt && <p className="text-xs text-[var(--muted)]">تاریخ تخصیص · <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString("fa-IR")}</time></p>}
-                      {current && label && (
-                        <p className="text-sm text-[var(--muted)]">
-                          {label} <strong aria-hidden="true">•</strong> {statusLabel[current.status]}
+                      {item.createdAt && (
+                        <p className="text-xs text-[var(--muted)]">
+                          تاریخ تخصیص ·{" "}
+                          <time dateTime={item.createdAt}>
+                            {new Date(item.createdAt).toLocaleDateString(
+                              "fa-IR",
+                            )}
+                          </time>
                         </p>
                       )}
-                      <Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge>
-                      <div className="grid grid-cols-4 gap-1.5" role="list" aria-label="پیشرفت مراحل">
+                      {current && label && (
+                        <p className="text-sm text-[var(--muted)]">
+                          {label} <strong aria-hidden="true">•</strong>{" "}
+                          {statusLabel[current.status]}
+                        </p>
+                      )}
+                      {state !== "waiting" && (
+                        <Badge size="sm" variant={caseStates[state].tone}>
+                          {caseStates[state].label}
+                        </Badge>
+                      )}
+                      <div
+                        className="grid grid-cols-4 gap-1.5"
+                        role="list"
+                        aria-label="پیشرفت مراحل"
+                      >
                         {stages.map(({ type, label: stageName }) => {
-                          const status = item.stages.find(({ stageType }) => stageType === type)?.status ?? "PENDING";
+                          const status =
+                            item.stages.find(
+                              ({ stageType }) => stageType === type,
+                            )?.status ?? "PENDING";
                           const color = stageAppearance[status].marker;
                           const description = `${stageName}: ${statusLabel[status]}`;
-                          return <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${color}`}><span className="sr-only">{description}</span></span>;
+                          return (
+                            <span
+                              key={type}
+                              role="listitem"
+                              title={description}
+                              className={`h-1.5 rounded-full ${color}`}
+                            >
+                              <span className="sr-only">{description}</span>
+                            </span>
+                          );
                         })}
                       </div>
                     </Link>
@@ -662,8 +1020,13 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               })}
             </ul>
           )}
-          <div className={`min-w-0 sm:overflow-x-auto ${isIntern ? "hidden sm:block" : ""}`}>
-            <table className="workspace-table workspace-table--research" role="table">
+          <div
+            className={`min-w-0 sm:overflow-x-auto ${isIntern ? "hidden sm:block" : ""}`}
+          >
+            <table
+              className="workspace-table workspace-table--research"
+              role="table"
+            >
               <thead>
                 <tr>
                   <th scope="col">عنوان پژوهش</th>
@@ -673,27 +1036,53 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
               </thead>
               <tbody role="rowgroup">
                 {filteredCases.map(({ item }) => {
-                  const currentStage = item.stages.find(({ status }) => status !== "APPROVED" && status !== "PENDING")
-                    ?? item.stages.find(({ status }) => status === "PENDING")
-                    ?? item.stages.at(-1);
-                  const stage = stages.find(({ type }) => type === currentStage?.stageType);
+                  const currentStage =
+                    item.stages.find(
+                      ({ status }) =>
+                        status !== "APPROVED" && status !== "PENDING",
+                    ) ??
+                    item.stages.find(({ status }) => status === "PENDING") ??
+                    item.stages.at(-1);
+                  const stage = stages.find(
+                    ({ type }) => type === currentStage?.stageType,
+                  );
                   const href = casePath(item.id);
                   return (
                     <tr key={item.id} role="row">
                       <th scope="row" role="rowheader">
-                        <Link to={href} className="font-bold hover:underline">{item.title}</Link>
+                        <Link to={href} className="font-bold hover:underline">
+                          {item.title}
+                        </Link>
                         {!isIntern && (
                           <>
-                            <span className="block text-xs font-normal text-[var(--muted)]">{item.subject}</span>
-                            <bdi className="text-xs font-normal text-[var(--muted)]">{displayCode(item.code)}</bdi>
+                            <span className="block text-xs font-normal text-[var(--muted)]">
+                              {item.subject}
+                            </span>
+                            <bdi className="text-xs font-normal text-[var(--muted)]">
+                              {displayCode(item.code)}
+                            </bdi>
                           </>
                         )}
                       </th>
                       <td role="cell" data-label="مرحله">
                         {stage?.label ?? "—"}
-                        {currentStage && <span className="block text-xs text-[var(--muted)]">{statusLabel[currentStage.status]}</span>}
+                        {currentStage && (
+                          <span className="block text-xs text-[var(--muted)]">
+                            {statusLabel[currentStage.status]}
+                          </span>
+                        )}
                       </td>
-                      <td role="cell" data-label="تاریخ تخصیص">{item.createdAt ? <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString("fa-IR")}</time> : "—"}</td>
+                      <td role="cell" data-label="تاریخ تخصیص">
+                        {item.createdAt ? (
+                          <time dateTime={item.createdAt}>
+                            {new Date(item.createdAt).toLocaleDateString(
+                              "fa-IR",
+                            )}
+                          </time>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -705,14 +1094,28 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
       {isIntern && !loading && !loadError && (
         <Card title="تاریخچهٔ پژوهش‌ها" variant="default">
           {history.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">هنوز پژوهشی در تاریخچه نیست.</p>
+            <p className="text-sm text-[var(--muted)]">
+              هنوز پژوهشی در تاریخچه نیست.
+            </p>
           ) : (
             <ul className="divide-y divide-[var(--line)]">
               {history.map(({ item, state }) => (
                 <li key={item.id}>
-                  <Link to={casePath(item.id)} className="flex items-center justify-between gap-3 py-3 text-sm hover:underline">
-                    <span className="min-w-0 truncate font-semibold" title={item.title}>{item.title}</span>
-                    <span className="shrink-0"><Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge></span>
+                  <Link
+                    to={casePath(item.id)}
+                    className="flex items-center justify-between gap-3 py-3 text-sm hover:underline"
+                  >
+                    <span
+                      className="min-w-0 truncate font-semibold"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </span>
+                    <span className="shrink-0">
+                      <Badge size="sm" variant={caseStates[state].tone}>
+                        {caseStates[state].label}
+                      </Badge>
+                    </span>
                   </Link>
                 </li>
               ))}

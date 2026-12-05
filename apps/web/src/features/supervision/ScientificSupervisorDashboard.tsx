@@ -1,17 +1,45 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
-import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { useScientificDashboard } from "./ScientificDashboardContext.js";
 import {
   dashboardNumber,
   formatDashboardFollowUp,
+  paginateDashboardRows,
   type ScientificDashboardData,
 } from "./scientific-dashboard.js";
 import "./scientific-dashboard.css";
 
 function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const requestedPage = Number(searchParams.get("queuePage") ?? 1);
+  const pagination = paginateDashboardRows(rows, requestedPage);
+  const returnTo = `${location.pathname}${location.search}`;
+
+  useEffect(() => {
+    if (requestedPage !== pagination.page) {
+      const next = new URLSearchParams(searchParams);
+      if (pagination.page === 1) next.delete("queuePage");
+      else next.set("queuePage", String(pagination.page));
+      setSearchParams(next, { replace: true });
+    }
+  }, [pagination.page, requestedPage, searchParams, setSearchParams]);
+
+  const changePage = (page: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (page === 1) next.delete("queuePage");
+    else next.set("queuePage", String(page));
+    setSearchParams(next);
+  };
+
+  const pages = Array.from(
+    { length: pagination.totalPages },
+    (_, index) => index + 1,
+  );
   return (
     <section
       className="scientific-dashboard__card scientific-dashboard__queue"
@@ -22,7 +50,12 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
         <p>افراد نیازمند اقدام</p>
       </header>
       {rows.length ? (
-        <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول کارتابل" tabIndex={0}>
+        <div
+          className="overflow-x-auto overscroll-x-contain"
+          role="region"
+          aria-label="جدول کارتابل"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>
@@ -33,7 +66,7 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 8).map((row) => {
+              {pagination.rows.map((row) => {
                 const date = formatDashboardFollowUp(row.date);
                 return (
                   <tr key={row.to}>
@@ -41,6 +74,7 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
                       <Link
                         className="scientific-dashboard__member"
                         to={row.to}
+                        state={{ returnTo }}
                       >
                         <ProfileAvatar />
                         <span>
@@ -73,10 +107,40 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
           موردی برای رسیدگی وجود ندارد.
         </p>
       )}
-      {rows.length > 8 && (
-        <Link className="scientific-dashboard__more" to="/supervision/people">
-          مشاهدهٔ همهٔ افراد
-        </Link>
+      {pagination.totalPages > 1 && (
+        <nav
+          className="scientific-dashboard__pagination"
+          aria-label="صفحه‌بندی کارتابل مدیریت"
+        >
+          <button
+            type="button"
+            aria-label="صفحهٔ قبل"
+            disabled={pagination.page === 1}
+            onClick={() => changePage(pagination.page - 1)}
+          >
+            <ChevronRight aria-hidden="true" />
+          </button>
+          {pages.map((page) => (
+            <button
+              key={page}
+              type="button"
+              aria-label={`صفحهٔ ${dashboardNumber.format(page)}`}
+              aria-current={page === pagination.page ? "page" : undefined}
+              className={page === pagination.page ? "is-current" : undefined}
+              onClick={() => changePage(page)}
+            >
+              {dashboardNumber.format(page)}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label="صفحهٔ بعد"
+            disabled={pagination.page === pagination.totalPages}
+            onClick={() => changePage(pagination.page + 1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+        </nav>
       )}
     </section>
   );
@@ -113,65 +177,118 @@ function ResearchChart({
             : "پژوهش فعالی در کارتابل شما نیست."}
         </p>
       </header>
-      <div className="scientific-dashboard__ring" onMouseLeave={() => setActiveStage(null)}>
-        <svg className="scientific-dashboard__ring-svg" viewBox="0 0 100 100" aria-hidden="true">
-          {segments.map((segment) => (
-            <circle
-              key={segment.key}
-              cx="50"
-              cy="50"
-              r="40"
-              fill="none"
-              stroke={segment.color}
-              strokeWidth="15"
-              strokeDasharray={`${segment.length} ${circumference - segment.length}`}
-              strokeDashoffset={-circumference * segment.start}
-              transform="rotate(-90 50 50)"
-              className={activeStage === segment.key ? "is-active" : undefined}
-              onMouseEnter={() => setActiveStage(segment.key)}
-              onFocus={() => setActiveStage(segment.key)}
-              onBlur={() => setActiveStage(null)}
-            />
-          ))}
+      <div
+        className="scientific-dashboard__research-visual"
+        onMouseLeave={() => setActiveStage(null)}
+      >
+        <svg
+          className="scientific-dashboard__connectors"
+          viewBox="0 0 100 100"
+          aria-hidden="true"
+        >
+          {segments.map((segment) => {
+            const radians = (segment.angle * Math.PI) / 180;
+            const x1 = 50 + Math.cos(radians) * 29;
+            const y1 = 50 + Math.sin(radians) * 29;
+            const right =
+              segment.key === "SOURCES" || segment.key === "EXPLANATION";
+            const lower =
+              segment.key === "EXPLANATION" || segment.key === "PRESCRIPTION";
+            const x2 = right ? 58 : 42;
+            const y2 = lower ? 83 : 17;
+            const curve = lower ? 5 : -5;
+            return (
+              <path
+                key={segment.key}
+                d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${(y1 + y2) / 2 + curve} ${x2} ${y2}`}
+                stroke={segment.color}
+                className={`scientific-dashboard__connector scientific-dashboard__connector--${segment.key.toLowerCase()}`}
+              />
+            );
+          })}
         </svg>
-        <span aria-label={`${dashboardNumber.format(researchTotal)} پژوهش`}>
-          {dashboardNumber.format(researchTotal)}
-        </span>
-        {segments.filter(({ key }) => key === activeStage).map((segment) => {
-          const radians = (segment.angle * Math.PI) / 180;
-          const x = 50 + Math.cos(radians) * 40;
-          const y = 50 + Math.sin(radians) * 40;
-          return (
-            <bdi
-              key={segment.key}
-              className="scientific-dashboard__ring-value"
-              style={{ left: `${x}%`, top: `${y}%` }}
-              aria-hidden="true"
-            >
-              {dashboardNumber.format(segment.count)}
-            </bdi>
-          );
-        })}
-      </div>
-      {researchTotal > 0 && (
         <ul className="scientific-dashboard__legend">
-          {segments.map(({ key, label, count, color }) => (
-              <li key={key}>
+          {segments.map(({ key, label, count, color }) => {
+            const right = key === "SOURCES" || key === "EXPLANATION";
+            const lower = key === "EXPLANATION" || key === "PRESCRIPTION";
+            return (
+              <li
+                key={key}
+                className={`${right ? "is-right" : "is-left"} ${lower ? "is-lower" : "is-upper"}`}
+              >
                 <button
                   type="button"
                   onMouseEnter={() => setActiveStage(key)}
                   onFocus={() => setActiveStage(key)}
                   onBlur={() => setActiveStage(null)}
                   aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
+                  style={{
+                    left: right ? "60%" : "40%",
+                    top: lower ? "83%" : "17%",
+                  }}
                 >
-                  <span className="scientific-dashboard__dot" style={{ backgroundColor: color }} />
+                  <span
+                    className="scientific-dashboard__dot"
+                    style={{ backgroundColor: color }}
+                  />
                   <span>{label}</span>
-                  <strong>{dashboardNumber.format(count)}</strong>
                 </button>
               </li>
-            ))}
+            );
+          })}
         </ul>
-      )}
+        <div className="scientific-dashboard__ring">
+          <svg
+            className="scientific-dashboard__ring-svg"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            {segments.map((segment) => (
+              <circle
+                key={segment.key}
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
+                stroke={segment.color}
+                strokeWidth="15"
+                strokeDasharray={`${segment.length} ${circumference - segment.length}`}
+                strokeDashoffset={-circumference * segment.start}
+                transform="rotate(-90 50 50)"
+                className={
+                  activeStage === segment.key ? "is-active" : undefined
+                }
+                onMouseEnter={() => setActiveStage(segment.key)}
+                onFocus={() => setActiveStage(segment.key)}
+                onBlur={() => setActiveStage(null)}
+              />
+            ))}
+          </svg>
+          <span aria-label={`${dashboardNumber.format(researchTotal)} پژوهش`}>
+            {dashboardNumber.format(researchTotal)}
+          </span>
+          {segments
+            .filter(({ key }) => key === activeStage)
+            .map((segment) => {
+              const radians = (segment.angle * Math.PI) / 180;
+              const x = 50 + Math.cos(radians) * 40;
+              const y = 50 + Math.sin(radians) * 40;
+              return (
+                <bdi
+                  key={segment.key}
+                  className="scientific-dashboard__ring-value"
+                  style={{ left: `${x}%`, top: `${y}%` }}
+                  aria-hidden="true"
+                >
+                  {dashboardNumber.format(segment.count)}
+                </bdi>
+              );
+            })}
+        </div>
+      </div>
+      <p className="scientific-dashboard__stage-label" aria-live="polite">
+        {segments.find(({ key }) => key === activeStage)?.label ?? ""}
+      </p>
     </section>
   );
 }

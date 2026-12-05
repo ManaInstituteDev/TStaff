@@ -14,11 +14,7 @@
   padding-block: 0.8rem;
   padding-inline: clamp(1.25rem, 3vw, 2.4rem);
   border-radius: clamp(1rem, 1.45vw, 1.25rem);
-  background: linear-gradient(
-    90deg,
-    #537e80,
-    var(--figma-sidebar)
-  );
+  background: linear-gradient(90deg, #537e80, var(--figma-sidebar));
   color: white;
 }
 
@@ -26,7 +22,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle, #f8ffff4d 1px, transparent 1.5px) 0 0 / 14px 14px;
+  background: radial-gradient(circle, #f8ffff4d 1px, transparent 1.5px) 0 0 /
+    14px 14px;
   mask-image: linear-gradient(90deg, black, transparent 67%);
   content: "";
 }
@@ -42,7 +39,9 @@
   color: #ffe4a0;
 }
 
-.scientific-dashboard__calendar-text { position: relative; }
+.scientific-dashboard__calendar-text {
+  position: relative;
+}
 .scientific-dashboard__calendar-text time {
   display: block;
   font-size: clamp(1.25rem, 3vw, 2.5rem);
@@ -167,6 +166,53 @@
   text-decoration: underline;
 }
 
+.scientific-dashboard__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-block-start: 1rem;
+}
+
+.scientific-dashboard__pagination button {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.scientific-dashboard__pagination button[aria-current="page"] {
+  border-color: var(--figma-sidebar);
+  background: var(--figma-sidebar);
+  color: white;
+}
+
+.scientific-dashboard__pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.scientific-dashboard__pagination svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.scientific-dashboard__research-visual {
+  position: relative;
+  min-width: 0;
+}
+
+.scientific-dashboard__connectors,
+.scientific-dashboard__legend {
+  display: none;
+}
+
 .scientific-dashboard__ring {
   position: relative;
   display: grid;
@@ -188,7 +234,9 @@
 
 .scientific-dashboard__ring-svg circle {
   cursor: pointer;
-  transition: opacity 140ms ease, stroke-width 140ms ease;
+  transition:
+    opacity 140ms ease,
+    stroke-width 140ms ease;
 }
 
 .scientific-dashboard__ring-svg circle:hover,
@@ -206,9 +254,10 @@
   position: absolute;
   z-index: 2;
   display: grid;
-  min-width: 1.8rem;
-  height: 1.8rem;
-  padding-inline: 0.3rem;
+  min-width: 1.35rem;
+  max-width: 5.25rem;
+  min-height: 1.35rem;
+  padding: 0.2rem 0.35rem;
   transform: translate(-50%, -50%);
   place-items: center;
   border: 2px solid white;
@@ -216,7 +265,7 @@
   background: #162f48;
   box-shadow: 0 2px 6px #162f4840;
   color: white;
-  font-size: 0.8rem;
+  font-size: 0.68rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -224,13 +273,17 @@
 
 .scientific-dashboard__ring > span {
   display: grid;
-  width: 66%;
+  width: 68%;
+  min-width: 0;
+  overflow: hidden;
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
   background: var(--surface);
-  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-size: clamp(1.05rem, 1.4vw, 1.35rem);
   font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .scientific-dashboard__legend {
@@ -241,6 +294,18 @@
   margin-block-start: 0.25rem;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.scientific-dashboard__research-visual > .scientific-dashboard__legend {
+  display: none;
+}
+
+.scientific-dashboard__stage-label {
+  min-height: 1.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-align: center;
 }
 
 .scientific-dashboard__legend > * {
@@ -356,8 +421,91 @@
     gap: 0.75rem;
   }
 
-  .scientific-dashboard__legend strong {
-    display: inline;
+  .scientific-dashboard__research-visual {
+    width: 100%;
+    max-width: 23rem;
+    aspect-ratio: 1;
+    margin: 0.5rem auto 0;
+  }
+
+  .scientific-dashboard__connectors {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .scientific-dashboard__connector {
+    fill: none;
+    stroke-width: 0.7;
+    opacity: 0.8;
+  }
+
+  .scientific-dashboard__research-visual > .scientific-dashboard__legend {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+    font-size: clamp(0.625rem, 2.8vw, 0.75rem);
+  }
+
+  .scientific-dashboard__legend li {
+    position: absolute;
+    inset: 0;
+    list-style: none;
+  }
+
+  .scientific-dashboard__legend button {
+    position: absolute;
+    display: inline-flex;
+    width: 39%;
+    min-height: 1.5rem;
+    gap: 0.25rem;
+    padding: 0.1rem 0;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  .scientific-dashboard__legend .is-right button {
+    justify-content: flex-start;
+  }
+
+  .scientific-dashboard__legend .is-left button {
+    justify-content: flex-end;
+    text-align: end;
+  }
+
+  .scientific-dashboard__ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(57%, 11rem);
+    margin: 0;
+    transform: translate(-50%, -50%);
+  }
+
+  .scientific-dashboard__ring > span {
+    font-size: clamp(1rem, 4vw, 1.25rem);
+  }
+
+  .scientific-dashboard__ring-value {
+    min-width: 1.15rem;
+    max-width: 4.5rem;
+    min-height: 1.15rem;
+    padding: 0.15rem 0.25rem;
+    font-size: 0.625rem;
+  }
+
+  .scientific-dashboard__ring-value span {
+    font-size: 0.55rem;
+    line-height: 1.15;
+  }
+
+  .scientific-dashboard__stage-label {
+    display: none;
   }
 }
 

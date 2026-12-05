@@ -15,9 +15,29 @@ const researchStages = [
   { key: "PRESCRIPTION", label: "تجویز راهکار", color: "var(--figma-blue)" },
   { key: "SCENARIO", label: "سناریونویسی", color: "var(--figma-sidebar)" },
 ] as const;
-const activeStageStatuses = new Set(["IN_PROGRESS", "SUBMITTED", "REVIEW_REQUIRED", "REVISION_REQUESTED"]);
+const activeStageStatuses = new Set([
+  "IN_PROGRESS",
+  "SUBMITTED",
+  "REVIEW_REQUIRED",
+  "REVISION_REQUESTED",
+]);
 
 export const dashboardNumber = new Intl.NumberFormat("fa-IR");
+
+export function paginateDashboardRows<T>(
+  rows: T[],
+  requestedPage: number,
+  pageSize = 10,
+) {
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(
+    Math.max(1, Math.floor(requestedPage) || 1),
+    totalPages,
+  );
+  const start = (page - 1) * pageSize;
+  return { page, totalPages, rows: rows.slice(start, start + pageSize) };
+}
+
 const followUpDate = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran",
   year: "2-digit",
@@ -32,12 +52,20 @@ export function formatDashboardFollowUp(value: string | null | undefined) {
 }
 
 function currentResearchStage(project: ResearchCaseSnapshot) {
-  if (["COMPLETED", "SUSPENDED", "ARCHIVED"].includes(project.status)) return null;
-  const stage = researchStages.find(({ key }) =>
-    project.stages.some((item) => item.stageType === key && activeStageStatuses.has(item.status)),
-  ) ?? researchStages.find(({ key }) =>
-    project.stages.some((item) => item.stageType === key && item.status !== "APPROVED"),
-  );
+  if (["COMPLETED", "SUSPENDED", "ARCHIVED"].includes(project.status))
+    return null;
+  const stage =
+    researchStages.find(({ key }) =>
+      project.stages.some(
+        (item) =>
+          item.stageType === key && activeStageStatuses.has(item.status),
+      ),
+    ) ??
+    researchStages.find(({ key }) =>
+      project.stages.some(
+        (item) => item.stageType === key && item.status !== "APPROVED",
+      ),
+    );
   return stage?.key ?? null;
 }
 
@@ -46,8 +74,8 @@ export function summarizeScientificDashboard(
   applicants: ApplicantItem[],
   supervisorId: string,
 ) {
-  const admissions = applicants.filter(
-    (item) => needsScientificAdmissionAction(item, supervisorId),
+  const admissions = applicants.filter((item) =>
+    needsScientificAdmissionAction(item, supervisorId),
   );
   const pendingUsers = users.filter((user) => user.pendingCount > 0);
   const projects = new Map(
@@ -56,7 +84,9 @@ export function summarizeScientificDashboard(
       .filter((project) => project.canReview)
       .map((project) => [project.id, currentResearchStage(project)]),
   );
-  const activeProjects = [...projects.values()].filter((stage): stage is NonNullable<typeof stage> => stage !== null);
+  const activeProjects = [...projects.values()].filter(
+    (stage): stage is NonNullable<typeof stage> => stage !== null,
+  );
 
   return {
     rows: [
