@@ -388,6 +388,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   };
 
   const currentReport = selectedResource?.interview?.hasReport ? selectedResource.interview.latestReport : null;
+  const orderedHistory = [...history].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
   const withdrawReport = async () => {
     if (!selectedResource?.interview || !currentReport || busy) return;
     setBusy(true);
@@ -449,16 +450,33 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           {historyError ? <p>دریافت تاریخچه ناموفق بود.</p> : history.length === 0 ? (
             <p>هنوز سابقه‌ای ثبت نشده است.</p>
           ) : (
-            <ol className="mt-2 space-y-2">
-              {history.map((entry) => (
-                <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
-                  <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
-                  {" · "}
-                  <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
-                  {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol className="mt-2">
+                {orderedHistory.slice(0, 1).map((entry) => (
+                  <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
+                    <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
+                    {" · "}
+                    <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
+                    {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
+                  </li>
+                ))}
+              </ol>
+              {orderedHistory.length > 1 && (
+                <details className="mt-2 border-t border-[#087674]/10 pt-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-[#087674]">نمایش بیشتر</summary>
+                  <ol className="mt-2 space-y-2">
+                    {orderedHistory.slice(1).map((entry) => (
+                      <li key={entry.id} className="border-t border-[#087674]/10 pt-2">
+                        <strong>{historyLabels[entry.decision ?? entry.action] ?? "بررسی مدیر علمی"}</strong>
+                        {" · "}
+                        <time dateTime={entry.occurredAt}>{new Date(entry.occurredAt).toLocaleString("fa-IR")}</time>
+                        {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </>
           )}
         </section>
       )}
