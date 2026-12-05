@@ -358,45 +358,47 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
 
   const totalPages = pageData ? Math.max(1, Math.ceil(pageData.total / pageData.limit)) : 1;
 
+  const filters = (
+    <div className={isProvincial ? "flex w-full flex-wrap items-center gap-2" : "grid gap-3 md:grid-cols-3"}>
+      <div className={isProvincial ? "relative min-w-32 flex-1" : "relative md:col-span-2"}>
+        <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
+        <input
+          type="search"
+          aria-label="جست‌وجوی بانک منابع"
+          placeholder={isProvincial ? "جست‌وجوی منابع" : "جست‌وجو بر اساس نام فرد، سمت، سازمان یا شهرستان..."}
+          value={q}
+          onChange={(e) => updateFilter(e.target.value, provinceId, 1)}
+          className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
+        />
+      </div>
+      <select
+        aria-label="فیلتر استان"
+        value={provinceId}
+        onChange={(e) => updateFilter(q, e.target.value, 1)}
+        className={`${isProvincial ? "max-w-40" : "w-full"} rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none`}
+      >
+        <option value="">همه استان‌های مجاز</option>
+        {provinceFilterOptions.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="بانک منابع شبکه"
-        subtitle={
-          isTracking
-            ? "مشاهده کشوری منابع ثبت‌شده در پژوهش‌ها و مدیریت ارجاعات بین‌استانی"
-            : "مشاهده منابع استان‌های تحت قلمرو و موارد ارجاع‌شده جهت معرفی به پذیرش"
-        }
-      />
+      {isTracking && (
+        <PageHeader
+          title="بانک منابع شبکه"
+          subtitle="مشاهده کشوری منابع ثبت‌شده در پژوهش‌ها و مدیریت ارجاعات بین‌استانی"
+        />
+      )}
 
-      <Card variant="default" padding="sm">
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="relative md:col-span-2">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
-            <input
-              type="search"
-              aria-label="جست‌وجوی بانک منابع"
-              placeholder="جست‌وجو بر اساس نام فرد، سمت، سازمان یا شهرستان..."
-              value={q}
-              onChange={(e) => updateFilter(e.target.value, provinceId, 1)}
-              className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
-            />
-          </div>
-          <select
-            aria-label="فیلتر استان"
-            value={provinceId}
-            onChange={(e) => updateFilter(q, e.target.value, 1)}
-            className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none"
-          >
-            <option value="">همه استان‌های مجاز</option>
-            {provinceFilterOptions.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </Card>
+      {isProvincial ? filters : (
+        <Card variant="default" padding="sm">{filters}</Card>
+      )}
 
       {loading ? (
         <LoadingState message="در حال بارگذاری بانک منابع..." />
