@@ -92,6 +92,17 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
     {},
   );
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const orderedCases = profile?.cases
+    ? [...profile.cases].sort((a, b) => {
+        const needsReview = (item: (typeof profile.cases)[number]) =>
+          item.stages.some(
+            ({ status }) => status === "SUBMITTED" || status === "REVIEW_REQUIRED",
+          );
+        const rank = (item: (typeof profile.cases)[number]) =>
+          needsReview(item) ? 0 : item.status === "COMPLETED" ? 2 : 1;
+        return rank(a) - rank(b);
+      })
+    : [];
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -548,7 +559,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
           />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {profile.cases.map((c) => (
+            {orderedCases.map((c) => (
               <Card
                 key={c.id}
                 variant="default"
