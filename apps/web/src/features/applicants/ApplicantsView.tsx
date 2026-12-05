@@ -71,6 +71,8 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const filterStatus = searchParams.get("status") ?? "ALL";
   const q = searchParams.get("q") ?? "";
   const peopleTab = searchParams.get("tab") ?? "admissions";
+  const collapsibleSearch = provincialPeople && peopleTab === "admissions";
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [decisionTarget, setDecisionTarget] = useState<{
     item: ApplicantItem;
@@ -355,23 +357,47 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           ))}
         </nav>
       )}
-      {provincialPeople && peopleTab === "admissions" && (
+      {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">ثبت عضو جدید</h2>
             <p className="mt-1 text-sm text-[var(--muted)]">برای فرد جدید یک پرونده پذیرش ثبت کنید.</p>
           </div>
-          <Link
-            to="/admissions/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
-          >
-            <UserPlus aria-hidden="true" className="h-4 w-4" />
-            ثبت پرونده
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/admissions/new"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
+            >
+              <UserPlus aria-hidden="true" className="h-4 w-4" />
+              ثبت پرونده
+            </Link>
+            <button
+              type="button"
+              aria-label={q || filterStatus !== "ALL" ? "جست‌وجو و فیلتر پرونده‌ها، فیلتر فعال است" : "جست‌وجو و فیلتر پرونده‌ها"}
+              aria-expanded={searchOpen}
+              aria-controls="provincial-admissions-search"
+              className={`relative inline-flex size-10 items-center justify-center rounded-xl border border-[#087674]/25 text-[#087674] hover:bg-[#087674]/10 ${searchOpen ? "bg-[#087674]/10" : ""}`}
+              onClick={() => {
+                restoreSearchFocus.current = !searchOpen;
+                setSearchOpen(!searchOpen);
+              }}
+            >
+              <Search aria-hidden="true" className="size-5" />
+              {(q || filterStatus !== "ALL") && (
+                <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2 rounded-full bg-[#087674]" />
+              )}
+            </button>
+          </div>
         </Card>
       )}
 
-      <Card variant="default" padding="sm" className="space-y-3">
+      <Card
+        id={collapsibleSearch ? "provincial-admissions-search" : undefined}
+        hidden={collapsibleSearch && !searchOpen}
+        variant="default"
+        padding="sm"
+        className="space-y-3"
+      >
         <div className="relative">
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
           <input
