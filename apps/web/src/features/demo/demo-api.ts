@@ -53,6 +53,7 @@ import {
   readDemoState,
   updateDemoState,
   getDemoStageSubmissions,
+  submitDemoStageReview,
   getDemoStudyEvaluation,
   getDemoSupervisorReviews,
   getDemoSupervisorScenarios,
@@ -303,6 +304,7 @@ export async function requestDemo<T>(
     const stageSubmissionsMatch = path.match(
       /^\/stages\/([^/]+)\/submissions$/,
     );
+    const stageReviewMatch = path.match(/^\/submissions\/([^/]+)\/review$/);
     const caseScenariosMatch = path.match(
       /^\/research-cases\/([^/]+)\/scenarios$/,
     );
@@ -328,6 +330,8 @@ export async function requestDemo<T>(
       result = getDemoCaseResources(resourcesMatch[1]!);
     } else if (method === "GET" && stageSubmissionsMatch) {
       result = getDemoStageSubmissions(stageSubmissionsMatch[1]!);
+    } else if (method === "POST" && stageReviewMatch) {
+      result = submitDemoStageReview(stageReviewMatch[1]!, body);
     } else if (method === "GET" && caseScenariosMatch) {
       result = getDemoCaseScenarios(caseScenariosMatch[1]!);
     } else if (method === "GET" && caseChangeReqsMatch) {
@@ -415,9 +419,22 @@ export async function downloadDemo(
     const resource = state.sourceResources?.find((item) =>
       item.interview?.latestReport?.storedObjectId === id ||
       state.sourceReportHistory?.[item.id]?.some((report) => report.storedObjectId === id));
-    if (!resource) throw new Error("فایل گزارش یافت نشد.");
-    getDemoResearchCase(resource.researchCaseId);
-    const response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
+    const stageAttachment = Object.entries(state.stageReports ?? []).flatMap(([stageId, reports]) =>
+      (reports ?? []).flatMap((report) => (report.decisions ?? []).filter(({ feedbackFileId }) => feedbackFileId === id)
+        .map(() => ({ stageId, report }))),
+    )[0];
+    let response: Response | undefined;
+    if (resource) {
+      getDemoResearchCase(resource.researchCaseId);
+      response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
+    } else if (stageAttachment) {
+      const ownerCase = state.researchCases.find((item) => item.stages.some(({ id: stageId }) => stageId === stageAttachment.stageId));
+      if (!ownerCase) throw new Error("پرونده پیوست بازخورد پیدا نشد.");
+      getDemoResearchCase(ownerCase.id);
+      response = await (await caches.open("tstaff-demo-stage-feedback")).match(`/demo-stage-feedback-files/${id}`);
+    } else {
+      throw new Error("فایل گزارش یافت نشد.");
+    }
     if (!response) throw new Error("فایل گزارش در دسترس نیست.");
     file = await response.blob();
   } else if (sample) {

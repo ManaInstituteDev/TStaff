@@ -1,4 +1,4 @@
-import { submitDemoStageReport } from "../demo/demo-store.js";
+import { submitDemoStageReport, uploadDemoStageFeedback } from "../demo/demo-store.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { apiClient } from "../../shared/api-client.js";
@@ -39,17 +39,23 @@ export const StageSubmissionWorkspace: React.FC<{
   stageId: string;
   stageType: "EXPLANATION" | "PRESCRIPTION";
   canEdit: boolean;
+  canReview: boolean;
   onWorkflowChanged: () => Promise<void>;
   onNotify: Notice;
-}> = ({ stageStatus, caseVersion, stageId, stageType, canEdit, onWorkflowChanged, onNotify }) => {
+}> = ({ stageStatus, caseVersion, stageId, stageType, canEdit, canReview, onWorkflowChanged, onNotify }) => {
   const [items, setItems] = useState<StageSubmission[]>([]);
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reviewReason, setReviewReason] = useState("");
+  const [feedbackFile, setFeedbackFile] = useState<File | null>(null);
 
-  const blocker = useUnsavedChanges(canEdit && !busy && (!!content.trim() || !!file || !!uploaded));
+  const blocker = useUnsavedChanges(!busy && (
+    (canEdit && (!!content.trim() || !!file || !!uploaded)) ||
+    (canReview && (!!reviewReason.trim() || !!feedbackFile))
+  ));
   const label = stageType === "EXPLANATION" ? "تبیین مسئله" : "تجویز راهکار";
 
   const load = useCallback(async () => {
@@ -96,6 +102,41 @@ export const StageSubmissionWorkspace: React.FC<{
       await onWorkflowChanged();
     } catch (error) {
       onNotify("error", "ارسال گزارش انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const review = async (decision: "APPROVED" | "CHANGES_REQUESTED") => {
+    if (!latest || reviewReason.trim().length < 5) return;
+    setBusy(true);
+    try {
+      let feedbackFileId: string | undefined;
+      if (feedbackFile) {
+        const uploadedFile = isDemoMode()
+          ? await uploadDemoStageFeedback(feedbackFile)
+          : await apiClient.upload<UploadResponse>("/files", feedbackFile);
+        if (uploadedFile.scanStatus !== "AVAILABLE") {
+          onNotify("warning", "فایل در قرنطینه است", "پس از پایان اسکن امنیتی، درخواست را دوباره ثبت کنید.");
+          return;
+        }
+        feedbackFileId = uploadedFile.id;
+      }
+      await apiClient.post(`/submissions/${latest.id}/review`, {
+        decision,
+        reason: reviewReason.trim(),
+        ...(feedbackFileId ? { feedbackFileId } : {}),
+        expectedVersion: latest.version,
+        caseVersion,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      setReviewReason("");
+      setFeedbackFile(null);
+      onNotify("success", decision === "APPROVED" ? "مرحله تأیید شد" : "درخواست اصلاح ثبت شد", "بازخورد و پیوست در تاریخچهٔ مرحله ذخیره شد.");
+      await load();
+      await onWorkflowChanged();
+    } catch (error) {
+      onNotify("error", "ثبت بازخورد انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -221,6 +262,44 @@ export const StageSubmissionWorkspace: React.FC<{
             <div className="flex justify-end">
               <Button type="submit" variant="primary" loading={busy}>
                 {stageStatus === "APPROVED" ? "ارسال فایل جدید برای بررسی" : "ارسال برای بررسی"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {canReview && latest?.status === "SUBMITTED" && stageStatus === "SUBMITTED" && (
+        <Card variant="default">
+          <form onSubmit={(event) => event.preventDefault()} className="space-y-3 text-right">
+            <h2 className="font-bold">بازخورد مدیر علمی · {label}</h2>
+            <label className="block text-xs font-medium text-[#162F48]">
+              توضیحات بازخورد
+              <textarea
+                required
+                minLength={5}
+                maxLength={2000}
+                rows={4}
+                value={reviewReason}
+                onChange={(event) => setReviewReason(event.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
+                placeholder="نکات اصلاحی یا توضیح تأیید را بنویسید..."
+              />
+            </label>
+            <label className="block text-xs font-medium text-[#162F48]">
+              پیوست راهنما (اختیاری، PDF یا Word)
+              <input
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(event) => setFeedbackFile(event.target.files?.[0] ?? null)}
+                className="mt-2 block w-full text-xs text-[#162F48] file:ml-3 file:rounded-xl file:border-0 file:bg-[#087674] file:px-3 file:py-2 file:text-[#FFFFFF]"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" loading={busy} disabled={reviewReason.trim().length < 5} onClick={() => void review("CHANGES_REQUESTED")}>
+                درخواست اصلاح
+              </Button>
+              <Button type="button" variant="primary" loading={busy} disabled={reviewReason.trim().length < 5} onClick={() => void review("APPROVED")}>
+                تأیید مرحله
               </Button>
             </div>
           </form>

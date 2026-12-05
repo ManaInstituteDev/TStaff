@@ -84,6 +84,66 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(history[0]).toMatchObject({ decision: "REVISION_REQUESTED", notes: "گزارش مصاحبه را بازبینی کنید." });
   });
 
+  it("records assigned supervisor feedback and an attachment on a stage submission (FR-016, FR-019, AT-29)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    const caseId = "80000000-0000-4000-8000-000000000004";
+    const submissionId = "submission-for-stage-review";
+    const currentCase = DEMO_RESEARCH_CASES.find(({ id }) => id === caseId)!;
+    const stage = currentCase.stages.find(({ stageType }) => stageType === "EXPLANATION")!;
+    await login("scientific-supervisor");
+    updateDemoState((state) => ({
+      state: {
+        ...state,
+        researchCases: state.researchCases.map((item) => item.id === caseId ? {
+          ...item,
+          version: 3,
+          status: "EXPLANATION_STAGE",
+          stages: item.stages.map((current) => current.id === stage.id ? { ...current, status: "SUBMITTED" } : current),
+        } : item),
+        stageReports: {
+          ...state.stageReports,
+          [stage.id]: [{ id: submissionId, version: 2, content: "گزارش مرحله برای بررسی ارسال شد.", status: "SUBMITTED", submittedAt: "2026-12-01T10:00:00.000Z", fileName: "report.docx" }],
+        },
+      },
+      result: undefined,
+    }));
+
+    await login("intern-active");
+    await expect(requestDemo(`/submissions/${submissionId}/review`, {
+      method: "POST",
+      body: JSON.stringify({
+        decision: "CHANGES_REQUESTED",
+        reason: "این اقدام باید برای کارورز مسدود باشد.",
+        expectedVersion: 2,
+        caseVersion: 3,
+        idempotencyKey: "blocked-review-request-123",
+      }),
+    })).rejects.toThrow("ثبت بازخورد برای این حساب مجاز نیست.");
+    await login("scientific-supervisor");
+
+    await requestDemo(`/submissions/${submissionId}/review`, {
+      method: "POST",
+      body: JSON.stringify({
+        decision: "CHANGES_REQUESTED",
+        reason: "بخش روش پژوهش را دقیق‌تر توضیح دهید.",
+        feedbackFileId: "86000000-0000-4000-8000-000000000001",
+        expectedVersion: 2,
+        caseVersion: 3,
+        idempotencyKey: "review-request-123456",
+      }),
+    });
+
+    const submissions = await requestDemo<Array<{ id: string; status: string; decisions?: Array<{ reason: string; feedbackFileId?: string }> }>>(`/stages/${stage.id}/submissions`);
+    expect(submissions.find(({ id }) => id === submissionId)).toMatchObject({
+      status: "REVISION_REQUIRED",
+      decisions: [{ reason: "بخش روش پژوهش را دقیق‌تر توضیح دهید.", feedbackFileId: "86000000-0000-4000-8000-000000000001" }],
+    });
+    const reviewedCase = await requestDemo<{ stages: Array<{ id: string; status: string }> }>(`/research-cases/${caseId}`);
+    expect(reviewedCase.stages.find(({ id }) => id === stage.id)?.status).toBe("REVISION_REQUESTED");
+  });
+
   it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),
