@@ -244,7 +244,6 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
     return (
       <div className="research-detail space-y-3">
         <PageHeader
-          title={["SOURCES", "SCENARIO"].includes(selectedStage.stageType) ? undefined : stageLabel}
           breadcrumbs={[
             ...(researcherId ? [{ label: "پژوهشگران", to: "/supervision/users" }, { label: "پروفایل پژوهشگر", to: parentPath }] : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
             { label: projectBreadcrumb(selectedCase.code), to: casePath(selectedCase.id) },
