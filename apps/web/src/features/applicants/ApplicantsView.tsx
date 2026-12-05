@@ -30,6 +30,8 @@ import {
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
 
+const PEOPLE_PAGE_SIZE = 5;
+
 export interface ApplicantsViewProps {
   compact?: boolean;
   onNotify: (
@@ -121,6 +123,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     else next.delete("status");
     if (nextQ.trim()) next.set("q", nextQ);
     else next.delete("q");
+    if (provincialPeople) next.delete("page");
     setSearchParams(next, { replace: true });
   };
 
@@ -286,6 +289,28 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       Number(needsScientificAdmissionAction(a, currentUser?.id)),
     );
   }, [applicants, compact, currentUser?.id, filterStatus, peopleTab, provincialPeople, q]);
+
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const pageCount = Math.max(1, Math.ceil(filteredApplicants.length / PEOPLE_PAGE_SIZE));
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.max(1, Math.min(requestedPage, pageCount))
+    : 1;
+  const firstItem = (page - 1) * PEOPLE_PAGE_SIZE;
+  const visibleApplicants = provincialPeople
+    ? filteredApplicants.slice(firstItem, firstItem + PEOPLE_PAGE_SIZE)
+    : filteredApplicants;
+  const pageNumbers = pageCount <= 7
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : [...new Set([1, page - 1, page, page + 1, pageCount])].filter(
+        (number) => number >= 1 && number <= pageCount,
+      );
+
+  const pageLink = (number: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (number === 1) next.delete("page");
+    else next.set("page", String(number));
+    return `?${next.toString()}`;
+  };
 
   const statusFilters = provincialPeople && peopleTab !== "admissions" ? [] : [
     { key: "ALL", label: "همه پرونده‌ها" },
@@ -466,7 +491,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       ) : compact ? (
         <>
         <div className="space-y-3 min-[900px]:hidden">
-          {filteredApplicants.map((app) => (
+          {visibleApplicants.map((app) => (
             <button key={app.id} type="button"
               className="block w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
@@ -495,7 +520,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
-              {filteredApplicants.map((app) => (
+              {visibleApplicants.map((app) => (
                 <tr key={app.id}>
                   <th scope="row" className="p-3 text-start">
                     <button type="button" className="font-bold hover:underline" onClick={() => setSelectedId(app.id)}>
@@ -513,7 +538,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         </>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filteredApplicants.map((app) => (
+          {visibleApplicants.map((app) => (
             <Card
               key={app.id}
               variant="default"
@@ -639,6 +664,30 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             </Card>
           ))}
         </div>
+      )}
+
+      {provincialPeople && !loading && !error && pageCount > 1 && (
+        <nav aria-label="صفحه‌بندی افراد" className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
+          {page > 1 && (
+            <Link rel="prev" className="rounded-xl px-2 py-2 hover:bg-[var(--surface)]" to={pageLink(page - 1)}>قبلی</Link>
+          )}
+          {pageNumbers.map((number, index) => (
+            <React.Fragment key={number}>
+              {index > 0 && number - pageNumbers[index - 1]! > 1 && <span aria-hidden="true">…</span>}
+              <Link
+                to={pageLink(number)}
+                aria-label={`صفحهٔ ${number.toLocaleString("fa-IR")}`}
+                aria-current={page === number ? "page" : undefined}
+                className={`inline-flex size-10 items-center justify-center rounded-xl ${page === number ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)] hover:ring-1 hover:ring-[var(--forest)]"}`}
+              >
+                {number.toLocaleString("fa-IR")}
+              </Link>
+            </React.Fragment>
+          ))}
+          {page < pageCount && (
+            <Link rel="next" className="rounded-xl px-2 py-2 hover:bg-[var(--surface)]" to={pageLink(page + 1)}>بعدی</Link>
+          )}
+        </nav>
       )}
 
       <Modal
