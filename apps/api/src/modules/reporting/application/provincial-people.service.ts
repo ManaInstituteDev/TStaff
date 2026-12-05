@@ -152,11 +152,15 @@ export class ProvincialPeopleService {
       })),
       account: user ? { stage: user.stage, isActive: user.isActive } : null,
       research: await Promise.all(cases.map(async (item) => {
-        const { id, title, status, updatedAt, stages } = item.toJSON();
+        const { id, code, title, subject, status, updatedAt, version, stages } = item.toJSON();
         const history = await this.audit.queryEvents({ aggregateType: "ResearchCase", aggregateId: id, limit: 50 });
         return {
           id, title, status, updatedAt,
           stages: stages.map(({ stageType, status }) => ({ stageType, status })),
+          snapshot: {
+            id, code, title, subject, status, version,
+            stages: stages.map(({ id, stageType, status, version }) => ({ id, stageType, status, version })),
+          },
           history: history.map(({ action, createdAt }) => ({ action, occurredAt: createdAt.toISOString() })),
         };
       })),

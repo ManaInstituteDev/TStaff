@@ -14,6 +14,7 @@ import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ApplicantActivity } from "./ApplicantActivity.js";
+import { SupervisorUserProfileView } from "../supervision/SupervisorUserProfileView.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -208,6 +209,49 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
           onRetry={() => void load()}
         />
       </div>
+    );
+  }
+
+  if (provincialPerson && activity?.account) {
+    const pending = (activity.requests ?? []).filter(({ status }) =>
+      status !== "APPROVED" && status !== "REJECTED",
+    );
+    const history = [
+      ...activity.admission.map((event) => ({ ...event, aggregateType: "Applicant", aggregateId: applicant.id })),
+      ...activity.research.flatMap(({ id, history }) =>
+        (history ?? []).map((event) => ({ ...event, aggregateType: "ResearchCase", aggregateId: id })),
+      ),
+    ];
+    return (
+      <SupervisorUserProfileView
+        onNotify={onNotify}
+        provincial={{
+          activity,
+          embedded: Boolean(embeddedApplicantId),
+          profile: {
+            id: applicant.id,
+            fullName: applicant.fullName,
+            phoneNumber: applicant.phoneNumber,
+            stage: activity.account.stage,
+            nationalId: applicant.nationalId,
+            age: applicant.age,
+            provinceName: provinceNameFromId(applicant.provinceId) ?? applicant.provinceId,
+            education: applicant.educationLevel ?? applicant.education,
+            fieldOfStudy: applicant.fieldOfStudy,
+            cases: activity.research.flatMap(({ snapshot }) => snapshot ? [snapshot] : []),
+            pendingCount: pending.length,
+            oldestPendingAt: pending.map(({ createdAt }) => createdAt).sort()[0] ?? null,
+            pendingStudyEvaluationId: null,
+            changeRequests: [],
+            canCreateResearch: false,
+            history: history.map(({ occurredAt, ...event }, index) => ({
+              ...event,
+              id: `${event.aggregateId}-${occurredAt}-${index}`,
+              createdAt: occurredAt,
+            })),
+          },
+        }}
+      />
     );
   }
 

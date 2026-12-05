@@ -1,5 +1,6 @@
 import { z, ZodError } from "zod";
 export * from "./workflow.js";
+import { ResearchCaseSnapshotSchema } from "./workflow.js";
 export * from "./resource-bank.js";
 export * from "./provinces.js";
 
@@ -1008,6 +1009,7 @@ export const ProvincialPersonActivitySchema = z.object({
     updatedAt: z.string(),
     stages: z.array(z.object({ stageType: z.string(), status: z.string() })).optional(),
     history: z.array(z.object({ action: z.string(), occurredAt: z.string() })).optional(),
+    snapshot: ResearchCaseSnapshotSchema.optional(),
   })),
 });
 export type ProvincialPersonActivity = z.infer<typeof ProvincialPersonActivitySchema>;

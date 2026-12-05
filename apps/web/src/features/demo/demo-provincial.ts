@@ -127,11 +127,12 @@ export function getDemoProvincialPerson(id: string) {
     }))] : [],
     admission,
     account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
-    research: cases.map(({ id, title, status, stages, updatedAt, createdAt }) => ({
+    research: cases.map(({ id, code, title, subject, status, version, stages, updatedAt, createdAt }) => ({
             id,
             title,
             status,
             stages,
+            snapshot: { id, code, title, subject, status, version, stages },
             updatedAt: updatedAt ?? createdAt ?? applicant.updatedAt!,
           })),
   };
