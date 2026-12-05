@@ -348,11 +348,12 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
 
   return (
     <div className={compact ? "space-y-3" : "space-y-5"}>
-      {!compact && <PageHeader
-        title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
-        subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"}
+      {provincialPeople && <h1 className="sr-only">افراد</h1>}
+      {!compact && !provincialPeople && <PageHeader
+        title="پذیرش و ارزیابی علمی متقاضیان"
+        subtitle="ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"
         actions={
-          canCreate && !provincialPeople ? (
+          canCreate ? (
             <Link
               to="/admissions/new"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
