@@ -164,6 +164,8 @@ export function readDemoState(): DemoState {
       researchCases: Array.isArray(parsed.researchCases) ? [
         ...parsed.researchCases.map((item) => ({
           ...item,
+          supervisors: item.supervisors ?? seed.researchCases.find((sample) =>
+            sample.id === item.id && sample.researcherId === item.researcherId)?.supervisors,
           code: item.code === "TS-DEMO-001" || item.code === "20000000-0000-4000-8000-0000000000031"
             ? seed.researchCases.find(({ id }) => id === item.id)?.code ?? item.code : item.code,
           stages: item.stages.map((stage) => {
@@ -449,6 +451,7 @@ export function getDemoSupervisorReviews() {
   const supervisor = requireDemoSession(state);
   if (supervisor.role !== "SCIENTIFIC_SUPERVISOR") return [];
   return state.researchCases.flatMap((c) => {
+    if (!c.supervisors?.some(({ userId, isActive }) => userId === supervisor.id && isActive)) return [];
     const researcher = state.users.find((u) => u.id === c.researcherId);
     return c.stages
       .filter((s) => s.status === "SUBMITTED" && s.stageType !== "SCENARIO")

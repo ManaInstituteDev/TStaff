@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { IRAN_PROVINCES, type ConversationContactDto, type ProvincialCoverage, type ResourceBankPage, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { requestDemo } from "./demo-api.js";
 import { DEMO_PERSONAS, DEMO_RESEARCH_CASES } from "./demo-seed.js";
+import { updateDemoState } from "./demo-store.js";
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -17,6 +18,37 @@ function installMemoryStorage() {
 describe("Demo Mode Store & Contract Parity", () => {
   beforeEach(() => {
     installMemoryStorage();
+  });
+
+  it("counts a source review submitted from a legacy Sara case in the scientific queue (FR-027, FR-045, AT-24, AT-39)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    const caseId = "80000000-0000-4000-8000-000000000004";
+    await login("intern-active");
+    updateDemoState((state) => ({
+      state: {
+        ...state,
+        researchCases: state.researchCases.map((item) => item.id === caseId ? {
+          ...item, supervisors: undefined, status: "SOURCES_STAGE",
+          stages: item.stages.map((stage) => stage.stageType === "SOURCES" ? { ...stage, status: "IN_PROGRESS" } : stage),
+        } : item),
+        sourceResources: [{
+          id: "resource", researchCaseId: caseId, type: "INDIVIDUAL", title: "منبع نمونه",
+          interview: { id: "interview", resourceId: "resource", intervieweeName: "فرد نمونه",
+            conductedAt: "2026-11-07T10:00:00Z", hasReport: true },
+        }],
+      },
+      result: undefined,
+    }));
+    await requestDemo(`/research-cases/${caseId}/resources/complete`, {
+      method: "POST", body: JSON.stringify({ expectedVersion: 1 }),
+    });
+    await login("scientific-supervisor");
+    const workspace = await requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
+    expect(workspace.users.find(({ fullName }) => fullName === "سارا کریمی")?.pendingCount).toBe(2);
+    const queue = await requestDemo<Array<{ caseId: string }>>("/scientific-supervisors/me/reviews");
+    expect(queue).toContainEqual(expect.objectContaining({ caseId }));
   });
 
   it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {

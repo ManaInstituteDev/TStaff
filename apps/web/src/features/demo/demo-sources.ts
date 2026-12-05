@@ -54,7 +54,7 @@ export function demoSources(method: string, path: string, body: unknown) {
     const transition = (status: "IN_PROGRESS" | "SUBMITTED", action: string, notes?: string) => ({
       ...state,
       researchCases: state.researchCases.map((item) => item.id !== research.id ? item : {
-        ...item, version: (item.version ?? 1) + 1, status: "SOURCES_STAGE",
+        ...item, version: (item.version ?? 1) + 1, status: "SOURCES_STAGE", updatedAt: new Date().toISOString(),
         stages: item.stages.map((current) => current.stageType === "SOURCES"
           ? { ...current, status }
           : stage.status === "APPROVED" ? { ...current, status: "REVIEW_REQUIRED" as const } : current),
