@@ -14,13 +14,14 @@ import {
   RotateCcw,
   UserRound,
 } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import type {
   ResearchChangeRequestDto,
   StageStatus,
   StageType,
   SupervisorTraineeProfile,
 } from "@tstaff/contracts";
+import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { ResearchProfileStats } from "./ResearchProfileStats.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -70,11 +71,40 @@ const ACTION_LABELS: Record<string, string> = {
   USER_REACTIVATED: "فعال‌سازی مجدد حساب کاربری",
 };
 
+function paginateItems<T>(items: T[], requestedPage: number, pageSize: number) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+  const start = (page - 1) * pageSize;
+  return { page, totalPages, items: items.slice(start, start + pageSize) };
+}
+
+const ProfilePagination: React.FC<{
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}> = ({ page, totalPages, onChange }) =>
+  totalPages > 1 ? (
+    <nav className="flex flex-wrap items-center justify-center gap-2 pt-2" aria-label="صفحه‌بندی">
+      {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
+        <button
+          key={number}
+          type="button"
+          aria-current={page === number ? "page" : undefined}
+          onClick={() => onChange(number)}
+          className={`grid h-9 min-w-9 place-items-center rounded-xl border px-2 text-sm font-semibold ${page === number ? "border-[#087674] bg-[#087674] text-white" : "border-[#087674]/20 bg-white text-[#162F48]"}`}
+        >
+          {number.toLocaleString("fa-IR")}
+        </button>
+      ))}
+    </nav>
+  ) : null;
+
 export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
   onNotify,
 }) => {
   const { userId } = useParams();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigationState =
     location.state && typeof location.state === "object"
       ? (location.state as { returnTo?: unknown })
@@ -92,21 +122,26 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
     {},
   );
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const orderedCases = profile?.cases
-    ? [...profile.cases].sort((a, b) => {
-        const needsReview = (item: (typeof profile.cases)[number]) =>
-          item.stages.some(
-            ({ status }) => status === "SUBMITTED" || status === "REVIEW_REQUIRED",
-          );
-        const isCompleted = (item: (typeof profile.cases)[number]) =>
-          item.status === "COMPLETED" ||
-          (item.stages.length > 0 &&
-            item.stages.every(({ status }) => status === "APPROVED"));
-        const rank = (item: (typeof profile.cases)[number]) =>
-          needsReview(item) ? 0 : isCompleted(item) ? 2 : 1;
-        return rank(a) - rank(b);
-      })
-    : [];
+  const orderedCases = orderSupervisorCases(profile?.cases ?? []);
+  const casePageData = paginateItems(
+    orderedCases,
+    Number(searchParams.get("casesPage") ?? 1),
+    3,
+  );
+  const orderedHistory = [...(profile?.history ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const historyPageData = paginateItems(
+    orderedHistory,
+    Number(searchParams.get("historyPage") ?? 1),
+    4,
+  );
+  const changePage = (key: "casesPage" | "historyPage", page: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (page === 1) next.delete(key);
+    else next.set(key, String(page));
+    setSearchParams(next);
+  };
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -337,31 +372,30 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                   .join(" · ") || "ثبت نشده"}
               </dd>
             </div>
-            {profile.accountDetails &&
-              [
-                ["نام", profile.accountDetails.firstName],
-                ["نام خانوادگی", profile.accountDetails.lastName],
-                ["کد ملی خوداظهاری", profile.accountDetails.reportedNationalId],
-                ["تاریخ تولد", profile.accountDetails.birthDate],
-                ["محل تولد", profile.accountDetails.birthPlace],
+            {[
+                ["نام", profile.accountDetails?.firstName],
+                ["نام خانوادگی", profile.accountDetails?.lastName],
+                ["کد ملی خوداظهاری", profile.accountDetails?.reportedNationalId],
+                ["تاریخ تولد", profile.accountDetails?.birthDate],
+                ["محل تولد", profile.accountDetails?.birthPlace],
                 [
                   "جنسیت",
                   { FEMALE: "زن", MALE: "مرد", OTHER: "سایر", "": "" }[
-                    profile.accountDetails.gender
+                    profile.accountDetails?.gender ?? ""
                   ],
                 ],
                 [
                   "وضعیت تأهل",
                   { SINGLE: "مجرد", MARRIED: "متأهل", OTHER: "سایر", "": "" }[
-                    profile.accountDetails.maritalStatus
+                    profile.accountDetails?.maritalStatus ?? ""
                   ],
                 ],
-                ["تعداد فرزندان", profile.accountDetails.childrenCount],
-                ["تلفن ثابت", profile.accountDetails.landline],
-                ["نشانی", profile.accountDetails.address],
-                ["سوابق", profile.accountDetails.experience],
-                ["مهارت‌ها", profile.accountDetails.skills],
-              ].map(([label, value]) => (
+                ["تعداد فرزندان", profile.accountDetails?.childrenCount],
+                ["تلفن ثابت", profile.accountDetails?.landline],
+                ["نشانی", profile.accountDetails?.address],
+                ["سوابق", profile.accountDetails?.experience],
+                ["مهارت‌ها", profile.accountDetails?.skills],
+            ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-[#EAF3FA]/55 p-3">
                   <dt className="text-xs text-[#496479]">{label}</dt>
                   <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#162F48]">
@@ -563,7 +597,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
           />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {orderedCases.map((c) => (
+            {casePageData.items.map((c) => (
               <Card
                 key={c.id}
                 variant="default"
@@ -618,6 +652,11 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
             ))}
           </div>
         )}
+        <ProfilePagination
+          page={casePageData.page}
+          totalPages={casePageData.totalPages}
+          onChange={(page) => changePage("casesPage", page)}
+        />
       </section>
 
       {/* 4. Combined Chronological History */}
@@ -637,7 +676,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
         ) : (
           <Card variant="default" padding="none">
             <ul className="divide-y divide-[#087674]/10">
-              {profile.history.map((event) => (
+              {historyPageData.items.map((event) => (
                 <li
                   key={event.id}
                   className="flex flex-col gap-1 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
@@ -663,6 +702,11 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
             </ul>
           </Card>
         )}
+        <ProfilePagination
+          page={historyPageData.page}
+          totalPages={historyPageData.totalPages}
+          onChange={(page) => changePage("historyPage", page)}
+        />
       </section>
     </div>
   );
