@@ -194,20 +194,22 @@ function ResearchChart({
               segment.key === "SOURCES" || segment.key === "EXPLANATION";
             const lower =
               segment.key === "EXPLANATION" || segment.key === "PRESCRIPTION";
-            const x2 = right ? 75 : 25;
+            const x2 = right ? 90 : 10;
             const y2 = lower ? 79 : 21;
             return (
-              <path
-                key={segment.key}
-                d={`M ${x1} ${y1} Q ${x1} ${y2} ${x2} ${y2}`}
-                stroke={segment.color}
-                className="scientific-dashboard__connector"
-              />
+              <g key={segment.key}>
+                <path
+                  d={`M ${x1} ${y1} Q ${x1} ${y2} ${x2} ${y2}`}
+                  stroke={segment.color}
+                  className="scientific-dashboard__connector"
+                />
+                <circle cx={x2} cy={y2} r="1.25" fill={segment.color} />
+              </g>
             );
           })}
         </svg>
         <ul className="scientific-dashboard__legend">
-          {segments.map(({ key, label, count, color }) => {
+          {segments.map(({ key, label, count }) => {
             const right = key === "SOURCES" || key === "EXPLANATION";
             const lower = key === "EXPLANATION" || key === "PRESCRIPTION";
             return (
@@ -219,14 +221,12 @@ function ResearchChart({
                   onBlur={() => setActiveStage(null)}
                   aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
                   style={{
-                    left: right ? "75%" : "25%",
-                    top: lower ? "91%" : "9%",
+                    left: right ? "90%" : "10%",
+                    top: lower ? "86.25%" : "13.75%",
+                    transform: right ? "translate(-100%, -50%)" : "translateY(-50%)",
+                    justifyContent: right ? "flex-start" : "flex-end",
                   }}
                 >
-                  <span
-                    className="scientific-dashboard__dot"
-                    style={{ backgroundColor: color }}
-                  />
                   <span>{label}</span>
                 </button>
               </li>
