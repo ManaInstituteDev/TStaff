@@ -430,6 +430,7 @@
 
   .scientific-dashboard__connectors {
     position: absolute;
+    z-index: 1;
     inset: 0;
     display: block;
     width: 100%;
@@ -441,6 +442,7 @@
   .scientific-dashboard__connector {
     fill: none;
     stroke-width: 0.7;
+    stroke-linecap: round;
     opacity: 0.8;
   }
 
@@ -461,10 +463,9 @@
   .scientific-dashboard__legend button {
     position: absolute;
     display: inline-flex;
-    width: 46%;
+    width: 32%;
     direction: rtl;
-    justify-content: flex-start;
-    transform: translate(-100%, -50%);
+    font-weight: 700;
     min-height: 1.5rem;
     gap: 0.25rem;
     padding: 0.1rem 0.55rem;

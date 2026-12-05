@@ -194,18 +194,19 @@ function ResearchChart({
               segment.key === "SOURCES" || segment.key === "EXPLANATION";
             const lower =
               segment.key === "EXPLANATION" || segment.key === "PRESCRIPTION";
-            const x2 = right ? 98 : 49;
+            const x2 = right ? 68 : 32;
             const y2 = lower ? 79 : 21;
-            const approachY = lower ? 68 : 32;
-            const controlX = right ? x1 : x1 + Math.cos(radians) * 9;
-            const controlY = right ? approachY : y1 + Math.sin(radians) * 9;
+            const controlX = x1 + Math.cos(radians) * 8;
+            const controlY = y1 + Math.sin(radians) * 8;
+            const approachX = x2 + (right ? -9 : 9);
             return (
               <g key={segment.key}>
                 <path
-                  d={`M ${x1} ${y1} C ${controlX} ${controlY} ${x2} ${approachY} ${x2} ${y2}`}
+                  d={`M ${x1} ${y1} C ${controlX} ${controlY} ${approachX} ${y2} ${x2} ${y2}`}
                   stroke={segment.color}
                   className="scientific-dashboard__connector"
                 />
+                <circle cx={x1} cy={y1} r="1.5" fill={segment.color} stroke="var(--surface)" strokeWidth="0.85" />
                 <circle cx={x2} cy={y2} r="1.25" fill={segment.color} />
               </g>
             );
@@ -224,8 +225,10 @@ function ResearchChart({
                   onBlur={() => setActiveStage(null)}
                   aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
                   style={{
-                    left: right ? "98%" : "49%",
+                    left: right ? "68%" : "32%",
                     top: lower ? "86.25%" : "13.75%",
+                    transform: right ? "translateY(-50%)" : "translate(-100%, -50%)",
+                    justifyContent: right ? "flex-end" : "flex-start",
                   }}
                 >
                   <span>{label}</span>
