@@ -1,7 +1,7 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Building2, FileCheck2, Mic, Plus, UserRound } from "lucide-react";
 import { IRAN_PROVINCES, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
@@ -77,7 +77,6 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const { resourceId } = useParams();
-  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const wizardOpen = !!resourceId;
@@ -96,13 +95,8 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const sourcePath = `/projects/${caseId}/stages/SOURCES${query.get("researcherId") ? `?researcherId=${query.get("researcherId")}` : ""}`;
 
   const loadedResource = useRef<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const skipNextBlockRef = useRef(false);
-  const blocker = useUnsavedChanges(dirty && !skipNextBlockRef.current);
-
-  useEffect(() => {
-    skipNextBlockRef.current = false;
-  }, [pathname, search]);
+  const dirtyRef = useRef(false);
+  const blocker = useUnsavedChanges(() => dirtyRef.current);
 
   const [selectedResource, setSelectedResource] = useState<ResourceItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -218,13 +212,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     if (resourceId === "new") {
       resetPersonForm();
       loadedResource.current = resourceId;
-      setDirty(false);
+      dirtyRef.current = false;
     } else {
       const resource = resources.find((item) => item.id === resourceId);
       if (resource) {
         populate(resource);
         loadedResource.current = resourceId;
-        setDirty(false);
+        dirtyRef.current = false;
       }
     }
   }, [resourceId, loading, resources]);
@@ -252,8 +246,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
         ? await apiClient.patch<ResourceItem>(`/resources/${selectedResource.id}`, data)
         : await apiClient.post<ResourceItem>(`/research-cases/${caseId}/resources`, data);
       setSelectedResource((current) => (current ? { ...current, ...resource } : resource));
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       navigate(resourcePath(resource.id, 2), { replace: resourceId === "new" });
       await loadResources();
       await onWorkflowChanged();
@@ -278,8 +271,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           description: organizationDescription.trim(),
         });
       }
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       setWizardStep(3);
       await loadResources();
       await onWorkflowChanged();
@@ -321,8 +313,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             }
           : current,
       );
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       setWizardStep(4);
       await loadResources();
       await onWorkflowChanged();
@@ -359,8 +350,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       });
       await loadResources();
       await onWorkflowChanged();
-      setDirty(false);
-      skipNextBlockRef.current = true;
+      dirtyRef.current = false;
       navigate(sourcePath);
       onNotify("success", "گزارش مکتوب ثبت شد", "گزارش نسخه‌دار و به‌صورت خصوصی به مصاحبه پیوست شد.");
     } catch (error) {
@@ -496,7 +486,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       <UnsavedChangesDialog blocker={blocker} />
 
       {wizardOpen && (
-        <Card variant="elevated" className="space-y-4" onChange={() => setDirty(true)}>
+        <Card variant="elevated" className="space-y-4" onChange={() => { dirtyRef.current = true; }}>
           <div>
             <h4 className="text-lg font-bold text-[#162F48]">{selectedResource?.title ?? "ثبت منبع پژوهشی"}</h4>
             <p className="mt-1 text-xs text-[#496479]">
@@ -547,10 +537,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   type="button"
                   key={step}
                   disabled={!available}
-                  onClick={() => {
-                    skipNextBlockRef.current = true;
-                    setWizardStep(target);
-                  }}
+                  onClick={() => setWizardStep(target)}
                   className={`rounded-xl px-2 py-2 text-center text-xs font-medium disabled:opacity-40 ${
                     target === wizardStep
                       ? "bg-[#087674] text-[#FFFFFF]"
