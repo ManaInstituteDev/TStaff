@@ -194,12 +194,13 @@ function ResearchChart({
               segment.key === "SOURCES" || segment.key === "EXPLANATION";
             const lower =
               segment.key === "EXPLANATION" || segment.key === "PRESCRIPTION";
-            const x2 = right ? 90 : 10;
+            const x2 = right ? 98 : 49;
             const y2 = lower ? 79 : 21;
+            const approachY = lower ? 68 : 32;
             return (
               <g key={segment.key}>
                 <path
-                  d={`M ${x1} ${y1} Q ${x1} ${y2} ${x2} ${y2}`}
+                  d={`M ${x1} ${y1} C ${x1} ${approachY} ${x2} ${approachY} ${x2} ${y2}`}
                   stroke={segment.color}
                   className="scientific-dashboard__connector"
                 />
@@ -221,10 +222,8 @@ function ResearchChart({
                   onBlur={() => setActiveStage(null)}
                   aria-label={`${label}: ${dashboardNumber.format(count)} پژوهش`}
                   style={{
-                    left: right ? "90%" : "10%",
+                    left: right ? "98%" : "49%",
                     top: lower ? "86.25%" : "13.75%",
-                    transform: right ? "translate(-100%, -50%)" : "translateY(-50%)",
-                    justifyContent: right ? "flex-start" : "flex-end",
                   }}
                 >
                   <span>{label}</span>

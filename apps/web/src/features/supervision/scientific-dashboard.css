@@ -461,7 +461,10 @@
   .scientific-dashboard__legend button {
     position: absolute;
     display: inline-flex;
-    width: 39%;
+    width: 46%;
+    direction: rtl;
+    justify-content: flex-start;
+    transform: translate(-100%, -50%);
     min-height: 1.5rem;
     gap: 0.25rem;
     padding: 0.1rem 0.55rem;
