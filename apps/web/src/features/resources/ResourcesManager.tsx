@@ -606,11 +606,11 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>
-              <div className="flex flex-wrap justify-between gap-2">
-                <Button type="button" variant="ghost" onClick={() => setWizardStep(1)}>بازگشت</Button>
-                <div className="flex gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setWizardStep(3)}>بدون مجموعه، ادامه</Button>
-                  <Button type="submit" variant="primary" loading={busy}>ذخیره مجموعه و ادامه</Button>
+              <div className="flex items-center justify-between gap-1">
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => navigate(sourcePath)}>بازگشت</Button>
+                <div className="flex items-center gap-1">
+                  <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setWizardStep(3)}>رد کردن</Button>
+                  <Button type="submit" size="sm" variant="primary" loading={busy}>ذخیره و ادامه</Button>
                 </div>
               </div>
             </form>
