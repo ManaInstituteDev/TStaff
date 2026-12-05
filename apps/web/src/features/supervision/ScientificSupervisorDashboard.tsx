@@ -197,10 +197,12 @@ function ResearchChart({
             const x2 = right ? 98 : 49;
             const y2 = lower ? 79 : 21;
             const approachY = lower ? 68 : 32;
+            const controlX = right ? x1 : x1 + Math.cos(radians) * 9;
+            const controlY = right ? approachY : y1 + Math.sin(radians) * 9;
             return (
               <g key={segment.key}>
                 <path
-                  d={`M ${x1} ${y1} C ${x1} ${approachY} ${x2} ${approachY} ${x2} ${y2}`}
+                  d={`M ${x1} ${y1} C ${controlX} ${controlY} ${x2} ${approachY} ${x2} ${y2}`}
                   stroke={segment.color}
                   className="scientific-dashboard__connector"
                 />
