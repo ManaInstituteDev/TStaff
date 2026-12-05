@@ -3,7 +3,7 @@ import { ResourceReadOnlyStep } from "./ResourceReadOnlyStep.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Building2, FileCheck2, Mic, Plus, UserRound } from "lucide-react";
+import { Building2, FileCheck2, Mic, Plus, RotateCcw, UserRound } from "lucide-react";
 import { IRAN_PROVINCES, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
@@ -46,6 +46,7 @@ export interface ResourcesManagerProps {
   canAddApproved?: boolean;
   onNotify: Notice;
   canEdit?: boolean;
+  canReview?: boolean;
   caseVersion: number;
   stageStatus: StageStatus;
   onWorkflowChanged: () => Promise<void>;
@@ -58,6 +59,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   canAddApproved = false,
   onNotify,
   canEdit: canEditStage = true,
+  canReview = false,
   caseVersion,
   stageStatus,
   onWorkflowChanged,
@@ -101,6 +103,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
 
   const [selectedResource, setSelectedResource] = useState<ResourceItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewNotes, setReviewNotes] = useState("");
   const [personName, setPersonName] = useState("");
   const [personAge, setPersonAge] = useState("");
   const [position, setPosition] = useState("");
@@ -129,6 +132,29 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       onNotify("success", "منابع برای بررسی ارسال شد", "مرحله بعد پس از تأیید مدیر علمی باز می‌شود.");
     } catch (error) {
       onNotify("error", "اتمام منابع انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewSources = async (decision: "APPROVED" | "REVISION_REQUESTED") => {
+    if (busy) return;
+    if (decision === "REVISION_REQUESTED" && reviewNotes.trim().length < 5) {
+      onNotify("warning", "دلیل اصلاح را بنویسید", "برای درخواست اصلاح، دست‌کم ۵ نویسه لازم است.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiClient.post(`/research-cases/${caseId}/stages/SOURCES/review`, {
+        decision,
+        notes: reviewNotes.trim(),
+        expectedVersion: caseVersion,
+      });
+      setReviewNotes("");
+      await onWorkflowChanged();
+      onNotify("success", decision === "APPROVED" ? "منابع تأیید شد" : "درخواست اصلاح ثبت شد");
+    } catch (error) {
+      onNotify("error", "ثبت بازخورد انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -378,7 +404,31 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
 
   return (
     <div className="space-y-3">
-      {!wizardOpen && <div className="flex flex-wrap gap-2">
+      {!wizardOpen && canReview && stageStatus === "SUBMITTED" && (
+        <section className="space-y-3 rounded-xl border border-[#087674]/20 bg-white p-3 text-sm">
+          <label className="block text-xs font-semibold text-[#162F48]">
+            بازخورد مدیر علمی
+            <textarea
+              rows={4}
+              value={reviewNotes}
+              onChange={(event) => setReviewNotes(event.target.value)}
+              disabled={busy}
+              className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-white p-3 text-sm font-normal text-[#162F48]"
+              placeholder="بازخورد یا موارد نیازمند اصلاح را بنویسید..."
+            />
+          </label>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" size="sm" loading={busy} icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => void reviewSources("REVISION_REQUESTED")}>
+              درخواست اصلاح
+            </Button>
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void reviewSources("APPROVED")}>
+              تأیید منابع
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {!wizardOpen && !canReview && <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" disabled={!canEditStage || loading || resources.length === 0 || resources.some((resource) => !resource.interview?.hasReport) || busy} onClick={() => void submitSources()}>
             اتمام منابع و ارسال برای تأیید
           </Button>
@@ -387,7 +437,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           </Button>
         </div>}
 
-      {!canEdit && stageStatus !== "APPROVED" && stageStatus !== "SUBMITTED" && (
+      {!canEdit && !canReview && stageStatus !== "APPROVED" && stageStatus !== "SUBMITTED" && (
         <div className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-xs text-[#496479]">
           این مرحله فعلاً فقط برای مشاهده در دسترس است.
         </div>

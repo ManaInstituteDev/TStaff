@@ -266,6 +266,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
             canAddApproved={selectedCase.researcherId === currentUser?.id && selectedStage.status === "APPROVED" && selectedCase.status !== "COMPLETED"}
             caseVersion={selectedCase.version}
             canEdit={canEdit}
+            canReview={canReview}
             stageStatus={selectedStage.status}
             onWorkflowChanged={loadCases}
             onNotify={onNotify}

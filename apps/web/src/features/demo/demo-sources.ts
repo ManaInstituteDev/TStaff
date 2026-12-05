@@ -1,4 +1,4 @@
-import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
+import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, ReviewDecisionDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
 import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
 import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
@@ -28,12 +28,65 @@ function initialHistory(caseId: string) {
 
 export function demoSources(method: string, path: string, body: unknown) {
   const sources = path.match(/^\/research-cases\/([^/]+)\/(resources(?:\/complete)?|sources-history)$/);
+  const review = path.match(/^\/research-cases\/([^/]+)\/stages\/SOURCES\/review$/);
   const resourceRoute = path.match(/^\/(resources|interviews)\/([^/]+)(?:\/(organization|interview|reports(?:\/withdraw)?))?$/);
   if (sources?.[2] === "sources-history" && method === "GET") {
     getDemoResearchCase(sources[1]!);
     return { value: readDemoState().sourceHistory?.[sources[1]!] ?? initialHistory(sources[1]!) };
   }
-  if (!["POST", "PATCH"].includes(method) || (!sources && !resourceRoute)) return undefined;
+  if (!["POST", "PATCH"].includes(method) || (!sources && !review && !resourceRoute)) return undefined;
+
+  if (method === "POST" && review) {
+    const decision = ReviewDecisionDtoSchema.parse(body);
+    const value = updateDemoState<unknown>((state) => {
+      const user = requireDemoSession(state);
+      const research = state.researchCases.find(({ id }) => id === review[1]);
+      if (!research) throw new Error("پرونده در حساب نمایشی پیدا نشد.");
+      const current = research.stages.find(({ stageType }) => stageType === "SOURCES");
+      if (user.role !== "SCIENTIFIC_SUPERVISOR" ||
+          !research.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)) {
+        throw new Error("فقط مدیر علمی پرونده می‌تواند منابع را بررسی کند.");
+      }
+      if (!current || current.status !== "SUBMITTED" || decision.expectedVersion !== research.version) {
+        throw new Error("نسخه پرونده تغییر کرده یا منابع در انتظار بررسی نیست.");
+      }
+      if (decision.decision === "APPROVED") {
+        const resources = (state.sourceResources ?? DEMO_CASE_RESOURCES).filter(({ researchCaseId }) => researchCaseId === research.id);
+        if (!resources.length || resources.some(({ interview }) => !interview?.hasReport)) {
+          throw new Error("مصاحبه و گزارش همه منابع باید تکمیل باشد.");
+        }
+      }
+      const nextStatus = decision.decision === "APPROVED" ? "APPROVED" as const : "REVISION_REQUESTED" as const;
+      const now = new Date().toISOString();
+      const updatedCase = {
+        ...research,
+        status: decision.decision === "APPROVED" ? research.status : "SOURCES_STAGE",
+        version: research.version + 1,
+        updatedAt: now,
+        stages: research.stages.map((stage) => stage.stageType === "SOURCES"
+          ? { ...stage, status: nextStatus }
+          : decision.decision === "APPROVED" && stage.stageType === "EXPLANATION" && stage.status === "PENDING"
+            ? { ...stage, status: "IN_PROGRESS" as const }
+            : stage),
+      };
+      return {
+        state: {
+          ...state,
+          researchCases: state.researchCases.map((item) => item.id === research.id ? updatedCase : item),
+          sourceHistory: {
+            ...state.sourceHistory,
+            [research.id]: [
+              { id: crypto.randomUUID(), action: "STAGE_REVIEW_DECIDED", decision: decision.decision,
+                occurredAt: now, ...(decision.notes ? { notes: decision.notes } : {}) },
+              ...(state.sourceHistory?.[research.id] ?? initialHistory(research.id)),
+            ],
+          },
+        },
+        result: updatedCase,
+      };
+    });
+    return { value };
+  }
 
   const value = updateDemoState<unknown>((state) => {
     const user = requireDemoSession(state);

@@ -51,6 +51,36 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(queue).toContainEqual(expect.objectContaining({ caseId }));
   });
 
+  it("lets the assigned supervisor approve sources or request corrections with feedback (AT-29)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    const caseId = "80000000-0000-4000-8000-000000000004";
+    await login("scientific-supervisor");
+    updateDemoState((state) => ({
+      state: {
+        ...state,
+        researchCases: state.researchCases.map((item) => item.id === caseId ? {
+          ...item,
+          status: "SOURCES_STAGE",
+          version: 9,
+          stages: item.stages.map((stage) => stage.stageType === "SOURCES" ? { ...stage, status: "SUBMITTED" } : stage),
+        } : item),
+      },
+      result: undefined,
+    }));
+
+    await requestDemo(`/research-cases/${caseId}/stages/SOURCES/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "REVISION_REQUESTED", notes: "گزارش مصاحبه را بازبینی کنید.", expectedVersion: 9 }),
+    });
+
+    const research = await requestDemo<{ stages: Array<{ stageType: string; status: string }> }>(`/research-cases/${caseId}`);
+    expect(research.stages.find(({ stageType }) => stageType === "SOURCES")?.status).toBe("REVISION_REQUESTED");
+    const history = await requestDemo<Array<{ decision?: string; notes?: string }>>(`/research-cases/${caseId}/sources-history`);
+    expect(history[0]).toMatchObject({ decision: "REVISION_REQUESTED", notes: "گزارش مصاحبه را بازبینی کنید." });
+  });
+
   it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),
