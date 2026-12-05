@@ -527,8 +527,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           </div>
 
           {!canEdit && selectedResource && (
-            <ResourceReadOnlyStep resource={selectedResource} step={wizardStep}
-              onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")} />
+            <>
+              <ResourceReadOnlyStep resource={selectedResource} step={wizardStep}
+                onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")} />
+              <Button type="button" size="sm" variant="ghost" onClick={() => navigate(sourcePath)}>
+                بازگشت به منابع و مصاحبه‌ها
+              </Button>
+            </>
           )}
 
           {wizardStep === 1 && canEdit && (
