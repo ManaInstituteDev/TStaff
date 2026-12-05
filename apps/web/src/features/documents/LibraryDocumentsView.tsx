@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Download, FileText } from "lucide-react";
 import { useParams } from "react-router-dom";
@@ -94,7 +95,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
     try {
       await apiClient.post(`/documents/${targetId}/versions/${currentVersion.id}/read`);
       await loadData();
-      onNotify("success", "مطالعه ثبت شد", `نسخه ${currentVersion.version} «${currentVersion.title}» ثبت شد.`);
+      onNotify("success", "مطالعه ثبت شد", `مطالعهٔ «${currentVersion.title}» ثبت شد.`);
     } catch (error) {
       onNotify("error", "ثبت مطالعه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
@@ -147,7 +148,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       <section className="space-y-5" aria-labelledby="doc-detail-title">
         <PageHeader
           title={version.title}
-          subtitle={`${version.category} · نسخه ${version.version}`}
+          subtitle={<>{version.category}{version.publishedAt && <> · <RecordedAt value={version.publishedAt} /></>}</>}
           breadcrumbs={[
             { label: "منابع آموزشی", to: "/library" },
             { label: version.title },
@@ -227,7 +228,10 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             <tbody className="divide-y divide-[var(--line)]">
               {documents.map((document) => (
                 <tr key={document.id}>
-                  <th scope="row" className="p-3 text-start">{document.currentVersion.title}</th>
+                  <th scope="row" className="p-3 text-start">
+                    {document.currentVersion.title}
+                    <span className="block text-xs font-normal text-[var(--muted)]"><RecordedAt value={document.currentVersion.publishedAt} /></span>
+                  </th>
                   <td className="p-3 text-end">
                     {isApprentice && <Button variant="ghost" size="sm" disabled={document.currentVersion.isRead || busyVersionId !== null} loading={busyVersionId === document.currentVersion.id} onClick={() => void markRead(document)}>مطالعه شد</Button>}
                     <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} />} onClick={() => void download(document)}>دریافت فایل</Button>

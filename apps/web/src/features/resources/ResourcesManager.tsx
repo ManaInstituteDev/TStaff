@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -461,7 +462,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                     <Mic className="h-3.5 w-3.5 text-[#087674]" />
                     <span>
                       مصاحبه {resource.interview.hasReport ? "و گزارش ثبت شده" : "ثبت شده؛ گزارش در انتظار"}
-                      {resource.interview.latestReport ? ` · نسخه ${resource.interview.latestReport.version}` : ""}
+                      {resource.interview.latestReport?.createdAt && <> · <RecordedAt value={resource.interview.latestReport.createdAt} /></>}
                     </span>
                   </div>
                 )}
@@ -659,7 +660,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             <form onSubmit={uploadReport} className="space-y-3 text-right">
               {currentReport && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm">
-                  <span>{currentReport.title} · نسخه {currentReport.version}</span>
+                  <span>{currentReport.title}{currentReport.createdAt && <> · <RecordedAt value={currentReport.createdAt} /></>}</span>
                   {currentReport.storedObjectId && <Button type="button" size="sm" variant="secondary" onClick={() => {
                     void apiClient.download(`/files/${currentReport.storedObjectId}/download`, currentReport.title)
                       .catch(() => onNotify("error", "دریافت فایل انجام نشد"));

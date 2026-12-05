@@ -95,7 +95,7 @@ export function demoSources(method: string, path: string, body: unknown) {
       if (resourceRoute[3] === "reports") {
         const { title, fileId } = CreateInterviewReportDtoSchema.parse(body);
         const version = (interview.reportsCount ?? 0) + 1;
-        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version, storedObjectId: fileId } } };
+        updated = { ...existing, interview: { ...interview, hasReport: true, reportsCount: version, latestReport: { id: crypto.randomUUID(), title, version, storedObjectId: fileId, createdAt: new Date().toISOString() } } };
       } else if (resourceRoute[3] === "reports/withdraw") {
         const { expectedVersion } = WithdrawInterviewReportDtoSchema.parse(body);
         const current = interview.latestReport;

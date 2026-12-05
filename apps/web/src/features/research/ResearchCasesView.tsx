@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FolderGit2, Plus, RotateCcw, Search } from "lucide-react";
@@ -391,7 +392,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({ onNotify, 
                       </Badge>
                     </div>
                     <span className="text-[#496479]">
-                      نسخه {req.version} · {new Date(req.createdAt).toLocaleString("fa-IR")}
+                      <RecordedAt value={req.createdAt} />
                     </span>
                   </div>
                   <p className="text-[#162F48]">دلیل درخواست: {req.reason}</p>

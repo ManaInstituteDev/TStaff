@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { Archive, Download, Plus, Search, Upload } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -197,6 +198,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                   </div>
                   <p className="mt-1 text-xs text-[#496479]">
                     {document.currentVersion?.fileName ?? document.versions[0]?.fileName}
+                    {document.currentVersion?.publishedAt && <> · <RecordedAt value={document.currentVersion.publishedAt} /></>}
                   </p>
                 </div>
                 {!document.archivedAt && (

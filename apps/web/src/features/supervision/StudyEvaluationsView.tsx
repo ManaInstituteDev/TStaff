@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { CheckCircle2, Clock, GraduationCap, RotateCcw, Sparkles, UserCheck } from "lucide-react";
@@ -134,7 +135,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                     <ul className="flex flex-wrap gap-2 text-[11px] text-[#496479]">
                       {ev.completedDocuments.map((item) => (
                         <li key={item.versionId} className="rounded-lg border border-[#087674]/15 bg-[#FFFFFF] px-2 py-1">
-                          {item.title} · نسخه {item.version} · {item.isRequired ? "الزامی" : "مرجع"}
+                          {item.title} · <RecordedAt value={item.readAt} /> · {item.isRequired ? "الزامی" : "مرجع"}
                         </li>
                       ))}
                     </ul>

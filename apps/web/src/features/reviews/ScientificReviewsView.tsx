@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { ScenarioStructuredContentSchema } from "@tstaff/contracts";
 import { stageLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -34,6 +35,8 @@ interface PendingReview {
 }
 
 interface ScenarioReview {
+  updatedAt?: string;
+  createdAt?: string;
   id: string;
   version: number;
   caseVersion: number;
@@ -271,8 +274,8 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                     </div>
                     <h2 className="mt-2 text-base font-bold text-[#162F48]">{item.caseTitle}</h2>
                     <p className="mt-1 text-xs text-[#496479]">
-                      پژوهشگر: {item.internName} · {new Date(item.submittedAt).toLocaleString("fa-IR")}
-                      {item.version ? ` · نسخه ${item.version}` : ""}
+                      پژوهشگر: {item.internName} · <RecordedAt value={item.submittedAt} />
+
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -296,7 +299,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => void apiClient.download(`/files/${item.storedObjectId}/download`, `${stageLabelFa(item.stageType)}-v${item.version}`)}
+                      onClick={() => void apiClient.download(`/files/${item.storedObjectId}/download`, stageLabelFa(item.stageType))}
                     >
                       دریافت فایل پیوست
                     </Button>
@@ -318,7 +321,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
               <div>
                 <div className="flex items-center gap-2">
                   <Badge variant="warning" size="sm">{scenario.caseCode}</Badge>
-                  <Badge variant="neutral" size="sm">نسخه {scenario.version}</Badge>
+                  <span className="text-xs text-[var(--muted)]"><RecordedAt value={scenario.updatedAt ?? scenario.createdAt} /></span>
                 </div>
                 <h2 className="mt-2 text-base font-bold text-[#162F48]">{scenario.title}</h2>
                 <p className="mt-1 text-xs text-[#496479]">

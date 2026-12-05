@@ -95,6 +95,7 @@ export interface InterviewItem {
     title: string;
     storedObjectId?: string | null;
     version: number;
+    createdAt?: string;
   } | null;
 }
 

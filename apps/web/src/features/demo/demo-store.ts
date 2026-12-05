@@ -479,6 +479,7 @@ export function getDemoSupervisorScenarios() {
     return {
       id: sc.id,
       version: sc.version,
+      createdAt: sc.versions.find(({ version }) => version === sc.version)?.createdAt,
       caseVersion: researchCase?.version ?? 1,
       title: sc.title,
       summary: sc.summary,

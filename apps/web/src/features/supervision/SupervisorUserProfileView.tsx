@@ -1,3 +1,4 @@
+import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Clock, FolderGit2, History, Lock, Plus, RotateCcw, UserRound } from "lucide-react";
@@ -313,7 +314,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                     )}
                   </div>
                   <span className="text-[11px] text-[#496479]">
-                    نسخه درخواست: {req.version} · {new Date(req.createdAt).toLocaleString("fa-IR")}
+                    <RecordedAt value={req.createdAt} />
                   </span>
                 </div>
 
@@ -390,8 +391,8 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({ onNo
                     <Badge variant="info" size="sm">{c.code}</Badge>
                     <div className="flex items-center gap-2 text-xs text-[#496479]">
                       <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
-                      <span>·</span>
-                      <span>v{c.version}</span>
+
+
                     </div>
                   </div>
                   <h3 className="mt-2 text-base font-bold text-[#162F48]">{c.title}</h3>
