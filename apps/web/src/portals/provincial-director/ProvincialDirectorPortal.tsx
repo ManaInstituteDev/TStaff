@@ -7,8 +7,9 @@ import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Card } from "../../shared/ui/Card.js";
 import { CountBars } from "../../shared/ui/CountBars.js";
-import { PageHeader } from "../../shared/ui/PageHeader.js";
+import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import "../../features/supervision/scientific-dashboard.css";
 
 const metrics = [
   { key: "registeredPeople", label: "افراد ثبت‌شده" },
@@ -60,22 +61,16 @@ export function ProvincialDirectorPortal() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="داشبورد مدیر استانی"
-        subtitle="آمار افراد و پژوهش‌ها در قلمرو استانی"
-        actions={
-          <>
-
-            <Link
-              to="/admissions/new"
-              className="atlas-cta gap-2 transition hover:bg-[#92f3e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087674]/40"
-            >
-              <UserPlus aria-hidden="true" className="h-4 w-4" />
-              افزودن عضو جدید
-            </Link>
-          </>
-        }
-      />
+      <DailyCalendar title="داشبورد مدیر استانی" />
+      <div className="flex">
+        <Link
+          to="/admissions/new"
+          className="atlas-cta gap-2 transition hover:bg-[#92f3e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087674]/40"
+        >
+          <UserPlus aria-hidden="true" className="h-4 w-4" />
+          افزودن عضو جدید
+        </Link>
+      </div>
       {loading ? (
         <LoadingState message="در حال دریافت آمار…" />
       ) : error ? (
