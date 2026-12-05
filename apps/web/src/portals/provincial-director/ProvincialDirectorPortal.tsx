@@ -56,15 +56,6 @@ export function ProvincialDirectorPortal() {
   return (
     <div className="scientific-dashboard">
       <DailyCalendar title="داشبورد مدیر استانی" />
-      <div className="flex">
-        <Link
-          to="/admissions/new"
-          className="atlas-cta gap-2 transition hover:bg-[#92f3e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087674]/40"
-        >
-          <UserPlus aria-hidden="true" className="h-4 w-4" />
-          افزودن عضو جدید
-        </Link>
-      </div>
       {loading ? (
         <LoadingState message="در حال دریافت آمار…" />
       ) : error ? (
@@ -72,7 +63,18 @@ export function ProvincialDirectorPortal() {
       ) : (
         dashboard && (
           <>
-            <ManagementDashboardPanels data={dashboard} />
+            <ManagementDashboardPanels
+              data={dashboard}
+              queueAction={
+                <Link
+                  to="/admissions/new"
+                  className="atlas-cta shrink-0 gap-2 transition hover:bg-[#92f3e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087674]/40"
+                >
+                  <UserPlus aria-hidden="true" className="h-4 w-4" />
+                  افزودن عضو جدید
+                </Link>
+              }
+            />
             <Card variant="default" padding="sm">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <h2 className="font-bold">استان های تحت پوشش</h2>

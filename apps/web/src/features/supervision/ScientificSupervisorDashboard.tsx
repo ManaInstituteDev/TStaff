@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -13,7 +13,7 @@ import {
 } from "./scientific-dashboard.js";
 import "./scientific-dashboard.css";
 
-function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
+function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { action?: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const requestedPage = Number(searchParams.get("queuePage") ?? 1);
@@ -45,9 +45,12 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
       className="scientific-dashboard__card scientific-dashboard__queue"
       aria-label="کارتابل مدیریت"
     >
-      <header className="scientific-dashboard__heading">
-        <h2>کارتابل مدیریت</h2>
-        <p>افراد نیازمند اقدام</p>
+      <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2>کارتابل مدیریت</h2>
+          <p>افراد نیازمند اقدام</p>
+        </div>
+        {action}
       </header>
       {rows.length ? (
         <div
@@ -359,10 +362,10 @@ function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
   );
 }
 
-export function ManagementDashboardPanels({ data }: { data: ScientificDashboardData }) {
+export function ManagementDashboardPanels({ data, queueAction }: { data: ScientificDashboardData; queueAction?: ReactNode }) {
   return (
     <div className="scientific-dashboard__panels">
-      <WorkQueue rows={data.rows} />
+      <WorkQueue rows={data.rows} action={queueAction} />
       <div className="scientific-dashboard__charts">
         <ResearchChart research={data.research} researchTotal={data.researchTotal} />
         <PeopleChart groups={data.groups} />
