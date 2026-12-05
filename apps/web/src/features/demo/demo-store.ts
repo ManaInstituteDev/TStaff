@@ -623,15 +623,21 @@ export function getDemoResearchCases(researcherId?: string | null) {
   if (user.role === "SCIENTIFIC_SUPERVISOR") {
     return state.researchCases.filter(
       (rc) => (!researcherId || rc.researcherId === researcherId) && rc.supervisors?.some((s) => s.userId === user.id && s.isActive),
-    );
+    ).map((rc) => ({ ...rc, canReview: true }));
   }
   return [];
 }
 
 export function getDemoResearchCase(caseId: string) {
-  const rc = accessibleDemoCase(readDemoState(), caseId);
+  const state = readDemoState();
+  const user = requireDemoSession(state);
+  const rc = accessibleDemoCase(state, caseId);
   if (!rc) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
-  return rc;
+  return {
+    ...rc,
+    canReview: user.role === "SCIENTIFIC_SUPERVISOR" &&
+      Boolean(rc.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)),
+  };
 }
 
 export function getDemoCaseResources(caseId: string) {

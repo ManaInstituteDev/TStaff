@@ -75,8 +75,11 @@ describe("Demo Mode Store & Contract Parity", () => {
       body: JSON.stringify({ decision: "REVISION_REQUESTED", notes: "گزارش مصاحبه را بازبینی کنید.", expectedVersion: 9 }),
     });
 
-    const research = await requestDemo<{ stages: Array<{ stageType: string; status: string }> }>(`/research-cases/${caseId}`);
+    const research = await requestDemo<{ canReview: boolean; stages: Array<{ stageType: string; status: string }> }>(`/research-cases/${caseId}`);
+    expect(research.canReview).toBe(true);
     expect(research.stages.find(({ stageType }) => stageType === "SOURCES")?.status).toBe("REVISION_REQUESTED");
+    const cases = await requestDemo<Array<{ id: string; canReview?: boolean }>>(`/research-cases?researcherId=20000000-0000-4000-8000-000000000003`);
+    expect(cases.find(({ id }) => id === caseId)?.canReview).toBe(true);
     const history = await requestDemo<Array<{ decision?: string; notes?: string }>>(`/research-cases/${caseId}/sources-history`);
     expect(history[0]).toMatchObject({ decision: "REVISION_REQUESTED", notes: "گزارش مصاحبه را بازبینی کنید." });
   });
