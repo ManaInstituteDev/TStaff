@@ -10,7 +10,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   AuditEventDto,
   GeneralDirectorSummary,
@@ -33,7 +33,6 @@ import {
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
-import { ApplicantAllocationQueue } from "../../features/applicants/ApplicantAllocationQueue.js";
 import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
 import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
 
@@ -116,6 +115,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const executive = currentUser?.role === "EXECUTIVE_DIRECTOR";
   const managerGroup = query.get("group") === "scientific" ? "scientific" : "provincial";
   const managerRole = managerGroup === "scientific" ? "SCIENTIFIC_SUPERVISOR" : "PROVINCIAL_DIRECTOR";
+  const viewedUserId = activeTab === "users" ? query.get("userId") : null;
   const searchTerm = query.get("q") ?? "";
 
   const loadTabData = useCallback(async (background = false) => {
@@ -140,7 +140,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         ]);
         setManagers(mgrRes);
         setScopes(scopeRes.filter((s) => !s.revokedAt));
-      } else if (activeTab === "assignments") {
+      } else if (activeTab === "assignments" || viewedUserId) {
         setManagers(await apiClient.get<ManagerRecord[]>("/users/managers"));
       } else if (activeTab === "audit") {
         const qs = new URLSearchParams({ limit: "50" });
@@ -160,7 +160,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     } finally {
       if (!background) setLoading(false);
     }
-  }, [activeTab, executive, searchTerm]);
+  }, [activeTab, executive, searchTerm, viewedUserId]);
 
   useAutoRefresh(() => loadTabData(true), !loading && !busy && !isCreateModalOpen && !suspendTarget);
 
@@ -319,10 +319,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
         const key = encodeURIComponent(id);
         const isTrainee = role === "INTERN" || role === "APPRENTICE";
-        const assignmentPath = isTrainee ? `/tracking/assignments?userId=${key}` : undefined;
+        const assignmentPath = isTrainee ? `/tracking/users?userId=${key}` : undefined;
         return {
           to: kind === "applicant" ? `/admissions/${key}`
-            : isTrainee ? `/projects?researcherId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
+            : isTrainee ? `/tracking/users?userId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
           name: fullName || phoneNumber,
           phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
           count: pendingCount, date: oldestPendingAt,
@@ -345,6 +345,12 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     </Button>
   );
 
+  if (activeTab === "assignments" &&
+    (currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR")) {
+    const userId = query.get("userId");
+    return <Navigate replace to={userId ? `/tracking/users?userId=${encodeURIComponent(userId)}` : "/tracking/users"} />;
+  }
+
   return (
     <div className="space-y-5">
       {activeTab !== "pipeline" && activeTab !== "users" && <PageHeader
@@ -356,16 +362,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       {loading ? (
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
       ) : error ? (
-        <>
-          {activeTab === "pipeline" && !executive && (
-            <div id="allocation-queue">
-              <ApplicantAllocationQueue onNotify={onNotify} />
-            </div>
-          )}
-          <ErrorState message={error} onRetry={() => void loadTabData()} />
-        </>
+        <ErrorState message={error} onRetry={() => void loadTabData()} />
       ) : activeTab === "users" ? (
-        <SupervisorPeopleView onNotify={onNotify} tracking />
+        viewedUserId ? (
+          <TrackingAssignmentsTab key={viewedUserId} managers={managers} onNotify={onNotify} embedded />
+        ) : <SupervisorPeopleView onNotify={onNotify} tracking />
       ) : activeTab === "pipeline" &&
         summary ? (
         <div className="space-y-5">
@@ -373,8 +374,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
             {peopleQueue}
           </div>
 
-          <div id="allocation-queue" className="space-y-2">
-            {!executive && <ApplicantAllocationQueue onNotify={onNotify} />}
+          <div className="space-y-2">
             <p className="text-xs text-[var(--muted)]">
               {summary.totalUsers.toLocaleString("fa-IR")} کاربر و{" "}
               {summary.totalApplicants.toLocaleString("fa-IR")} پروندهٔ پذیرش در

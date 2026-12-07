@@ -108,9 +108,15 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     }
   });
 
+  it("keeps the tracking menu focused on users and research (FR-028, AT-11)", () => {
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/tracking/assignments");
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/tracking/audit");
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/supervision/reviews");
+  });
+
   it("shows a single users workspace and opens the executive dashboard first (FR-048, AT-40)", () => {
     expect(getNavigation("EXECUTIVE_DIRECTOR").map(({ label }) => label)).toEqual([
-      "داشبورد", "بانک سناریو", "مدیران", "انتساب‌ها", "مسئله‌پژوهی‌ها", "کاربران",
+      "داشبورد", "بانک سناریو", "مدیران", "مسئله‌پژوهی‌ها", "کاربران",
       "کتابخانه", "بانک منابع", "گفت‌وگو",
     ]);
   });

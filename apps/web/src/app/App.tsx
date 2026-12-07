@@ -18,6 +18,7 @@ import { ResearchCasesView } from "../features/research/ResearchCasesView.js";
 import { ProjectCreatePage } from "../features/research/ProjectCreatePage.js";
 import { ApplicantsView } from "../features/applicants/ApplicantsView.js";
 import { SupervisorPeopleView } from "../features/supervision/SupervisorPeopleView.js";
+import { SupervisorUserProfileView } from "../features/supervision/SupervisorUserProfileView.js";
 import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.js";
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
@@ -98,6 +99,9 @@ function RouteContent() {
     return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
     return <ResourceBankView onNotify={notify} />;
+  if (/^\/supervision\/users\/[^/]+\/?$/.test(pathname) &&
+      ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role))
+    return <SupervisorUserProfileView onNotify={notify} tracking />;
   if (/^\/projects\/new\/?$/.test(pathname))
     return <ProjectCreatePage onNotify={notify} />;
   if (pathname.startsWith("/projects")) {

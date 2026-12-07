@@ -103,9 +103,11 @@ const ProfilePagination: React.FC<{
 
 export const SupervisorUserProfileView: React.FC<{
   onNotify: Notice;
+  tracking?: boolean;
   provincial?: { profile: SupervisorTraineeProfile; activity: ProvincialPersonActivity; embedded: boolean };
 }> = ({
   onNotify,
+  tracking = false,
   provincial,
 }) => {
   const { userId } = useParams();
@@ -124,6 +126,9 @@ export const SupervisorUserProfileView: React.FC<{
       : null;
   const [loadedProfile, setProfile] = useState<SupervisorTraineeProfile | null>(null);
   const profile = provincial?.profile ?? loadedProfile;
+  const peoplePath = tracking
+    ? `/tracking/users?tab=${profile?.stage === "APPRENTICE" ? "apprentices" : "researchers"}`
+    : "/supervision/users";
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [evalFeedback, setEvalFeedback] = useState("");
@@ -284,7 +289,7 @@ export const SupervisorUserProfileView: React.FC<{
           breadcrumbs={[
             {
               label: dashboardReturn ? "داشبورد" : "پژوهشگران",
-              to: dashboardReturn ?? "/supervision/users",
+              to: dashboardReturn ?? peoplePath,
             },
             { label: "جزئیات" },
           ]}
@@ -304,10 +309,10 @@ export const SupervisorUserProfileView: React.FC<{
         subtitle={`${profile.stage === "INTERN" ? "کارورز پژوهشگر" : "کارآموز"} · ${profile.phoneNumber}`}
         breadcrumbs={[
           {
-            label: dashboardReturn ? "داشبورد" : provincial ? "افراد" : "پژوهشگران",
+            label: dashboardReturn ? "داشبورد" : provincial || tracking ? "افراد" : "پژوهشگران",
             to: dashboardReturn ?? (provincial
               ? `/admissions?tab=${profile.stage === "INTERN" ? "researchers" : "apprentices"}`
-              : "/supervision/users"),
+              : peoplePath),
           },
           { label: profile.fullName },
         ]}

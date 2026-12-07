@@ -9,6 +9,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { ApplicantAllocationQueue } from "./ApplicantAllocationQueue.js";
 import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
@@ -105,7 +106,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
       onNotify(
         "success",
         "ارسال به بررسی علمی",
-        "پرونده به کارتابل داور علمی منتسب ارسال شد.",
+        "پرونده در کارتابل پذیرش علمی آمادهٔ بررسی است.",
       );
       await load();
     } catch (err) {
@@ -379,7 +380,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
                 icon={<CheckCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("APPROVED")}
               >
-                تأیید علمی
+                تأیید شخص و انتساب مدیر علمی
               </Button>
             </>
           )}
@@ -397,11 +398,15 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
       {provincialPerson && activity && <ApplicantActivity activity={activity} />}
 
+      {canDecide && applicant.status === "APPROVED_PENDING_ASSIGNMENT" && (
+        <ApplicantAllocationQueue key={applicant.id} applicantId={applicant.id} onAllocated={load} onNotify={onNotify} />
+      )}
+
       <Modal
         isOpen={!!decisionOpen}
         onClose={() => setDecisionOpen(null)}
         title={
-          decisionOpen === "APPROVED" ? "تأیید علمی متقاضی" : "رد پرونده متقاضی"
+          decisionOpen === "APPROVED" ? "تأیید شخص و انتساب مدیر علمی" : "رد پرونده متقاضی"
         }
       >
         <form onSubmit={submitDecision} className="space-y-4 text-right">

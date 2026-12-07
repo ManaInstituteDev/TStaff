@@ -22,7 +22,6 @@ import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { needsAdmissionAction, needsAdmissionInterview } from "./admissions-priority.js";
-import { ApplicantAllocationQueue } from "./ApplicantAllocationQueue.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
 import {
   EmptyState,
@@ -159,8 +158,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         onNotify(
           "success",
           "تأیید علمی متقاضی",
-          "حساب کاربری کارآموز با موفقیت در ماژول هویت ایجاد شد.",
+          "اکنون مدیر علمی پرونده را تعیین کنید.",
         );
+        if (compact) setSelectedId(decisionTarget.item.id);
       } else {
         onNotify(
           "info",
@@ -300,7 +300,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
   ];
 
-  const showInterviewQueue = compact && currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const showInterviewQueue = compact && trackingPeople;
   const interviewApplicants = showInterviewQueue
     ? applicants.filter(({ status }) => needsAdmissionInterview(status))
     : [];
@@ -368,10 +368,6 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               </ul>
             ) : <EmptyState title="کاربری در انتظار مصاحبه نیست" />}
           </Card>
-          <details className="rounded-xl border border-[var(--line)] p-3">
-            <summary className="cursor-pointer font-semibold">تخصیص مدیر علمی</summary>
-            <div className="mt-3"><ApplicantAllocationQueue onNotify={onNotify} /></div>
-          </details>
         </>
       )}
 
@@ -641,7 +637,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                           setDecisionReason("");
                         }}
                       >
-                        تأیید علمی
+                        تأیید شخص و انتساب مدیر علمی
                       </Button>
                     </>
                   )}
@@ -695,7 +691,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         onClose={() => setDecisionTarget(null)}
         title={
           decisionTarget?.decision === "APPROVED"
-            ? "تأیید علمی متقاضی و ساخت حساب کارآموز"
+            ? "تأیید شخص و انتساب مدیر علمی"
             : "رد پرونده متقاضی"
         }
         subtitle={
