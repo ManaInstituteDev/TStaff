@@ -54,6 +54,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   ],
   TRACKING_DIRECTOR: [
     { to: "/tracking/pipeline", label: "پایش شبکه" },
+    { to: "/tracking/users", label: "کاربران" },
     { to: "/tracking/managers", label: "مدیران" },
     { to: "/tracking/assignments", label: "انتساب‌ها" },
     { to: "/resource-bank", label: "بانک منابع" },
@@ -148,7 +149,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["TRACKING_DIRECTOR", "SYSTEM_ADMIN"],
   },
   {
-    pattern: /^\/tracking\/(?:pipeline|managers|audit)\/?$/,
+    pattern: /^\/tracking\/(?:pipeline|users|managers|audit)\/?$/,
     roles: ["TRACKING_DIRECTOR"],
   },
   {

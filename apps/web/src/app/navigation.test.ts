@@ -116,6 +116,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "allowed",
     );
     expect(routeAccess("SYSTEM_ADMIN", "/tracking/pipeline")).toBe("forbidden");
+    expect(routeAccess("TRACKING_DIRECTOR", "/tracking/users")).toBe("allowed");
+    expect(routeAccess("PROVINCIAL_DIRECTOR", "/tracking/users")).toBe("forbidden");
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map((item) => item.to),
     ).not.toContain("/scenarios/bank");

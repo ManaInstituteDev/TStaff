@@ -67,6 +67,7 @@ interface ProvincialScopeRow {
 
 const trackingTitles = {
   pipeline: "پایش شبکه",
+  users: "کاربران",
   managers: "مدیران",
   assignments: "انتساب‌ها",
   audit: "تاریخچهٔ نظارت",
@@ -76,10 +77,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   onNotify,
 }) => {
   const activeTab = usePortalSection<
-    "pipeline" | "managers" | "assignments" | "audit"
+    "pipeline" | "users" | "managers" | "assignments" | "audit"
   >(
     {
       "/tracking/pipeline": "pipeline",
+      "/tracking/users": "users",
       "/tracking/managers": "managers",
       "/tracking/assignments": "assignments",
       "/tracking/audit": "audit",
@@ -137,6 +139,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         setWorklist(worklistRes);
         setMetrics(wfRes);
         setSupervisorHealth(supervisorHealthRes);
+      } else if (activeTab === "users") {
+        setWorklist(await apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"));
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
           apiClient.get<ManagerRecord[]>("/users/managers"),
@@ -311,9 +315,30 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     );
   });
 
+  const peopleQueue = activeTab === "users" || activeTab === "pipeline" ? (
+    <WorkQueue tracking rows={worklist
+      .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
+        const key = encodeURIComponent(id);
+        const isTrainee = role === "INTERN" || role === "APPRENTICE";
+        const assignmentPath = isTrainee ? `/tracking/assignments?userId=${key}` : undefined;
+        return {
+          to: kind === "applicant" ? `/admissions/${key}`
+            : isTrainee ? `/projects?researcherId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
+          name: fullName || phoneNumber,
+          phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
+          count: pendingCount, date: oldestPendingAt,
+          managers: { scientific: scientificManager, provincial: provincialManager },
+          assignmentPath,
+        };
+      })
+      .sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
+        || (left.date ?? "9999").localeCompare(right.date ?? "9999")
+        || left.name.localeCompare(right.name, "fa"))} />
+  ) : null;
+
   return (
     <div className="space-y-5">
-      {activeTab !== "pipeline" && <PageHeader
+      {activeTab !== "pipeline" && activeTab !== "users" && <PageHeader
         title={trackingTitles[activeTab]}
         subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت"
         actions={
@@ -343,30 +368,18 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
           )}
           <ErrorState message={error} onRetry={() => void loadTabData()} />
         </>
+      ) : activeTab === "users" ? (
+        <div className="scientific-dashboard">
+          {peopleQueue}
+          <ApplicantAllocationQueue onNotify={onNotify} />
+        </div>
       ) : activeTab === "pipeline" &&
         summary &&
         metrics &&
         supervisorHealth ? (
         <div className="space-y-5">
           <div className="scientific-dashboard">
-            <WorkQueue tracking rows={worklist
-              .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
-                const key = encodeURIComponent(id);
-                const isTrainee = role === "INTERN" || role === "APPRENTICE";
-                const assignmentPath = isTrainee ? `/tracking/assignments?userId=${key}` : undefined;
-                return {
-                  to: kind === "applicant" ? `/admissions/${key}`
-                    : isTrainee ? `/projects?researcherId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
-                  name: fullName || phoneNumber,
-                  phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
-                  count: pendingCount, date: oldestPendingAt,
-                  managers: { scientific: scientificManager, provincial: provincialManager },
-                  assignmentPath,
-                };
-              })
-              .sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
-                || (left.date ?? "9999").localeCompare(right.date ?? "9999")
-                || left.name.localeCompare(right.name, "fa"))} />
+            {peopleQueue}
             <Card variant="default" title="توزیع مراحل پژوهش">
               <CountBars
                 items={Object.entries(summary.casesByStage).map(
