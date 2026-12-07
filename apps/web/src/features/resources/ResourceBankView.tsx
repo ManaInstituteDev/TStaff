@@ -40,7 +40,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const { resourceId } = useParams();
   const { currentUser } = useAuth();
   const demoMode = isDemoMode();
-  const isTracking = currentUser?.role === "TRACKING_DIRECTOR";
+  const isTracking = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
   const isProvincial = currentUser?.role === "PROVINCIAL_DIRECTOR";
 
   const [searchParams, setSearchParams] = useSearchParams();

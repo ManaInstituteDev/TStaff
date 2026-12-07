@@ -74,7 +74,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   it("groups scientific people and keeps apprentice evaluations within their tab", () => {
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map(({ label }) => label),
-    ).toEqual(["داشبورد", "مسئله‌پژوهی‌ها", "افراد", "کتابخانه", "گفت‌وگو"]);
+    ).toEqual(["داشبورد", "مسئله‌پژوهی‌ها", "داوری علمی", "افراد", "کتابخانه", "گفت‌وگو"]);
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/research")).toBe("allowed");
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/dashboard")).toBe(
       "allowed",
@@ -91,7 +91,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       true,
     );
     expect(isNavigationItemActive("/admissions/applicant-1", people!)).toBe(
-      true,
+      false,
     );
     expect(isNavigationItemActive("/supervision/dashboard", people!)).toBe(
       false,
@@ -100,13 +100,21 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "APPRENTICE",
       "INTERN",
       "PROVINCIAL_DIRECTOR",
-      "TRACKING_DIRECTOR",
       "SUPPORT_DIRECTOR",
       "SYSTEM_ADMIN",
     ] as const) {
       expect(routeAccess(role, "/supervision/dashboard")).toBe("forbidden");
       expect(routeAccess(role, "/supervision/research")).toBe("forbidden");
     }
+  });
+
+  it("reserves executive approval for the executive role (D-11, FR-040, AT-16)", () => {
+    expect(routeAccess("TRACKING_DIRECTOR", "/supervision/reviews")).toBe("allowed");
+    expect(routeAccess("EXECUTIVE_DIRECTOR", "/supervision/reviews")).toBe("allowed");
+    expect(routeAccess("EXECUTIVE_DIRECTOR", "/executive/scenarios")).toBe("allowed");
+    expect(routeAccess("TRACKING_DIRECTOR", "/executive/scenarios")).toBe("forbidden");
+    expect(routeAccess("SYSTEM_ADMIN", "/executive/scenarios")).toBe("forbidden");
+    expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/admissions")).toBe("forbidden");
   });
   it("restricts management routes to their role and has no scenario bank", () => {
     expect(routeAccess("PROVINCIAL_DIRECTOR", "/management/settings")).toBe(

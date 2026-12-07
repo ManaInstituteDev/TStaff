@@ -92,6 +92,7 @@ export class ReviewsController {
       submissionId,
       request.user.id,
       validated,
+      request.user.roles ?? [request.user.role],
     );
     return {
       submission: result.submission.toJSON(),
@@ -102,7 +103,7 @@ export class ReviewsController {
   @Get("scientific-supervisors/me/reviews")
   @RequireRoles("SCIENTIFIC_SUPERVISOR")
   async getSupervisorWorklist(@Req() request: any) {
-    return this.reviewsService.getPendingReviewWorklist(request.user.id);
+    return this.reviewsService.getPendingReviewWorklist(request.user.id, request.user.roles ?? [request.user.role]);
   }
 }
 

@@ -225,7 +225,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
 
   const backTarget = fromResourceId
     ? `/resource-bank/${encodeURIComponent(fromResourceId)}`
-    : currentUser?.role === "TRACKING_DIRECTOR" ? "/tracking/users?tab=admissions" : "/admissions";
+    : (currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR") ? "/tracking/users?tab=admissions" : "/admissions";
 
   if (loadingInit)
     return <LoadingState message="در حال آماده‌سازی فرم پذیرش..." />;

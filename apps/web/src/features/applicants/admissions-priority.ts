@@ -1,9 +1,5 @@
-import type { ApplicantItem } from "../../shared/types.js";
+import type { ApplicantStatus } from "@tstaff/contracts";
 
-export function needsScientificAdmissionAction(
-  applicant: Pick<ApplicantItem, "status" | "initialSupervisorId">,
-  supervisorId: string | undefined,
-): boolean {
-  return Boolean(supervisorId) && applicant.initialSupervisorId === supervisorId &&
-    (applicant.status === "PENDING" || applicant.status === "REOPEN_REQUESTED" || applicant.status === "IN_REVIEW");
+export function needsAdmissionAction(status: ApplicantStatus): boolean {
+  return ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED", "APPROVED_PENDING_ASSIGNMENT"].includes(status);
 }

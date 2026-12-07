@@ -105,7 +105,7 @@ function RouteContent() {
       <ResearchCasesView
         onNotify={notify}
         researcherId={query.get("researcherId") ?? undefined}
-        canManage={currentUser.role === "SCIENTIFIC_SUPERVISOR"}
+        canManage={["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role)}
       />
     );
   }
@@ -248,7 +248,8 @@ function AppContent() {
   );
   return (
     <NoticeContext.Provider value={addToast}>
-      {home && currentUser.role === "SCIENTIFIC_SUPERVISOR" ? (
+      {currentUser && location.pathname.replace(/\/$/, "") === "/supervision/dashboard" &&
+      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role) ? (
         <ScientificDashboardProvider
           key={currentUser.id}
           supervisorId={currentUser.id}
@@ -274,6 +275,7 @@ const paths = [
   "/supervision/users",
   "/supervision/dashboard",
   "/supervision/research",
+  "/supervision/reviews",
   "/supervision/people",
   "/supervision/users/:userId",
   "/supervision/evaluations",
@@ -290,6 +292,7 @@ const paths = [
   "/messages/:conversationId",
   "/province/metrics",
   "/tracking/:section",
+  "/executive/scenarios",
   "/support/tickets",
   "/support/tickets/:ticketId",
   "/support/users",

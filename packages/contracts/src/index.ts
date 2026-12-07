@@ -69,6 +69,7 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export const ApplicantStatusSchema = z.enum([
   "PENDING",
   "IN_REVIEW",
+  "APPROVED_PENDING_ASSIGNMENT",
   "APPROVED",
   "REJECTED",
   "ARCHIVED",
@@ -180,12 +181,25 @@ export const SystemRoleSchema = z.enum([
   "PROVINCIAL_DIRECTOR",
   "SUPPORT_DIRECTOR",
   "TRACKING_DIRECTOR",
+  "EXECUTIVE_DIRECTOR",
   "SYSTEM_ADMIN",
 ]);
 export type SystemRole = z.infer<typeof SystemRoleSchema>;
 
+const trackingCapabilities = new Set(["SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR"]);
+const executiveCapabilities = new Set([
+  ...trackingCapabilities, "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR", "SYSTEM_ADMIN",
+]);
+
+export function hasEffectiveRole(roles: readonly string[], requiredRole: string): boolean {
+  return roles.includes(requiredRole) ||
+    (roles.includes("EXECUTIVE_DIRECTOR") && executiveCapabilities.has(requiredRole)) ||
+    (roles.includes("TRACKING_DIRECTOR") && trackingCapabilities.has(requiredRole));
+}
+
 export const ManagerRoleSchema = z.enum([
   "TRACKING_DIRECTOR",
+  "EXECUTIVE_DIRECTOR",
   "PROVINCIAL_DIRECTOR",
   "SCIENTIFIC_SUPERVISOR",
   "SUPPORT_DIRECTOR",
@@ -640,6 +654,7 @@ export type SubmitReviewDecisionDto = z.infer<
 export const ScenarioStatusSchema = z.enum([
   "DRAFT",
   "UNDER_REVIEW",
+  "PENDING_EXECUTIVE_APPROVAL",
   "APPROVED_INTERNAL",
   "ARCHIVED",
 ]);
@@ -748,6 +763,11 @@ export const ReviewScenarioDtoSchema = z.object({
     .max(100, "کلید یکتایی حداکثر ۱۰۰ کاراکتر است"),
 });
 export type ReviewScenarioDto = z.infer<typeof ReviewScenarioDtoSchema>;
+
+export const ApproveScenarioExecutiveDtoSchema = ReviewScenarioDtoSchema.pick({
+  reason: true, expectedVersion: true, idempotencyKey: true,
+}).strict();
+export type ApproveScenarioExecutiveDto = z.infer<typeof ApproveScenarioExecutiveDtoSchema>;
 
 export const ScenarioBankQuerySchema = z.object({
   query: z.string().max(255).optional(),
@@ -1222,6 +1242,8 @@ export const ScenarioVersionDtoSchema = z.object({
 export type ScenarioVersionDto = z.infer<typeof ScenarioVersionDtoSchema>;
 
 export const ScenarioDecisionDtoSchema = z.object({
+  phase: z.enum(["SCIENTIFIC", "EXECUTIVE"]).optional(),
+  contentVersion: z.number().int().positive().nullable().optional(),
   id: z.string(),
   reviewerId: z.string(),
   reviewerName: z.string().nullable().optional(),

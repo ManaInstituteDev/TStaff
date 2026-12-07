@@ -2,7 +2,6 @@ import type {
   ProvincialDirectoryCase,
 } from "@tstaff/contracts";
 import type { ApplicantItem } from "../../shared/types.js";
-import { needsScientificAdmissionAction } from "../applicants/admissions-priority.js";
 
 const people = [
   { stage: "INTERN", label: "کارورز" },
@@ -79,13 +78,11 @@ export function summarizeScientificDashboard(
     cases: (ProvincialDirectoryCase & { canReview?: boolean })[];
   }[],
   applicants: ApplicantItem[],
-  supervisorId: string,
   provincial = false,
 ) {
-  const admissions = applicants.filter((item) =>
-    provincial ? item.status === "IN_REVIEW" || item.status === "REOPEN_REQUESTED"
-      : needsScientificAdmissionAction(item, supervisorId),
-  );
+  const admissions = provincial ? applicants.filter((item) =>
+    item.status === "IN_REVIEW" || item.status === "REOPEN_REQUESTED"
+  ) : [];
   const pendingUsers = users.filter((user) => user.pendingCount > 0);
   const projects = new Map(
     users
@@ -127,11 +124,7 @@ export function summarizeScientificDashboard(
         total: users.filter((user) => user.stage === stage).length,
         pending: pendingUsers.filter((user) => user.stage === stage).length,
       })),
-      {
-        label: "پذیرش علمی",
-        total: admissions.length,
-        pending: admissions.length,
-      },
+      ...(provincial ? [{ label: "پذیرش علمی", total: admissions.length, pending: admissions.length }] : []),
     ],
   };
 }

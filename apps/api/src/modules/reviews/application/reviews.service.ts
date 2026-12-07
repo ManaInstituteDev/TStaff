@@ -1,3 +1,4 @@
+import { hasEffectiveRole } from "@tstaff/contracts";
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 import { AuditService } from "../../audit/application/audit.service.js";
@@ -100,12 +101,13 @@ export class ReviewsService {
     submissionId: string,
     reviewerId: string,
     dto: SubmitReviewDecisionDto,
+    roles: string[] = [],
   ): Promise<{ submission: StageSubmission; decision: ReviewDecision }> {
-    const execute = () => this.submitReviewDecisionWithinTransaction(submissionId, reviewerId, dto);
+    const execute = () => this.submitReviewDecisionWithinTransaction(submissionId, reviewerId, dto, roles);
     return this.transactions ? this.transactions.run(execute) : execute();
   }
 
-  private async submitReviewDecisionWithinTransaction(submissionId: string, reviewerId: string, dto: SubmitReviewDecisionDto): Promise<{ submission: StageSubmission; decision: ReviewDecision }> {
+  private async submitReviewDecisionWithinTransaction(submissionId: string, reviewerId: string, dto: SubmitReviewDecisionDto, roles: string[]): Promise<{ submission: StageSubmission; decision: ReviewDecision }> {
     // Authenticate the reviewer before checking idempotency to avoid leaking another review.
     const submission = await this.reviewRepo.findSubmissionById(submissionId);
     if (!submission) {
@@ -116,7 +118,7 @@ export class ReviewsService {
     const stage = await this.researchService.getStageInstance(
       submission.stageInstanceId,
     );
-    const isAuthorized = await this.researchService.isSupervisorAssignedToCase(
+    const isAuthorized = hasEffectiveRole(roles, "TRACKING_DIRECTOR") || await this.researchService.isSupervisorAssignedToCase(
       stage.researchCaseId,
       reviewerId,
     );
@@ -151,6 +153,7 @@ export class ReviewsService {
         expectedVersion: dto.caseVersion,
         notes: dto.reason,
       },
+      roles,
     );
 
     // 5. Atomic database CAS update (throws StaleRevisionError if version changed concurrently)
@@ -214,12 +217,12 @@ export class ReviewsService {
     await this.assertCanAccessStage(submission.stageInstanceId, userId, roles);
   }
 
-  async getPendingReviewWorklist(supervisorId: string) {
+  async getPendingReviewWorklist(supervisorId: string, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]) {
     const trainees = await this.assignmentsService.getUsersForSupervisor(supervisorId);
     const traineeIds = new Set(trainees.filter((user) => user.stage === "INTERN").map((user) => user.id));
-    const candidates = await this.researchService.listAccessibleCases(supervisorId, ["SCIENTIFIC_SUPERVISOR"]);
+    const candidates = await this.researchService.listAccessibleCases(supervisorId, roles);
     const cases = [];
-    for (const item of candidates) if (await this.researchService.isSupervisorAssignedToCase(item.id, supervisorId)) cases.push(item);
+    for (const item of candidates) if (hasEffectiveRole(roles, "TRACKING_DIRECTOR") || await this.researchService.isSupervisorAssignedToCase(item.id, supervisorId)) cases.push(item);
     const results: Array<Record<string, unknown>> = [];
     for (const researchCase of cases) {
       for (const stage of researchCase.stages) {

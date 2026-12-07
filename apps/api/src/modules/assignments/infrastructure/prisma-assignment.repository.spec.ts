@@ -35,9 +35,9 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
     });
   });
 
-  it("uses executeRaw for the advisory lock before creating the initial assignment", async () => {
-    const tx = {
-      $executeRaw: vi.fn().mockResolvedValue(1),
+  it("joins the active transaction and locks before creating the initial assignment", async () => {
+    const delegates = {
+      $queryRaw: vi.fn().mockResolvedValue(1),
       scientificSupervisorAssignment: {
         count: vi.fn().mockResolvedValue(0),
         findFirst: vi.fn().mockResolvedValue(null),
@@ -48,9 +48,8 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
     const prisma = {
       userRole: { count: vi.fn().mockResolvedValue(1) },
       user: { findUnique: vi.fn().mockResolvedValue({ userRoles: [] }) },
-      $transaction: vi.fn(
-        async (callback: (client: typeof tx) => Promise<void>) => callback(tx),
-      ),
+      ...delegates,
+      runInTransaction: vi.fn(async (callback: () => Promise<void>) => callback()),
     };
     const repository = new PrismaAssignmentRepository(prisma as never);
 
@@ -60,8 +59,12 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
       assignedById: "director-1",
     });
 
-    expect(tx.$executeRaw).toHaveBeenCalledOnce();
-    expect(tx.scientificSupervisorAssignment.upsert).toHaveBeenCalledWith(
+    expect(prisma.runInTransaction).toHaveBeenCalledOnce();
+    expect(delegates.$queryRaw).toHaveBeenCalledOnce();
+    expect(delegates.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      delegates.scientificSupervisorAssignment.upsert.mock.invocationCallOrder[0]!,
+    );
+    expect(delegates.scientificSupervisorAssignment.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ isPrimary: true }),
       }),
@@ -69,8 +72,8 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
   });
 
   it("rejects a different supervisor even after revocation (FR-001, AT-01)", async () => {
-    const tx = {
-      $executeRaw: vi.fn(),
+    const delegates = {
+      $queryRaw: vi.fn(),
       scientificSupervisorAssignment: {
         findFirst: vi.fn().mockResolvedValue({
           supervisorId: "former-supervisor",
@@ -82,9 +85,8 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
     const prisma = {
       userRole: { count: vi.fn().mockResolvedValue(1) },
       user: { findUnique: vi.fn().mockResolvedValue({ userRoles: [] }) },
-      $transaction: vi.fn(
-        async (callback: (client: typeof tx) => Promise<void>) => callback(tx),
-      ),
+      ...delegates,
+      runInTransaction: vi.fn(async (callback: () => Promise<void>) => callback()),
     };
     const repository = new PrismaAssignmentRepository(prisma as never);
     await expect(
@@ -94,6 +96,6 @@ describe("PrismaAssignmentRepository (AT-01, AT-29)", () => {
         assignedById: "director-1",
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
-    expect(tx.scientificSupervisorAssignment.upsert).not.toHaveBeenCalled();
+    expect(delegates.scientificSupervisorAssignment.upsert).not.toHaveBeenCalled();
   });
 });

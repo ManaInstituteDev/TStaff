@@ -23,7 +23,7 @@ export class ResourceBankService {
     return item;
   }
   async refer(id: string, recipientId: string, actor: BankActor, notes?: string) {
-    if (!actor.roles.includes("TRACKING_DIRECTOR")) throw new ForbiddenException("ارجاع بین‌استانی فقط برای مدیر پیگیری مجاز است");
+    if (!actor.roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR")) throw new ForbiddenException("ارجاع بین‌استانی فقط برای مدیر پیگیری مجاز است");
     const source = await this.get(id, actor);
     return this.runTx(async () => {
       if (await this.repository.hasActiveConversion(id)) {
@@ -41,7 +41,7 @@ export class ResourceBankService {
     });
   }
   async revokeReferral(id: string, actor: BankActor) {
-    if (!actor.roles.includes("TRACKING_DIRECTOR")) throw new ForbiddenException();
+    if (!actor.roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR")) throw new ForbiddenException();
     const referral = await this.repository.referral(id);
     if (!referral) throw new NotFoundException();
     await this.runTx(async () => {
@@ -71,7 +71,7 @@ export class ResourceBankService {
   private runTx<T>(op: () => Promise<T>) { return this.transactions ? this.transactions.run(op) : op(); }
   canReadApplicant(managerId: string, applicantId: string) { return this.repository.hasApplicantReferral(managerId, applicantId); }
   private async scope(actor: BankActor) {
-    const nationwide = actor.roles.includes("TRACKING_DIRECTOR");
+    const nationwide = actor.roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR");
     if (!nationwide && !actor.roles.includes("PROVINCIAL_DIRECTOR")) throw new ForbiddenException("دسترسی به بانک منابع مجاز نیست");
     return { actorId: actor.id, nationwide, provinceIds: nationwide ? [] : await this.organization.provinceIds(actor.id) };
   }

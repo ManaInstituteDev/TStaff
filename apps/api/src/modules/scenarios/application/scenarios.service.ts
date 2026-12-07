@@ -1,9 +1,10 @@
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 import { FilesService } from "../../files/application/files.service.js";
-import { ScenarioStructuredContentSchema } from "@tstaff/contracts";
+import { hasEffectiveRole, ScenarioStructuredContentSchema } from "@tstaff/contracts";
 import { AuditService } from "../../audit/application/audit.service.js";
 import type {
+  ApproveScenarioExecutiveDto,
   CreateScenarioDto,
   UpdateScenarioDto,
   ReviewScenarioDto,
@@ -14,6 +15,7 @@ import {
   ScenarioNotFoundError,
   UnauthorizedSupervisorError,
   ScenariosDomainError,
+  StaleScenarioRevisionError,
 } from "../domain/scenarios-errors.js";
 import {
   PrerequisiteStageReviewRequiredError,
@@ -21,7 +23,7 @@ import {
 } from "../../research/domain/research-errors.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
-import type { ScenarioRepositoryPort } from "./ports/scenario.repository.port.js";
+import type { ScenarioRepositoryPort, ScenarioReviewDecisionRecord } from "./ports/scenario.repository.port.js";
 
 export const SCENARIO_REPOSITORY = Symbol("SCENARIO_REPOSITORY");
 
@@ -74,7 +76,7 @@ export class ScenariosService {
     await this.researchService.assertOwnerCanEditStage(scenario.researchCaseId, "SCENARIO", actorId, true);
     if (scenario.status === "UNDER_REVIEW") throw new ScenariosDomainError("سناریو در انتظار بررسی است", "BAD_REQUEST");
     if (dto.content !== undefined) await this.validateAttachment(dto.content, actorId);
-    const updated = scenario.status === "APPROVED_INTERNAL" ? scenario.startRevision(dto, dto.expectedVersion) : scenario.update(dto, dto.expectedVersion);
+    const updated = ["APPROVED_INTERNAL", "PENDING_EXECUTIVE_APPROVAL"].includes(scenario.status) ? scenario.startRevision(dto, dto.expectedVersion) : scenario.update(dto, dto.expectedVersion);
     await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
     return updated;
   }
@@ -113,15 +115,16 @@ export class ScenariosService {
     id: string,
     reviewerId: string,
     dto: ReviewScenarioDto,
+    roles: string[] = [],
   ): Promise<Scenario> {
-    const execute = () => this.reviewScenarioWithinTransaction(id, reviewerId, dto);
+    const execute = () => this.reviewScenarioWithinTransaction(id, reviewerId, dto, roles);
     return this.transactions ? this.transactions.run(execute) : execute();
   }
 
-  private async reviewScenarioWithinTransaction(id: string, reviewerId: string, dto: ReviewScenarioDto): Promise<Scenario> {
+  private async reviewScenarioWithinTransaction(id: string, reviewerId: string, dto: ReviewScenarioDto, roles: string[]): Promise<Scenario> {
     const scenario = await this.getScenarioById(id);
 
-    const isAuthorized = await this.researchService.isSupervisorAssignedToCase(scenario.researchCaseId, reviewerId);
+    const isAuthorized = hasEffectiveRole(roles, "TRACKING_DIRECTOR") || await this.researchService.isSupervisorAssignedToCase(scenario.researchCaseId, reviewerId);
     if (!isAuthorized) {
       throw new UnauthorizedSupervisorError(
         reviewerId,
@@ -133,7 +136,7 @@ export class ScenariosService {
     const existingDecision =
       await this.scenarioRepo.findDecisionByIdempotencyKey(dto.idempotencyKey);
     if (existingDecision) {
-      if (existingDecision.scenarioId !== id || existingDecision.reviewerId !== reviewerId || existingDecision.decision !== dto.decision) {
+      if (existingDecision.scenarioId !== id || existingDecision.reviewerId !== reviewerId || existingDecision.decision !== dto.decision || existingDecision.phase === "EXECUTIVE" || existingDecision.expectedVersion !== dto.expectedVersion) {
         throw new ScenariosDomainError(
           "کلید یکتایی (idempotencyKey) قبلاً برای داوری دیگری استفاده شده است",
           "CONFLICT",
@@ -142,43 +145,81 @@ export class ScenariosService {
       return this.getScenarioById(id);
     }
 
+    if (scenario.version !== dto.expectedVersion) throw new StaleScenarioRevisionError(scenario.version, dto.expectedVersion);
+
     // Rule D-05 / FR-061 / AT-33:
     // Assert prerequisite stages are valid and none are in REVIEW_REQUIRED
-    if (dto.decision === "APPROVED") {
-      await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId);
-    }
-
-    let updated: Scenario;
-    if (dto.decision === "APPROVED") {
-      updated = scenario.approveInternal(dto.expectedVersion);
-    } else {
-      updated = scenario.requestChanges(dto.expectedVersion);
-    }
-
-    const researchCase = await this.researchService.getCase(scenario.researchCaseId);
+    const updated = dto.decision === "APPROVED"
+      ? scenario.approveScientifically(dto.expectedVersion, this.researchService.scenarioPrerequisiteVersions(
+          await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId),
+        ))
+      : scenario.requestChanges(dto.expectedVersion);
     await this.researchService.reviewDecision(scenario.researchCaseId, "SCENARIO", reviewerId, {
       decision: dto.decision === "APPROVED" ? "APPROVED" : "REVISION_REQUESTED",
       expectedVersion: dto.caseVersion,
       notes: dto.reason,
-    });
-
-    await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
-
-    // Record immutable decision history after both versions have been accepted.
-    await this.scenarioRepo.saveDecision({
-      id: crypto.randomUUID(),
-      scenarioId: id,
-      reviewerId,
-      decision: dto.decision,
-      expectedVersion: dto.expectedVersion,
-      actualVersion: scenario.version,
-      reason: dto.reason,
-      idempotencyKey: dto.idempotencyKey,
-      decidedAt: new Date(),
-    });
-    await this.audit?.recordEvent({ aggregateType: "ResearchCase", aggregateId: scenario.researchCaseId, action: "SCENARIO_REVIEWED", actorId: reviewerId, payload: { scenarioId: id, decision: dto.decision, expectedVersion: dto.expectedVersion, reason: dto.reason } });
-
+    }, roles);
+    await this.recordDecision(scenario, updated, reviewerId, roles, "SCIENTIFIC", dto);
     return updated;
+  }
+
+  async approveExecutive(id: string, reviewerId: string, dto: ApproveScenarioExecutiveDto, roles: string[]): Promise<Scenario> {
+    if (!roles.includes("EXECUTIVE_DIRECTOR")) throw new UnauthorizedSupervisorError(reviewerId, id);
+    const execute = async () => {
+      const scenario = await this.getScenarioById(id);
+      const existing = await this.scenarioRepo.findDecisionByIdempotencyKey(dto.idempotencyKey);
+      if (existing) {
+        if (existing.scenarioId !== id || existing.reviewerId !== reviewerId || existing.phase !== "EXECUTIVE" || existing.expectedVersion !== dto.expectedVersion) {
+          throw new ScenariosDomainError("کلید یکتایی قبلاً برای داوری دیگری استفاده شده است", "CONFLICT");
+        }
+        return scenario;
+      }
+      const updated = scenario.approveInternal(dto.expectedVersion);
+      await this.researchService.assertScenarioReadyForExecutiveApproval(scenario.researchCaseId, scenario.scientificPrerequisiteVersions);
+      await this.recordDecision(scenario, updated, reviewerId, roles, "EXECUTIVE", { ...dto, decision: "APPROVED" });
+      return updated;
+    };
+    return this.transactions ? this.transactions.run(execute) : execute();
+  }
+
+  private async recordDecision(
+    scenario: Scenario, updated: Scenario, reviewerId: string, roles: string[],
+    phase: NonNullable<ScenarioReviewDecisionRecord["phase"]>,
+    dto: ApproveScenarioExecutiveDto & Pick<ReviewScenarioDto, "decision">,
+  ): Promise<void> {
+    await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
+    const contentVersion = updated.submittedContentVersion ?? scenario.submittedContentVersion ?? scenario.version;
+    await this.scenarioRepo.saveDecision({
+      id: crypto.randomUUID(), scenarioId: scenario.id, reviewerId, decision: dto.decision,
+      phase, contentVersion, expectedVersion: dto.expectedVersion, actualVersion: scenario.version,
+      reason: dto.reason, idempotencyKey: dto.idempotencyKey, decidedAt: new Date(),
+    });
+    const payload = {
+      scenarioId: scenario.id, phase, contentVersion, decision: dto.decision,
+      expectedVersion: dto.expectedVersion, ...(roles[0] ? { actorRole: roles[0] } : {}),
+    };
+    await this.audit?.recordEvent({
+      aggregateType: "ResearchCase", aggregateId: scenario.researchCaseId,
+      action: phase === "EXECUTIVE" ? "SCENARIO_EXECUTIVE_APPROVED" : "SCENARIO_REVIEWED",
+      actorId: reviewerId, payload,
+    });
+    if (phase === "EXECUTIVE") {
+      await this.audit?.recordEvent({
+        aggregateType: "ResearchCase", aggregateId: scenario.researchCaseId,
+        action: "SCENARIO_PUBLISHED_INTERNAL", actorId: reviewerId, payload,
+      });
+    }
+  }
+
+  async getExecutiveQueue() {
+    const queue = await this.scenarioRepo.findExecutiveQueue?.() ?? [];
+    const ready = await this.filterWithValidPrerequisites(queue);
+    return Promise.all(ready.map(async (scenario) => {
+      const researchCase = await this.researchService.getCase(scenario.researchCaseId);
+      return {
+        ...scenario.toJSON(), caseTitle: researchCase.title, caseCode: researchCase.code,
+      };
+    }));
   }
 
   /**
@@ -187,10 +228,16 @@ export class ScenariosService {
    */
   async getInternalBank(query?: ScenarioBankQuery): Promise<Scenario[]> {
     const scenarios = await this.scenarioRepo.findInternalBank(query);
+    return this.filterWithValidPrerequisites(scenarios);
+  }
+
+  private async filterWithValidPrerequisites(scenarios: Scenario[]): Promise<Scenario[]> {
     const visible: Scenario[] = [];
     for (const scenario of scenarios) {
       try {
-        await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId);
+        const researchCase = await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId);
+        if (scenario.scientificPrerequisiteVersions &&
+          scenario.scientificPrerequisiteVersions !== this.researchService.scenarioPrerequisiteVersions(researchCase)) continue;
         visible.push(scenario);
       } catch (error) {
         if (!(error instanceof PrerequisiteStageReviewRequiredError) && !(error instanceof ScenarioPrerequisiteNotMetError)) throw error;
@@ -240,13 +287,13 @@ export class ScenariosService {
     return this.scenarioRepo.findByCaseId(caseId);
   }
 
-  async getPendingForSupervisor(supervisorId: string) {
+  async getPendingForSupervisor(supervisorId: string, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]) {
     const users = await this.assignmentsService.getUsersForSupervisor(supervisorId);
     const interns = users.filter((user) => user.stage === "INTERN");
     const internById = new Map(interns.map((user) => [user.id, user.fullName]));
-    const candidates = await this.researchService.listAccessibleCases(supervisorId, ["SCIENTIFIC_SUPERVISOR"]);
+    const candidates = await this.researchService.listAccessibleCases(supervisorId, roles);
     const cases = [];
-    for (const item of candidates) if (await this.researchService.isSupervisorAssignedToCase(item.id, supervisorId)) cases.push(item);
+    for (const item of candidates) if (hasEffectiveRole(roles, "TRACKING_DIRECTOR") || await this.researchService.isSupervisorAssignedToCase(item.id, supervisorId)) cases.push(item);
     const pending = [];
     for (const researchCase of cases) {
       for (const scenario of await this.scenarioRepo.findByCaseId(researchCase.id)) {

@@ -1,4 +1,4 @@
-import { isAccountProfileComplete } from "@tstaff/contracts";
+import { hasEffectiveRole, isAccountProfileComplete } from "@tstaff/contracts";
 import {
   Injectable,
   Inject,
@@ -316,7 +316,7 @@ export class IdentityService {
   /**
    * Rule: Tracking Director creates other system managers
    */
-  async createManager(dto: CreateManagerDto): Promise<User> {
+  async createManager(dto: CreateManagerDto, actorId?: string): Promise<User> {
     const existing = await this.userRepo.findByPhoneNumber(dto.phoneNumber);
     if (existing) {
       throw new Error("کاربری با این شماره همراه از قبل در سامانه ثبت شده است");
@@ -337,8 +337,15 @@ export class IdentityService {
       updatedAt: new Date(),
     });
 
-    await this.userRepo.save(user);
-    return user;
+    const persist = async () => {
+      await this.userRepo.save(user);
+      await this.auditService?.recordEvent({
+        aggregateType: "User", aggregateId: user.id, action: "MANAGER_ACCOUNT_CREATED",
+        actorId, payload: { role: dto.role },
+      });
+      return user;
+    };
+    return this.transactions ? this.transactions.run(persist) : persist();
   }
 
   /**
@@ -386,7 +393,8 @@ export class IdentityService {
     );
   }
 
-  async getPendingStudyEvaluations(supervisorId: string) {
+  async getPendingStudyEvaluations(supervisorId: string, roles: string[] = []) {
+    if (hasEffectiveRole(roles, "TRACKING_DIRECTOR")) return this.userRepo.getPendingStudyEvaluations();
     if (!this.assignmentsService) return [];
     const assigned = new Set(
       (await this.assignmentsService.getUsersForSupervisor(supervisorId)).map(
@@ -416,8 +424,9 @@ export class IdentityService {
     supervisorId: string,
     decision: "APPROVED" | "REVISION_REQUIRED",
     feedback: string,
+    roles: string[] = [],
   ) {
-    if (
+    if (!hasEffectiveRole(roles, "TRACKING_DIRECTOR") && (
       !this.assignmentsService ||
       !(await this.assignmentsService.isSupervisorAssignedToUser(
         (await this.userRepo.getPendingStudyEvaluations()).find(
@@ -425,7 +434,7 @@ export class IdentityService {
         )?.userId ?? "",
         supervisorId,
       ))
-    )
+    ))
       throw new ForbiddenException("این کارآموز به شما منتسب نشده است");
     const updatedRecord = await this.userRepo.decideStudyEvaluation(
       evaluationId,

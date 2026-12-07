@@ -19,6 +19,6 @@ export class ChangeRequestsController {
   @Post(":requestId/decide")
   @RequireRoles("SCIENTIFIC_SUPERVISOR")
   decide(@Param("caseId") caseId: string, @Param("requestId") requestId: string, @Req() request: any, @Body() body: unknown) {
-    return this.requests.decide(caseId, requestId, request.user.id, DecideResearchChangeRequestDtoSchema.parse(body));
+    return this.requests.decide(caseId, requestId, request.user.id, DecideResearchChangeRequestDtoSchema.parse(body), request.user.roles ?? [request.user.role]);
   }
 }

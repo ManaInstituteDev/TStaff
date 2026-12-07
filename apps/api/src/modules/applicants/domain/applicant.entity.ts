@@ -6,6 +6,7 @@ import {
 export type ApplicantStatusType =
   | "PENDING"
   | "IN_REVIEW"
+  | "APPROVED_PENDING_ASSIGNMENT"
   | "APPROVED"
   | "REJECTED"
   | "ARCHIVED"
@@ -28,6 +29,7 @@ export interface ApplicantProps {
   notes?: string | null | undefined;
   rejectionReason?: string | null | undefined;
   archivedAt?: Date | null | undefined;
+  studyDocumentIds?: readonly string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -145,23 +147,24 @@ export class Applicant {
     });
   }
 
-  public approve(): Applicant {
-    if (this.props.status !== "IN_REVIEW" && this.props.status !== "PENDING") {
+  public approve(studyDocumentIds: readonly string[] = []): Applicant {
+    if (this.props.status !== "IN_REVIEW") {
       throw new InvalidApplicantStatusTransitionError(
         this.props.status,
-        "APPROVED",
+        "APPROVED_PENDING_ASSIGNMENT",
       );
     }
     return new Applicant({
       ...this.props,
-      status: "APPROVED",
+      status: "APPROVED_PENDING_ASSIGNMENT",
+      studyDocumentIds: [...studyDocumentIds],
       rejectionReason: null,
       updatedAt: new Date(),
     });
   }
 
   public reject(reason: string): Applicant {
-    if (this.props.status === "APPROVED" || this.props.status === "ARCHIVED") {
+    if (this.props.status !== "IN_REVIEW") {
       throw new InvalidApplicantStatusTransitionError(
         this.props.status,
         "REJECTED",

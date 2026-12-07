@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
+  hasEffectiveRole,
   SuspendUserDtoSchema,
   ReactivateUserDtoSchema,
   CreateManagerDtoSchema,
@@ -56,9 +57,13 @@ export class UsersController {
     status: 201,
     description: "مدیر جدید با موفقیت ایجاد و نقش وی منتسب شد",
   })
-  async createManager(@Body() body: unknown) {
+  async createManager(@Body() body: unknown, @Req() request: any) {
     const validated = CreateManagerDtoSchema.parse(body);
-    const user = await this.identityService.createManager(validated);
+    const roles: string[] = request.user.roles ?? [request.user.role];
+    if (["EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(validated.role) && !roles.some((role) => role === "SYSTEM_ADMIN" || role === "EXECUTIVE_DIRECTOR")) {
+      throw new ForbiddenException("ایجاد این نقش به مجوز مدیریت سامانه نیاز دارد");
+    }
+    const user = await this.identityService.createManager(validated, request.user.id);
     return user.toJSON();
   }
 
@@ -117,7 +122,7 @@ export class UsersController {
     summary: "کارتابل مدیر علمی: فهرست کارآموزان در انتظار ارزیابی شیوه‌نامه‌ها",
   })
   async getPendingStudyEvaluations(@Req() request: any) {
-    return this.identityService.getPendingStudyEvaluations(request.user.id);
+    return this.identityService.getPendingStudyEvaluations(request.user.id, request.user.roles ?? [request.user.role]);
   }
 
   @Post("study-evaluations/:id/decide")
@@ -138,6 +143,7 @@ export class UsersController {
       request.user.id,
       validated.decision,
       validated.feedback,
+      request.user.roles ?? [request.user.role],
     );
   }
 
@@ -192,7 +198,7 @@ export class UsersController {
   @ApiOperation({ summary: "مشاهده مشخصات حساب کاربر" })
   async getUser(@Param("id") id: string, @Req() request: any) {
     const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
-    const privileged = roles.some((role) => ["SYSTEM_ADMIN", "TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR", "SUPPORT_DIRECTOR"].includes(role));
+    const privileged = roles.some((role) => ["SYSTEM_ADMIN", "TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR", "SUPPORT_DIRECTOR"].some((required) => hasEffectiveRole([role], required)));
     const assignedSupervisor = roles.includes("SCIENTIFIC_SUPERVISOR") && await this.identityService.isScientificSupervisorAssignedToUser(id, request.user.id);
     if (request.user.id !== id && !privileged && !assignedSupervisor) throw new ForbiddenException("مشاهده حساب کاربر دیگر مجاز نیست");
     const user = await this.identityService.getById(id);

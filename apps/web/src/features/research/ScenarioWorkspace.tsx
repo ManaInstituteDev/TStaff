@@ -206,7 +206,7 @@ export const ScenarioWorkspace: React.FC<{
           <div className="text-xs text-[var(--muted)]">
             <RecordedAt value={scenario.updatedAt ?? scenario.versions?.find(({ version }) => version === scenario.version)?.createdAt ?? scenario.createdAt} />
           </div>
-          {canEdit && ["DRAFT", "APPROVED_INTERNAL"].includes(scenario.status) && (
+          {canEdit && ["DRAFT", "APPROVED_INTERNAL", "PENDING_EXECUTIVE_APPROVAL"].includes(scenario.status) && (
             <Button size="sm" variant="secondary" onClick={() => select(scenario, true)}>ویرایش سناریو</Button>
           )}
           {parsedCurrent.fileId && <Button size="sm" variant="secondary" onClick={() => download(scenario)}>دریافت فایل سناریو</Button>}
@@ -321,7 +321,7 @@ export const ScenarioWorkspace: React.FC<{
 
       {scenario?.decisions && scenario.decisions.length > 0 && (
         <Card variant="default" className="space-y-2">
-          <h4 className="text-xs font-bold text-[#162F48]">سوابق بررسی علمی سناریو ({scenario.decisions.length})</h4>
+          <h4 className="text-xs font-bold text-[#162F48]">سوابق تأییدهای سناریو ({scenario.decisions.length})</h4>
           <ul className="divide-y divide-[#087674]/10 text-xs">
             {scenario.decisions.map((d) => (
               <li key={d.id} className="space-y-1 py-2">
@@ -330,7 +330,7 @@ export const ScenarioWorkspace: React.FC<{
                     {d.decision === "APPROVED" ? "تأییدشده" : "نیازمند اصلاح"}
                   </Badge>
                   <span className="text-[#496479]">
-                    {d.reviewerName || "مدیر علمی"} · <RecordedAt value={d.decidedAt} />
+                    {d.phase === "EXECUTIVE" ? "اجرایی" : "علمی"} · {d.reviewerName || "مدیر علمی"} · <RecordedAt value={d.decidedAt} />
                   </span>
                 </div>
                 <p className="text-[#162F48]">{d.reason}</p>

@@ -62,7 +62,7 @@ export class TrackingWorklistService {
     }));
     return [...accounts, ...applicants.filter(({ status }) => status !== "APPROVED").map((applicant) => {
       const { id, fullName, phoneNumber, status, initialSupervisorId, createdById, createdAt } = applicant;
-      const pending = ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED"].includes(status);
+      const pending = ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED", "APPROVED_PENDING_ASSIGNMENT"].includes(status);
       return {
         id, fullName, phoneNumber, kind: "applicant" as const, role: null,
         scientificManager: names.get(initialSupervisorId ?? "") ?? null,

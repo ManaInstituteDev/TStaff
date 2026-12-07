@@ -14,7 +14,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
-import { isDemoMode } from "../demo/demo-mode.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -22,8 +21,8 @@ import { Modal } from "../../shared/ui/Modal.js";
 import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { needsAdmissionAction } from "./admissions-priority.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
-import { needsScientificAdmissionAction } from "./admissions-priority.js";
 import {
   EmptyState,
   ErrorState,
@@ -43,27 +42,14 @@ export interface ApplicantsViewProps {
 
 export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compact = false }) => {
   const { currentUser } = useAuth();
-  const demoMode = isDemoMode();
   const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
-  const trackingPeople = currentUser?.role === "TRACKING_DIRECTOR";
-  const canCreate =
-    provincialPeople || (!demoMode && currentUser?.role === "SYSTEM_ADMIN");
-  const canDecide =
-    !demoMode &&
-    (currentUser?.role === "SCIENTIFIC_SUPERVISOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
-  const canProvinceAct =
-    !demoMode &&
-    (currentUser?.role === "PROVINCIAL_DIRECTOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
+  const trackingPeople = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const canCreate = provincialPeople || trackingPeople || currentUser?.role === "SYSTEM_ADMIN";
+  const canDecide = trackingPeople;
+  const canProvinceAct = canCreate;
 
   const canStartReview = (applicant: ApplicantItem) =>
-    canDecide &&
-    Boolean(applicant.initialSupervisorId) &&
-    (applicant.status === "PENDING" ||
-      applicant.status === "REOPEN_REQUESTED") &&
-    (currentUser?.role === "SYSTEM_ADMIN" ||
-      applicant.initialSupervisorId === currentUser?.id);
+    canDecide && (applicant.status === "PENDING" || applicant.status === "REOPEN_REQUESTED");
 
   const [applicants, setApplicants] = useState<ApplicantItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -244,13 +230,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           </Badge>
         );
       case "PENDING":
-        return applicant.initialSupervisorId ? (
-          <Badge variant="info">مدیر علمی تعیین شده · آماده ارسال</Badge>
-        ) : (
-          <Badge variant="warning" dot>
-            در انتظار تخصیص مدیر علمی
-          </Badge>
-        );
+        return <Badge variant="warning" dot>در صف پذیرش علمی</Badge>;
+      case "APPROVED_PENDING_ASSIGNMENT":
+        return <Badge variant="info" dot>پذیرفته‌شده، در انتظار تعیین مدیر علمی</Badge>;
       case "REJECTED":
         return (
           <Badge variant="danger">
@@ -281,10 +263,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     });
     if (!compact) return matches;
     return matches.sort((a, b) =>
-      Number(needsScientificAdmissionAction(b, currentUser?.id)) -
-      Number(needsScientificAdmissionAction(a, currentUser?.id)),
+      Number(needsAdmissionAction(b.status)) - Number(needsAdmissionAction(a.status)),
     );
-  }, [applicants, compact, currentUser?.id, filterStatus, q]);
+  }, [applicants, compact, filterStatus, q]);
 
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const pageCount = Math.max(1, Math.ceil(filteredApplicants.length / PEOPLE_PAGE_SIZE));
@@ -312,7 +293,8 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
     { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
-    { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
+    { key: "PENDING", label: "در صف پذیرش علمی" },
+    { key: "APPROVED_PENDING_ASSIGNMENT", label: "در انتظار تعیین مدیر علمی" },
     { key: "REJECTED", label: "ردشده" },
     { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
   ];

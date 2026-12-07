@@ -30,6 +30,7 @@ const roleInitials: Record<SystemRole, string | undefined> = {
   SCIENTIFIC_SUPERVISOR: undefined,
   PROVINCIAL_DIRECTOR: "اس",
   TRACKING_DIRECTOR: "پی",
+  EXECUTIVE_DIRECTOR: "اج",
   SUPPORT_DIRECTOR: "پش",
   SYSTEM_ADMIN: "سا",
 };

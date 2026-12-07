@@ -184,7 +184,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       onNotify(
         decision === "APPROVED" ? "success" : "warning",
         decision === "APPROVED" ? "سناریو تأیید شد" : "اصلاح سناریو درخواست شد",
-        decision === "APPROVED" ? "سناریو در سابقه پرونده با وضعیت تأیید داخلی ثبت شد." : undefined,
+        decision === "APPROVED" ? "نسخهٔ تأییدشده برای تصمیم اجرایی ارسال شد." : undefined,
       );
       setActiveScenario(null);
       setNotes("");
@@ -384,7 +384,7 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
         isOpen={!!activeScenario}
         onClose={() => setActiveScenario(null)}
         title="بررسی سناریو"
-        subtitle="در صورت تأیید نهایی، وضعیت سناریو در پرونده ثبت می‌شود و تاریخچه نسخه‌ها باقی می‌ماند."
+        subtitle="نسخهٔ تأییدشدهٔ علمی برای تصمیم اجرایی فرستاده می‌شود."
       >
         {activeScenario && (
           <div className="space-y-4 text-right">

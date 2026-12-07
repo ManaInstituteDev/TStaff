@@ -50,6 +50,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       notes: applicant.notes ?? null,
       rejectionReason: applicant.rejectionReason ?? null,
       archivedAt: applicant.archivedAt ?? null,
+      studyDocumentIds: [...(applicant.toJSON().studyDocumentIds ?? [])],
     };
 
     await this.prisma.applicant.upsert({
@@ -62,6 +63,20 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
     });
   }
 
+  async saveTransition(next: Applicant, previous: Applicant): Promise<boolean> {
+    const data = next.toJSON();
+    const result = await this.prisma.applicant.updateMany({
+      where: { id: previous.id, status: previous.status, updatedAt: previous.updatedAt },
+      data: {
+        status: data.status,
+        rejectionReason: data.rejectionReason ?? null,
+        archivedAt: data.archivedAt ?? null,
+        studyDocumentIds: [...(data.studyDocumentIds ?? [])],
+      },
+    });
+    return result.count === 1;
+  }
+
   async assignInitialSupervisor(
     applicantId: string,
     supervisorId: string,
@@ -69,8 +84,9 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
     assignedAt: Date,
   ): Promise<boolean> {
     const result = await this.prisma.applicant.updateMany({
-      where: { id: applicantId, initialSupervisorId: null, status: "PENDING" },
+      where: { id: applicantId, initialSupervisorId: null, status: "APPROVED_PENDING_ASSIGNMENT" },
       data: {
+        status: "APPROVED",
         initialSupervisorId: supervisorId,
         initialSupervisorAssignedById: assignedById,
         initialSupervisorAssignedAt: assignedAt,
@@ -81,7 +97,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
 
   async findPendingAllocationQueue(): Promise<Applicant[]> {
     const rows = await this.prisma.applicant.findMany({
-      where: { status: "PENDING", initialSupervisorId: null },
+      where: { status: "APPROVED_PENDING_ASSIGNMENT", initialSupervisorId: null },
       orderBy: { createdAt: "asc" },
     });
     return rows.map((row) => this.toDomain(row));
@@ -125,6 +141,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       notes: raw.notes,
       rejectionReason: raw.rejectionReason,
       archivedAt: raw.archivedAt,
+      studyDocumentIds: raw.studyDocumentIds ?? [],
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

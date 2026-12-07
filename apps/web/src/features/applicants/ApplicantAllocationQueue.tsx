@@ -102,7 +102,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingCha
       onNotify(
         "success",
         "مدیر علمی تخصیص یافت",
-        `پرونده ${item.fullName} به کارتابل مدیر علمی منتقل شد.`,
+        `پرونده ${item.fullName} نهایی شد و حساب کارآموز ایجاد شد.`,
       );
     } catch (err) {
       onNotify(

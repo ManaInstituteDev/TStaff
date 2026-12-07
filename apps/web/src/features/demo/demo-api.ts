@@ -36,6 +36,7 @@ import {
 } from "./demo-admin-store.js";
 import {
   createDemoApplicant,
+  createDemoResearchCase,
   decideDemoEvaluation,
   getDemoApplicant,
   getDemoApplicants,
@@ -65,6 +66,7 @@ import {
   logoutDemo,
   markDemoDocumentRead,
   requestDemoStudyEvaluation,
+  rollbackDemoResearchCase,
   updateDemoApplicantStatus,
 } from "./demo-store.js";
 
@@ -218,6 +220,10 @@ export async function requestDemo<T>(
     result = getDemoProvincialRequests();
   } else if (method === "GET" && /^\/reporting\/provincial-people\/[^/]+$/.test(path)) {
     result = getDemoProvincialPerson(decodeURIComponent(path.split("/").at(-1)!));
+  } else if (method === "POST" && /^\/research-cases\/[^/]+\/rollback-stage$/.test(path)) {
+    result = rollbackDemoResearchCase(decodeURIComponent(path.split("/")[2]!), body);
+  } else if (method === "POST" && path === "/research-cases") {
+    result = createDemoResearchCase(body);
   } else if (method === "GET" && path === "/research-cases") {
     result = getDemoResearchCases(query.get("researcherId"));
   } else if (method === "GET" && path === "/research-cases/directory") {

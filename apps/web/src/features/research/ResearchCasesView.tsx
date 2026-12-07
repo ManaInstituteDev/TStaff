@@ -386,7 +386,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
             { label: stageLabel },
           ]}
           actions={
-            canReview && !demoMode ? (
+            canReview ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -526,7 +526,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
             to: parentPath,
           }}
           actions={
-            canReview && !demoMode ? (
+            canReview ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -854,7 +854,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
           title="پرونده‌های پژوهش"
           subtitle="چرخه منابع، تبیین، تجویز و سناریو · پیشرفت بین مراحل با تأیید مدیر علمی"
           actions={
-            canManage && ownerId && !demoMode ? (
+            canManage && ownerId ? (
               <Link
                 to={`/projects/new?researcherId=${encodeURIComponent(ownerId)}`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"

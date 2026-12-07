@@ -472,6 +472,8 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
     const other = await get("/reporting/provincial-people/applicant-1");
     expect(other.status).toBe(HttpStatus.FORBIDDEN);
     const otherRole = await get("/reporting/provincial-coverage", trackingId, "TRACKING_DIRECTOR");
-    expect(otherRole.status).toBe(HttpStatus.FORBIDDEN);
+    expect(otherRole.status).toBe(HttpStatus.OK);
+    expect(otherRole.body.registeredPeople).toBe(0);
+    expect((await get("/reporting/provincial-coverage", trackingId, "SCIENTIFIC_SUPERVISOR")).status).toBe(HttpStatus.FORBIDDEN);
   });
 });

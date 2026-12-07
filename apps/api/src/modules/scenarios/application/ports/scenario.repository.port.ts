@@ -8,6 +8,8 @@ export interface ScenarioReviewDecisionRecord {
   decision: "APPROVED" | "CHANGES_REQUESTED";
   expectedVersion: number;
   actualVersion: number;
+  phase?: "SCIENTIFIC" | "EXECUTIVE";
+  contentVersion?: number | null;
   reason: string;
   idempotencyKey: string;
   decidedAt: Date;
@@ -19,6 +21,7 @@ export interface ScenarioRepositoryPort {
   create(scenario: Scenario): Promise<void>;
   findById(id: string): Promise<Scenario | null>;
   findByCaseId(caseId: string): Promise<Scenario[]>;
+  findExecutiveQueue?(): Promise<Scenario[]>;
   saveWithVersionCheck(
     scenario: Scenario,
     expectedVersion: number,

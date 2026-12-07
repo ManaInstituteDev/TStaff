@@ -28,7 +28,7 @@ export function ProvincialDirectorPortal() {
           "/organization/scopes",
         ),
       ]);
-      setDashboard(summarizeScientificDashboard(workspace.users, workspace.applicants, "", true));
+      setDashboard(summarizeScientificDashboard(workspace.users, workspace.applicants, true));
       setProvinces(
         scopes
           .filter(({ revokedAt }) => !revokedAt)

@@ -144,33 +144,40 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(reviewedCase.stages.find(({ id }) => id === stage.id)?.status).toBe("REVISION_REQUESTED");
   });
 
-  it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {
+  it("creates an apprentice at assignment, after tracking accepts the applicant (D-11, FR-001, FR-002, AT-01)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),
     });
     const workspace = () => requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
     const applicantId = "60000000-0000-4000-8000-000000000002";
+    const submit = () => requestDemo(`/applicants/${applicantId}/submit`, { method: "POST" });
     await login("scientific-supervisor");
-    const assigned = await requestDemo<Array<{ id: string; initialSupervisorId: string | null }>>("/applicants");
-    expect(assigned.map(({ id }) => id)).toContain(applicantId);
-    expect(assigned.every(({ initialSupervisorId }) => initialSupervisorId === "10000000-0000-4000-8000-000000000001")).toBe(true);
-    await expect(requestDemo("/applicants/60000000-0000-4000-8000-000000000003")).rejects.toThrow();
+    await expect(requestDemo("/applicants")).rejects.toThrow();
+    await expect(submit()).rejects.toThrow();
+    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
+
+    await login("tracking-director");
+    const assign = () => requestDemo(`/applicants/${applicantId}/assign-supervisor`, {
+      method: "POST", body: JSON.stringify({ supervisorId: "10000000-0000-4000-8000-000000000001" }),
+    });
+    await expect(assign()).rejects.toThrow();
+    await submit();
     const [document] = await requestDemo<Array<{ id: string }>>("/documents");
-    const approve = () => requestDemo(`/applicants/${applicantId}/decisions`, {
+    await requestDemo(`/applicants/${applicantId}/decisions`, {
       method: "POST", body: JSON.stringify({ decision: "APPROVED", studyDocumentIds: [document!.id] }),
     });
-    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
-    await login("provincial-director");
-    await expect(approve()).rejects.toThrow("مدیر علمی");
+    expect(await requestDemo(`/applicants/${applicantId}`)).toMatchObject({ status: "APPROVED_PENDING_ASSIGNMENT" });
     await login("scientific-supervisor");
-    await approve();
+    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
+    await login("executive-director");
+    await assign();
+    await login("scientific-supervisor");
     expect((await workspace()).users).toContainEqual(expect.objectContaining({
       phoneNumber: "09000000016", stage: "APPRENTICE",
     }));
-    await expect(approve()).rejects.toThrow();
   });
 
-  it("uses valid canonical province UUIDs and covers all 7 system roles in personas", () => {
+  it("uses valid canonical province UUIDs and covers all 8 system roles in personas", () => {
     const roles = new Set(DEMO_PERSONAS.map((p) => p.user.role));
     for (const r of [
       "APPRENTICE",
@@ -178,6 +185,7 @@ describe("Demo Mode Store & Contract Parity", () => {
       "SCIENTIFIC_SUPERVISOR",
       "PROVINCIAL_DIRECTOR",
       "TRACKING_DIRECTOR",
+      "EXECUTIVE_DIRECTOR",
       "SUPPORT_DIRECTOR",
       "SYSTEM_ADMIN",
     ] as const) {
@@ -190,6 +198,32 @@ describe("Demo Mode Store & Contract Parity", () => {
         expect(validIds.has(p.user.provinceId)).toBe(true);
       }
     }
+  });
+
+  it("publishes a scenario only after the executive records two separate decisions (D-11, FR-040, AT-16)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", { method: "POST", body: JSON.stringify({ personaId }) });
+    const post = (path: string, body: unknown) => requestDemo(path, { method: "POST", body: JSON.stringify(body) });
+    await login("executive-director");
+    const [scenario] = await requestDemo<Array<{ id: string; version: number; caseVersion: number }>>("/scientific-supervisors/me/scenarios");
+    const pending = await post(`/scenarios/${scenario!.id}/review`, {
+      decision: "APPROVED", expectedVersion: scenario!.version, caseVersion: scenario!.caseVersion,
+      reason: "تأیید علمی سناریوی نمونه", idempotencyKey: "demo-scientific-approval-1",
+    }) as { version: number; submittedContentVersion: number; status: string };
+    expect(pending.status).toBe("PENDING_EXECUTIVE_APPROVAL");
+    expect(await requestDemo("/executive/scenarios/bank")).toEqual([]);
+    const approve = () => post(`/scenarios/${scenario!.id}/executive-approval`, {
+      expectedVersion: pending.version, reason: "تأیید اجرایی برای انتشار", idempotencyKey: "demo-executive-approval-1",
+    });
+    await login("tracking-director");
+    await expect(approve()).rejects.toThrow();
+    await login("executive-director");
+    const published = await approve();
+    expect(published).toMatchObject({ status: "APPROVED_INTERNAL", decisions: [
+      { phase: "EXECUTIVE", contentVersion: pending.submittedContentVersion },
+      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion },
+    ] });
+    expect(await requestDemo("/executive/scenarios/bank"))
+      .toContainEqual(expect.objectContaining({ id: scenario!.id }));
   });
 
   it("orders supervisor workspace pending-first, blocks bank for supervisor, and scopes bank for directors", async () => {
@@ -331,7 +365,7 @@ describe("Demo Mode Store & Contract Parity", () => {
       body: JSON.stringify({ personaId: "provincial-director" }),
     });
     const before = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
-    expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 1, activeResearchCases: 4 });
+    expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 0, activeResearchCases: 4 });
     const followUps = await requestDemo<Array<{ fullName: string; status: string }>>("/reporting/provincial-requests");
     expect(followUps).toEqual(expect.arrayContaining([
       expect.objectContaining({ fullName: "زهرا قاسمی", status: "SUBMITTED" }),

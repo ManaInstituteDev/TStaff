@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { hasEffectiveRole } from "@tstaff/contracts";
 import type { CreateResearchChangeRequestDto, DecideResearchChangeRequestDto, ResearchChangeRequestDto } from "@tstaff/contracts";
 import { ResearchService } from "./research.service.js";
 import { CHANGE_REQUEST_REPOSITORY, type ChangeRequestRepositoryPort } from "./ports/change-request.repository.port.js";
@@ -32,9 +33,9 @@ export class ChangeRequestsService {
     });
   }
 
-  async decide(caseId: string, requestId: string, reviewerId: string, dto: DecideResearchChangeRequestDto): Promise<ResearchChangeRequestDto> {
+  async decide(caseId: string, requestId: string, reviewerId: string, dto: DecideResearchChangeRequestDto, roles: string[] = []): Promise<ResearchChangeRequestDto> {
     return this.transactions.run(async () => {
-      if (!(await this.research.isSupervisorAssignedToCase(caseId, reviewerId))) throw new UnauthorizedSupervisorError(reviewerId, caseId);
+      if (!hasEffectiveRole(roles, "TRACKING_DIRECTOR") && !(await this.research.isSupervisorAssignedToCase(caseId, reviewerId))) throw new UnauthorizedSupervisorError(reviewerId, caseId);
       const request = await this.repository.get(requestId);
       if (!request || request.researchCaseId !== caseId) throw new ResearchCaseNotFoundError(requestId);
       if (request.status !== "PENDING" || request.version !== dto.expectedVersion) throw new StaleRevisionError(request.version, dto.expectedVersion);

@@ -65,11 +65,11 @@ export class ApplicantAllocationConflictError extends DomainError {
   }
 }
 
-export class ApplicantNotAssignedToReviewerError extends DomainError {
+export class StaleApplicantReviewError extends DomainError {
   constructor() {
     super(
-      "این پرونده برای ارزیابی به مدیر علمی دیگری ارجاع شده است",
-      "FORBIDDEN",
+      "وضعیت پرونده تغییر کرده است؛ فهرست را تازه کنید",
+      "STALE_REVISION",
     );
   }
 }

@@ -55,7 +55,9 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     };
 
     mockResearchService = {
-      assertPrerequisitesApprovedForScenario: vi.fn(async (_cId: string) => {}),
+      assertScenarioReadyForExecutiveApproval: vi.fn(async () => {}),
+      scenarioPrerequisiteVersions: vi.fn(() => "1:1:1"),
+      assertPrerequisitesApprovedForScenario: vi.fn(async (_cId: string) => ({}) as never),
       assertOwnerCanEditStage: vi.fn(async () => {}),
       isSupervisorAssignedToCase: vi.fn(async (_cId: string, uId: string) => uId === supervisorId),
       getCase: vi.fn(async () => ({ version: 1 } as any)),
@@ -148,7 +150,7 @@ describe("ScenariosService (Unit / Domain Application)", () => {
     expect(mockResearchService.submitScenarioForReview).toHaveBeenCalledWith(caseId, authorId);
   });
 
-  it("allows supervisor to approve scenario into APPROVED_INTERNAL (internal bank AT-16)", async () => {
+  it("publishes only after two decisions on the same content version (D-11, FR-040, AT-16)", async () => {
     const scenario = await scenariosService.createScenario(caseId, authorId, {
       title: "عنوان سناریو",
       summary: "چکیده سناریو",
@@ -168,8 +170,13 @@ describe("ScenariosService (Unit / Domain Application)", () => {
       },
     );
 
-    expect(approved.status).toBe("APPROVED_INTERNAL");
+    expect(approved.status).toBe("PENDING_EXECUTIVE_APPROVAL");
     expect(approved.version).toBe(3);
+    expect(await scenariosService.getInternalBank()).toEqual([]);
+    const dto = { expectedVersion: 3, reason: "تأیید اجرای سناریو", idempotencyKey: "executive-decision-001" };
+    await expect(scenariosService.approveExecutive(scenario.id, supervisorId, dto, ["TRACKING_DIRECTOR"])).rejects.toThrow();
+    const published = await scenariosService.approveExecutive(scenario.id, supervisorId, dto, ["EXECUTIVE_DIRECTOR"]);
+    expect(published.toJSON()).toMatchObject({ status: "APPROVED_INTERNAL", version: 4, submittedContentVersion: 2 });
 
     // Verify it appears in internal bank
     const bank = await scenariosService.getInternalBank();

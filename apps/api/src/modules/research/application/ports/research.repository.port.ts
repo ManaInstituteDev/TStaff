@@ -13,6 +13,7 @@ export interface ResearchRepositoryPort {
   findById(id: string): Promise<ResearchCase | null>;
   findByCode(code: string): Promise<ResearchCase | null>;
   lockProjectNumbering?(researcherId: string): Promise<void>;
+  lockCase?(id: string): Promise<void>;
   create(researchCase: ResearchCase): Promise<void>;
   saveWithVersionCheck(
     researchCase: ResearchCase,

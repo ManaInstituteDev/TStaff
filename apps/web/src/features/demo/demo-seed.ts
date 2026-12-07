@@ -32,7 +32,7 @@ const markaziProvinceId = IRAN_PROVINCES[27]!.id; // مرکزی
 const tehranProvinceId = IRAN_PROVINCES[7]!.id; // تهران
 export const DEMO_SUPERVISOR_ID = "10000000-0000-4000-8000-000000000001";
 export const DEMO_PROVINCIAL_ID = "20000000-0000-4000-8000-000000000005";
-export type DemoApplicant = ApplicantItem & { createdById?: string; submittedForReviewAt?: string };
+export type DemoApplicant = ApplicantItem & { createdById?: string; submittedForReviewAt?: string; studyDocumentIds?: string[] };
 
 export interface DemoPersona {
   id: string;
@@ -52,7 +52,7 @@ function makeUser(
 ): CurrentUser {
   const codes: Partial<Record<SystemRole, string>> = {
     APPRENTICE: "1", INTERN: "2", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
-    SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8",
+    SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8", EXECUTIVE_DIRECTOR: "9",
   };
   const slot = String(parseInt(id.slice(-2), 16) * 7919 % 100000).padStart(5, "0");
   return {
@@ -178,6 +178,19 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
       "مهسا نوری",
       "09000000007",
       "SUPPORT_DIRECTOR",
+      "INTERN",
+    ),
+  },
+  {
+    id: "executive-director",
+    label: "مدیر اجرایی نمونه",
+    status: "مدیر اجرایی · تأیید سناریو",
+    summary: "پیگیری امور اجرایی، مدیریت مدیران استانی و انتشار سناریوهای تأییدشده.",
+    user: makeUser(
+      "20000000-0000-4000-8000-000000000009",
+      "مدیر اجرایی نمونه",
+      "09000000009",
+      "EXECUTIVE_DIRECTOR",
       "INTERN",
     ),
   },
@@ -618,6 +631,7 @@ export const DEMO_CASE_SCENARIOS: Array<{
   content: string;
   status: string;
   createdById: string;
+  submittedContentVersion?: number | null;
   versions: ScenarioVersionDto[];
   decisions: ScenarioDecisionDto[];
 }> = [

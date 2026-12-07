@@ -26,7 +26,7 @@ import {
 
 const roleDigits: Record<string, string> = {
   APPRENTICE: "1", INTERN: "2", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
-  SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8",
+  SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8", EXECUTIVE_DIRECTOR: "9",
 };
 const codeCalendar = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
   timeZone: "Asia/Tehran", year: "numeric", month: "2-digit",
@@ -231,6 +231,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
               name: {
                 in: [
                   "TRACKING_DIRECTOR",
+                  "EXECUTIVE_DIRECTOR",
                   "PROVINCIAL_DIRECTOR",
                   "SCIENTIFIC_SUPERVISOR",
                   "SUPPORT_DIRECTOR",
@@ -260,6 +261,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
               name: {
                 in: [
                   "TRACKING_DIRECTOR",
+                  "EXECUTIVE_DIRECTOR",
                   "PROVINCIAL_DIRECTOR",
                   "SCIENTIFIC_SUPERVISOR",
                   "SUPPORT_DIRECTOR",

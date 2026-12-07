@@ -913,6 +913,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
                 <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
                 <option value="SYSTEM_ADMIN">مدیر سامانه</option>
+                <option value="EXECUTIVE_DIRECTOR">مدیر اجرایی</option>
               </select>
             </label>
             <Input

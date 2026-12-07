@@ -37,7 +37,9 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
 }) {
   const [params] = useSearchParams();
   const [hasPendingAllocation, setHasPendingAllocation] = useState(false);
-  const tab = params.get("tab") ?? (provincial ? "admissions" : "researchers");
+  const requestedTab = params.get("tab");
+  const tab = requestedTab === "admissions" && !provincial && !tracking ? "researchers"
+    : requestedTab ?? (provincial ? "admissions" : "researchers");
   const loadPeople = tracking ? loadTrackingPeople : provincial ? loadProvincialPeople : undefined;
   const profilePath = tracking ? trackingProfilePath : provincial ? provincialProfilePath : undefined;
   const content =
@@ -58,7 +60,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
   return (
     <div className="space-y-3">
       <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
-        {tabs.map(({ id, label }) => (
+        {tabs.filter(({ id }) => id !== "admissions" || provincial || tracking).map(({ id, label }) => (
           <Link
             key={id}
             to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}

@@ -3,14 +3,14 @@ import { PrismaService } from "@tstaff/database";
 import type { ScenarioDecisionDto, ScenarioVersionDto } from "@tstaff/contracts";
 import { Scenario } from "../domain/scenario.entity.js";
 import { StaleScenarioRevisionError } from "../domain/scenarios-errors.js";
-import type { ScenarioRepositoryPort } from "../application/ports/scenario.repository.port.js";
+import type { ScenarioRepositoryPort, ScenarioReviewDecisionRecord } from "../application/ports/scenario.repository.port.js";
 
 @Injectable()
 export class PrismaScenarioRepository implements ScenarioRepositoryPort {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async create(scenario: Scenario): Promise<void> {
-    await this.prisma.$transaction(async () => {
+    await this.prisma.runInTransaction(async () => {
     await this.prisma.scenario.create({
       data: {
         id: scenario.id,
@@ -20,6 +20,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
         summary: scenario.summary,
         content: scenario.content,
         version: scenario.version,
+        submittedContentVersion: scenario.submittedContentVersion,
+        scientificPrerequisiteVersions: scenario.scientificPrerequisiteVersions,
         status: scenario.status as any,
       },
     });
@@ -43,11 +45,18 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
     return list.map((raw) => this.toDomain(raw));
   }
 
+  async findExecutiveQueue(): Promise<Scenario[]> {
+    const list = await this.prisma.scenario.findMany({
+      where: { status: "PENDING_EXECUTIVE_APPROVAL" }, orderBy: { updatedAt: "asc" },
+    });
+    return list.map((raw) => this.toDomain(raw));
+  }
+
   async saveWithVersionCheck(
     scenario: Scenario,
     expectedVersion: number,
   ): Promise<void> {
-    await this.prisma.$transaction(async () => {
+    await this.prisma.runInTransaction(async () => {
     const result = await this.prisma.scenario.updateMany({
       where: {
         id: scenario.id,
@@ -59,6 +68,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
         content: scenario.content,
         status: scenario.status as any,
         version: scenario.version,
+        submittedContentVersion: scenario.submittedContentVersion,
+        scientificPrerequisiteVersions: scenario.scientificPrerequisiteVersions,
       },
     });
 
@@ -113,6 +124,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
       decision: row.decision as "APPROVED" | "CHANGES_REQUESTED",
       expectedVersion: row.expectedVersion,
       actualVersion: row.actualVersion,
+      phase: row.scenarioReviewPhase === "EXECUTIVE" ? "EXECUTIVE" : "SCIENTIFIC",
+      contentVersion: row.scenarioContentVersion,
       reason: row.reason,
       decidedAt: row.decidedAt.toISOString(),
     }));
@@ -154,17 +167,7 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
     return list.map((raw) => this.toDomain(raw));
   }
 
-  async saveDecision(decision: {
-    id: string;
-    scenarioId: string;
-    reviewerId: string;
-    decision: any;
-    expectedVersion: number;
-    actualVersion: number;
-    reason: string;
-    idempotencyKey: string;
-    decidedAt: Date;
-  }): Promise<void> {
+  async saveDecision(decision: ScenarioReviewDecisionRecord): Promise<void> {
     await this.prisma.reviewDecision.create({
       data: {
         id: decision.id,
@@ -173,6 +176,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
         decision: decision.decision,
         expectedVersion: decision.expectedVersion,
         actualVersion: decision.actualVersion,
+        scenarioReviewPhase: decision.phase ?? "SCIENTIFIC",
+        scenarioContentVersion: decision.contentVersion ?? null,
         reason: decision.reason,
         idempotencyKey: decision.idempotencyKey,
         decidedAt: decision.decidedAt,
@@ -182,17 +187,7 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
 
   async findDecisionByIdempotencyKey(
     key: string,
-  ): Promise<{
-    id: string;
-    scenarioId: string;
-    reviewerId: string;
-    decision: any;
-    expectedVersion: number;
-    actualVersion: number;
-    reason: string;
-    idempotencyKey: string;
-    decidedAt: Date;
-  } | null> {
+  ): Promise<ScenarioReviewDecisionRecord | null> {
     const raw = await this.prisma.reviewDecision.findUnique({
       where: { idempotencyKey: key },
     });
@@ -201,7 +196,9 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
       id: raw.id,
       scenarioId: raw.scenarioId,
       reviewerId: raw.reviewerId,
-      decision: raw.decision,
+      decision: raw.decision as ScenarioReviewDecisionRecord["decision"],
+      phase: raw.scenarioReviewPhase === "EXECUTIVE" ? "EXECUTIVE" : "SCIENTIFIC",
+      contentVersion: raw.scenarioContentVersion,
       expectedVersion: raw.expectedVersion,
       actualVersion: raw.actualVersion,
       reason: raw.reason,
@@ -217,6 +214,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
     summary: string;
     content: string;
     version: number;
+    submittedContentVersion?: number | null;
+    scientificPrerequisiteVersions?: string | null;
     status: any;
     createdAt: Date;
     updatedAt: Date;
@@ -230,6 +229,8 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
       summary: raw.summary,
       content: raw.content,
       version: raw.version,
+      submittedContentVersion: raw.submittedContentVersion ?? null,
+      scientificPrerequisiteVersions: raw.scientificPrerequisiteVersions ?? null,
       status: raw.status as any,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,

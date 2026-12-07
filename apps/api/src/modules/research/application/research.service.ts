@@ -2,6 +2,7 @@ import { Injectable, Inject, Optional, forwardRef } from "@nestjs/common";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
+import { hasEffectiveRole } from "@tstaff/contracts";
 import type {
   CreateResearchCaseDto,
   RollbackStageDto,
@@ -42,7 +43,7 @@ export class ResearchService {
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
-  async createCase(dto: CreateResearchCaseDto, actorId?: string): Promise<ResearchCase> {
+  async createCase(dto: CreateResearchCaseDto, actorId?: string, roles: string[] = []): Promise<ResearchCase> {
     const researcherId = dto.researcherId;
     const owner = researcherId && this.identity
       ? await this.identity.ensureUserCode(await this.identity.getById(researcherId))
@@ -66,7 +67,14 @@ export class ResearchService {
         ...(researcherId ? { researcherId } : {}),
       });
       await this.researchRepo.create(researchCase);
-      if (actorId) await this.assignmentsService.assignSupervisorToCase(researchCase.id, actorId, "MAIN_SUPERVISOR");
+      if (actorId) {
+        const delegated = researcherId && hasEffectiveRole(roles, "TRACKING_DIRECTOR");
+        const supervisorId = delegated
+          ? (await this.assignmentsService.getSupervisorsForUser(researcherId!)).find((item) => !item.revokedAt)?.supervisorId
+          : actorId;
+        if (!supervisorId) throw new UnauthorizedSupervisorError(actorId, researchCase.id);
+        await this.assignmentsService.assignSupervisorToCase(researchCase.id, supervisorId, "MAIN_SUPERVISOR", delegated ? actorId : undefined);
+      }
       return researchCase;
     };
     return this.transactions ? this.transactions.run(save) : save();
@@ -203,8 +211,9 @@ export class ResearchService {
     stageType: StageType,
     supervisorUserId: string,
     dto: ReviewDecisionDto,
+    roles: string[] = [],
   ): Promise<ResearchCase> {
-    const isAuthorized = await this.isSupervisorAssignedToCase(id, supervisorUserId);
+    const isAuthorized = hasEffectiveRole(roles, "TRACKING_DIRECTOR") || await this.isSupervisorAssignedToCase(id, supervisorUserId);
 
     if (!isAuthorized) {
       throw new UnauthorizedSupervisorError(supervisorUserId, id);
@@ -228,6 +237,7 @@ export class ResearchService {
       actorId: supervisorUserId,
       payload: {
         stageType,
+        ...(roles[0] ? { actorRole: roles[0] } : {}),
         decision: dto.decision,
         expectedVersion: dto.expectedVersion,
         ...(dto.notes ? { notes: dto.notes } : {}),
@@ -269,6 +279,7 @@ export class ResearchService {
 
   async canUserAccessCase(caseId: string, userId: string, roles: string[] = []): Promise<boolean> {
     const researchCase = await this.getCase(caseId);
+    if (hasEffectiveRole(roles, "TRACKING_DIRECTOR")) return true;
     if (researchCase.researcherId === userId) return true;
     if (await this.isSupervisorAssignedToCase(caseId, userId)) return true;
     if (!researchCase.researcherId) return false;
@@ -278,6 +289,20 @@ export class ResearchService {
       return this.organization.canAccessProvince(userId, await this.identity.getUserProvinceId(researchCase.researcherId));
     }
     return false;
+  }
+
+  async assertScenarioReadyForExecutiveApproval(caseId: string, scientificPrerequisiteVersions: string | null): Promise<void> {
+    await this.researchRepo.lockCase?.(caseId);
+    const researchCase = await this.assertPrerequisitesApprovedForScenario(caseId);
+    if (researchCase.getStage("SCENARIO")?.status !== "APPROVED" ||
+      scientificPrerequisiteVersions !== this.scenarioPrerequisiteVersions(researchCase)) {
+      throw new ScenarioPrerequisiteNotMetError("تأیید علمی سناریو باید در مرحلهٔ جاری معتبر باشد");
+    }
+  }
+
+  scenarioPrerequisiteVersions(researchCase: ResearchCase): string {
+    return (["SOURCES", "EXPLANATION", "PRESCRIPTION"] as const)
+      .map((type) => researchCase.getStage(type)?.version ?? 0).join(":");
   }
 
   async getAssignedUserIds(supervisorId: string): Promise<string[]> {
@@ -308,7 +333,7 @@ export class ResearchService {
    * Asserts that all prerequisite stages (SOURCES, EXPLANATION, PRESCRIPTION) are APPROVED
    * and none are in REVIEW_REQUIRED.
    */
-  async assertPrerequisitesApprovedForScenario(caseId: string): Promise<void> {
+  async assertPrerequisitesApprovedForScenario(caseId: string): Promise<ResearchCase> {
     const rCase = await this.getCase(caseId);
 
     // Check if any stage is in REVIEW_REQUIRED
@@ -335,5 +360,6 @@ export class ResearchService {
         );
       }
     }
+    return rCase;
   }
 }

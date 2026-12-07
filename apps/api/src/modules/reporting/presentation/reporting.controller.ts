@@ -96,7 +96,7 @@ export class ReportingController {
       request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
     if (
       roles.includes("PROVINCIAL_DIRECTOR") &&
-      !roles.includes("TRACKING_DIRECTOR") &&
+      !roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR") &&
       !roles.includes("SYSTEM_ADMIN") &&
       this.organization
     ) {
@@ -144,7 +144,7 @@ export class ReportingController {
       request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
     if (
       roles.includes("SCIENTIFIC_SUPERVISOR") &&
-      !roles.includes("TRACKING_DIRECTOR") &&
+      !roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR") &&
       !roles.includes("SYSTEM_ADMIN") &&
       querySupervisorId &&
       querySupervisorId !== request.user?.id

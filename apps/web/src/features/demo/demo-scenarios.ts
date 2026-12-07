@@ -1,15 +1,26 @@
-import { CreateScenarioDtoSchema, ReviewScenarioDtoSchema, SubmitScenarioDtoSchema, UpdateScenarioDtoSchema } from "@tstaff/contracts";
+import { ApproveScenarioExecutiveDtoSchema, CreateScenarioDtoSchema, hasEffectiveRole, ReviewScenarioDtoSchema, SubmitScenarioDtoSchema, UpdateScenarioDtoSchema } from "@tstaff/contracts";
 import { DEMO_CASE_SCENARIOS } from "./demo-seed.js";
 import { getDemoCaseScenarios, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
 
 export function demoScenarioRequest(method: string, path: string, body: unknown) {
+  if (method === "GET" && ["/executive/scenarios/pending", "/executive/scenarios/bank"].includes(path)) {
+    const state = readDemoState();
+    if (requireDemoSession(state).role !== "EXECUTIVE_DIRECTOR") throw new Error("دسترسی به کارتابل اجرایی مجاز نیست.");
+    const status = path.endsWith("/bank") ? "APPROVED_INTERNAL" : "PENDING_EXECUTIVE_APPROVAL";
+    return { value: (state.caseScenarios ?? DEMO_CASE_SCENARIOS).flatMap((scenario) => {
+      const project = state.researchCases.find((item) => item.id === scenario.researchCaseId);
+      return scenario.status === status && project && project.stages.every((stage) => stage.status === "APPROVED")
+        ? [{ ...scenario, caseTitle: project.title }] : [];
+    }) };
+  }
   const parent = path.match(/^\/research-cases\/([^/]+)\/scenarios$/);
-  const individual = path.match(/^\/scenarios\/([^/]+)(?:\/(submit|review))?$/);
+  const individual = path.match(/^\/scenarios\/([^/]+)(?:\/(submit|review|executive-approval))?$/);
   const creating = parent && method === "POST";
   const editing = individual && !individual[2] && method === "PATCH";
   const submitting = individual?.[2] === "submit" && method === "POST";
   const reviewing = individual?.[2] === "review" && method === "POST";
-  if (!creating && !editing && !submitting && !reviewing) return undefined;
+  const executive = individual?.[2] === "executive-approval" && method === "POST";
+  if (!creating && !editing && !submitting && !reviewing && !executive) return undefined;
 
   return { value: updateDemoState((state) => {
     const actor = requireDemoSession(state);
@@ -18,9 +29,10 @@ export function demoScenarioRequest(method: string, path: string, body: unknown)
     const caseId = creating ? parent[1] : existing?.researchCaseId;
     const project = state.researchCases.find(({ id }) => id === caseId);
     const stage = project?.stages.find(({ stageType }) => stageType === "SCENARIO");
-    if (!project || !stage || (reviewing
-      ? actor.role !== "SCIENTIFIC_SUPERVISOR" || !project.supervisors?.some(({ userId, isActive }) => userId === actor.id && isActive)
-      : project.researcherId !== actor.id)) {
+    const scientificReviewer = hasEffectiveRole([actor.role], "TRACKING_DIRECTOR") ||
+      (actor.role === "SCIENTIFIC_SUPERVISOR" && project?.supervisors?.some(({ userId, isActive }) => userId === actor.id && isActive));
+    if (!project || !stage || (executive ? actor.role !== "EXECUTIVE_DIRECTOR" : reviewing
+      ? !scientificReviewer : project.researcherId !== actor.id)) {
       throw new Error("دسترسی به این سناریو مجاز نیست.");
     }
 
@@ -33,16 +45,27 @@ export function demoScenarioRequest(method: string, path: string, body: unknown)
     } else {
       if (!existing) throw new Error("سناریو پیدا نشد.");
       const input = editing ? UpdateScenarioDtoSchema.parse(body) : submitting
-        ? SubmitScenarioDtoSchema.parse(body) : ReviewScenarioDtoSchema.parse(body);
+        ? SubmitScenarioDtoSchema.parse(body) : executive ? ApproveScenarioExecutiveDtoSchema.parse(body) : ReviewScenarioDtoSchema.parse(body);
       if (existing.version !== input.expectedVersion) throw new Error("نسخهٔ سناریو تغییر کرده است.");
       next = { ...existing, version: existing.version + 1 };
       if (editing) {
-        if (existing.status !== "DRAFT" && existing.status !== "APPROVED_INTERNAL") throw new Error("این سناریو قابل ویرایش نیست.");
-        next = { ...next, ...UpdateScenarioDtoSchema.omit({ expectedVersion: true }).parse(body), status: "DRAFT" };
+        if (!["DRAFT", "APPROVED_INTERNAL", "PENDING_EXECUTIVE_APPROVAL"].includes(existing.status)) throw new Error("این سناریو قابل ویرایش نیست.");
+        next = { ...next, ...UpdateScenarioDtoSchema.omit({ expectedVersion: true }).parse(body), status: "DRAFT", submittedContentVersion: null };
       } else if (submitting) {
         if (stage.status === "SUBMITTED" || existing.status !== "DRAFT") throw new Error("ابتدا بررسی سناریوی قبلی باید انجام شود.");
-        next = { ...next, status: "UNDER_REVIEW" };
+        next = { ...next, status: "UNDER_REVIEW", submittedContentVersion: next.version };
         stageStatus = "SUBMITTED";
+      } else if (executive) {
+        const decision = ApproveScenarioExecutiveDtoSchema.parse(body);
+        if (existing.status !== "PENDING_EXECUTIVE_APPROVAL" || !existing.submittedContentVersion ||
+          project.stages.some((item) => item.status !== "APPROVED")) {
+          throw new Error("تأیید اجرایی به تأیید علمی معتبر همان نسخه نیاز دارد.");
+        }
+        next = { ...next, status: "APPROVED_INTERNAL", decisions: [{
+          id: crypto.randomUUID(), reviewerId: actor.id, reviewerName: actor.fullName, decision: "APPROVED",
+          phase: "EXECUTIVE", contentVersion: existing.submittedContentVersion,
+          expectedVersion: existing.version, actualVersion: existing.version, reason: decision.reason, decidedAt: now,
+        }, ...existing.decisions] };
       } else {
         const decision = ReviewScenarioDtoSchema.parse(body);
         if (decision.caseVersion !== project.version || existing.status !== "UNDER_REVIEW" || stage.status !== "SUBMITTED") {
@@ -53,8 +76,10 @@ export function demoScenarioRequest(method: string, path: string, body: unknown)
           throw new Error("ابتدا مرحله‌های پیش‌نیاز باید تأیید شوند.");
         }
         stageStatus = approved ? "APPROVED" : "REVISION_REQUESTED";
-        next = { ...next, status: approved ? "APPROVED_INTERNAL" : "DRAFT", decisions: [{
+        next = { ...next, status: approved ? "PENDING_EXECUTIVE_APPROVAL" : "DRAFT",
+          submittedContentVersion: approved ? existing.submittedContentVersion ?? existing.version : null, decisions: [{
           id: crypto.randomUUID(), reviewerId: actor.id, reviewerName: actor.fullName, decision: decision.decision,
+          phase: "SCIENTIFIC", contentVersion: existing.submittedContentVersion ?? existing.version,
           expectedVersion: existing.version, actualVersion: existing.version, reason: decision.reason, decidedAt: now,
         }, ...existing.decisions] };
       }

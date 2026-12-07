@@ -3,7 +3,7 @@ import { readDemoState, requireDemoSession } from "./demo-store.js";
 
 export function getDemoTrackingWorklist(): TrackingWorklistPerson[] {
   const state = readDemoState();
-  if (requireDemoSession(state).role !== "TRACKING_DIRECTOR") {
+  if (!["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(requireDemoSession(state).role)) {
     throw new Error("کارتابل شبکه برای مدیر پیگیری در دسترس است.");
   }
   const names = new Map(state.users.map(({ id, fullName }) => [id, fullName]));
@@ -28,7 +28,7 @@ export function getDemoTrackingWorklist(): TrackingWorklistPerson[] {
       };
     }),
     ...state.applicants.filter(({ status }) => status !== "APPROVED").map((item): TrackingWorklistPerson => {
-      const pending = ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED"].includes(item.status);
+      const pending = ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED", "APPROVED_PENDING_ASSIGNMENT"].includes(item.status);
       return {
         id: item.id, fullName: item.fullName, phoneNumber: item.phoneNumber, kind: "applicant", role: null,
         scientificManager: names.get(item.initialSupervisorId ?? "") ?? null,

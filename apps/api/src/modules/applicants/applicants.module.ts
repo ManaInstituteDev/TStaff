@@ -32,7 +32,7 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
   }): Promise<void> {
     const user = await this.identityService.createUserFromApprovedApplicant(applicant);
     const registrar = await this.identityService.getById(applicant.createdById);
-    if (registrar.role === "TRACKING_DIRECTOR") return;
+    if (!(registrar.toJSON().roles ?? [registrar.role]).includes("PROVINCIAL_DIRECTOR")) return;
     await this.organizationService.assignInitialProvincialManager(
       user.id,
       applicant.createdById!,

@@ -17,6 +17,7 @@ import type {
 } from "@tstaff/contracts";
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
+import { useAuth } from "../../features/auth/AuthContext.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -71,6 +72,7 @@ const trackingTitles = {
 export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   onNotify,
 }) => {
+  const { currentUser } = useAuth();
   const activeTab = usePortalSection<
     "pipeline" | "users" | "managers" | "assignments" | "audit"
   >(
@@ -300,6 +302,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         .includes(q)
     );
   });
+
+  if (currentUser?.role === "EXECUTIVE_DIRECTOR") {
+    filteredManagers.sort((left, right) => Number(right.role === "PROVINCIAL_DIRECTOR") - Number(left.role === "PROVINCIAL_DIRECTOR"));
+  }
 
   const peopleQueue = activeTab === "pipeline" ? (
     <WorkQueue tracking rows={worklist

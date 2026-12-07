@@ -374,12 +374,17 @@ class MockScenarioRepository {
         decision: d.decision,
         expectedVersion: d.expectedVersion,
         actualVersion: d.actualVersion,
+        phase: d.phase,
+        contentVersion: d.contentVersion,
         reason: d.reason,
         decidedAt: (d.decidedAt instanceof Date
           ? d.decidedAt
           : new Date(d.decidedAt)
         ).toISOString(),
       }));
+  }
+  async findExecutiveQueue() {
+    return this.scenarios.filter((item) => item.status === "PENDING_EXECUTIVE_APPROVAL");
   }
   async findInternalBank() {
     return this.scenarios.filter((item) => item.status === "APPROVED_INTERNAL");
@@ -661,17 +666,31 @@ describe("Scientific review and scenario workflow (D-02, D-03, D-05, FR-016, FR-
         (stage: any) => stage.stageType === "SCENARIO",
       ).status,
     ).toBe("SUBMITTED");
-    const decision = await asManager(
-      agent.post(`/scenarios/${scenario.body.id}/review`),
-    ).send({
+    const executive = (call: request.Test) => call.set("x-user-id", "executive-reviewer")
+      .set("x-user-stage", "INTERN").set("x-user-role", "EXECUTIVE_DIRECTOR");
+    const approvalUrl = `/scenarios/${scenario.body.id}/executive-approval`;
+    const approval = { expectedVersion: 2, reason: "تصمیم اجرایی برای انتشار", idempotencyKey: "scenario-executive-key-1" };
+    const premature = await executive(agent.post(approvalUrl)).send(approval);
+    expect(premature.status).toBe(409);
+    const decision = await executive(agent.post(`/scenarios/${scenario.body.id}/review`)).send({
       decision: "APPROVED",
-      reason: "سناریو ساختاریافته و آماده انتشار داخلی است.",
+      reason: "سناریو ساختاریافته و آماده بررسی اجرایی است.",
       expectedVersion: 2,
       caseVersion: caseAfterSubmit.body.version,
       idempotencyKey: "scenario-approval-key-1",
     });
     expect(decision.status).toBe(200);
-    expect(decision.body.status).toBe("APPROVED_INTERNAL");
+    expect(decision.body.status).toBe("PENDING_EXECUTIVE_APPROVAL");
+    const queue = await executive(agent.get("/executive/scenarios/pending"));
+    expect(queue.body).toContainEqual(expect.objectContaining({ id: scenario.body.id }));
+    const bankPath = "/executive/scenarios/bank";
+    expect((await executive(agent.get(bankPath))).body).toEqual([]);
+    expect((await asManager(agent.post(approvalUrl)).send({ ...approval, expectedVersion: 3 })).status).toBe(403);
+    expect((await executive(agent.post(approvalUrl)).send(approval)).body.code).toBe("STALE_REVISION");
+    const published = await executive(agent.post(approvalUrl)).send({ ...approval, expectedVersion: 3 });
+    expect(published.status).toBe(200);
+    expect(published.body).toMatchObject({ status: "APPROVED_INTERNAL", submittedContentVersion: 2 });
+    expect((await executive(agent.get(bankPath))).body).toContainEqual(expect.objectContaining({ id: scenario.body.id }));
     const removedBank = await asIntern(agent.get("/scenarios/bank"));
     expect(removedBank.status).toBe(404);
     const scenarioDetail = await asManager(
@@ -679,7 +698,7 @@ describe("Scientific review and scenario workflow (D-02, D-03, D-05, FR-016, FR-
     );
     expect(scenarioDetail.status).toBe(200);
     expect(scenarioDetail.body.versions.length).toBeGreaterThanOrEqual(2);
-    expect(scenarioDetail.body.decisions).toHaveLength(1);
+    expect(scenarioDetail.body.decisions).toHaveLength(2);
     expect(current.status).toBe("SCENARIO_STAGE");
 
     // D-09: a second scientific supervisor has no implied read or review access.
@@ -693,7 +712,10 @@ describe("Scientific review and scenario workflow (D-02, D-03, D-05, FR-016, FR-
       mainSupervisorId,
     );
     expect(preservedDecisions.status).toBe(200);
-    expect(preservedDecisions.body).toHaveLength(1);
+    expect(preservedDecisions.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ reviewerId: "executive-reviewer", phase: "SCIENTIFIC", contentVersion: 2 }),
+      expect.objectContaining({ reviewerId: "executive-reviewer", phase: "EXECUTIVE", contentVersion: 2 }),
+    ]));
   });
 
   it("blocks scenario approval after rollback marks dependent outputs for review (D-05, FR-061, AT-33)", async () => {

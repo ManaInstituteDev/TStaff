@@ -13,9 +13,13 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
     await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext('research-code:' || ${researcherId}))`;
   }
 
+  async lockCase(id: string): Promise<void> {
+    await this.prisma.$queryRaw`SELECT id FROM research_cases WHERE id = ${id} FOR UPDATE`;
+  }
+
   async create(researchCase: ResearchCase): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.researchCase.create({
+    await this.prisma.runInTransaction(async () => {
+      await this.prisma.researchCase.create({
         data: {
           id: researchCase.id,
           title: researchCase.title,
@@ -28,7 +32,7 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
       });
 
       for (const stage of researchCase.stages) {
-        await tx.stageInstance.create({
+        await this.prisma.stageInstance.create({
           data: {
             id: stage.id,
             researchCaseId: stage.researchCaseId,
@@ -65,9 +69,9 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
     researchCase: ResearchCase,
     expectedVersion: number,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.runInTransaction(async () => {
       // Optimistic concurrency CAS check
-      const result = await tx.researchCase.updateMany({
+      const result = await this.prisma.researchCase.updateMany({
         where: {
           id: researchCase.id,
           version: expectedVersion,
@@ -82,7 +86,7 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
       });
 
       if (result.count === 0) {
-        const current = await tx.researchCase.findUnique({
+        const current = await this.prisma.researchCase.findUnique({
           where: { id: researchCase.id },
         });
         throw new StaleRevisionError(current?.version ?? 0, expectedVersion);
@@ -90,7 +94,7 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
 
       // Update stage instances
       for (const stage of researchCase.stages) {
-        await tx.stageInstance.upsert({
+        await this.prisma.stageInstance.upsert({
           where: {
             researchCaseId_stageType: {
               researchCaseId: stage.researchCaseId,

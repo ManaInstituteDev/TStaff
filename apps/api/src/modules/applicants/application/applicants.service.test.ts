@@ -4,7 +4,6 @@ import { Applicant } from "../domain/applicant.entity.js";
 import {
   ApplicantAllocationConflictError,
   ApplicantAlreadyExistsError,
-  ApplicantNotAssignedToReviewerError,
   InvalidInitialSupervisorError,
   InvalidInitialProvincialManagerError,
 } from "../domain/applicant-errors.js";
@@ -46,7 +45,7 @@ class InMemoryApplicantRepository implements ApplicantRepositoryPort {
   }
   async findPendingAllocationQueue() {
     return [...this.applicants.values()].filter(
-      (item) => item.status === "PENDING" && !item.initialSupervisorId,
+      (item) => item.status === "APPROVED_PENDING_ASSIGNMENT" && !item.initialSupervisorId,
     );
   }
   async assignInitialSupervisor(
@@ -56,12 +55,13 @@ class InMemoryApplicantRepository implements ApplicantRepositoryPort {
     assignedAt: Date,
   ) {
     const item = this.applicants.get(id);
-    if (!item || item.status !== "PENDING" || item.initialSupervisorId)
+    if (!item || item.status !== "APPROVED_PENDING_ASSIGNMENT" || item.initialSupervisorId)
       return false;
     this.applicants.set(
       id,
       Applicant.reconstitute({
         ...item.toJSON(),
+        status: "APPROVED",
         initialSupervisorId: supervisorId,
         initialSupervisorAssignedById: assignedById,
         initialSupervisorAssignedAt: assignedAt,
@@ -85,9 +85,10 @@ describe("Applicant allocation and admission (FR-001, FR-002, FR-056, AT-01, AT-
     education: "کارشناسی ارشد",
     fieldOfStudy: "جامعه‌شناسی",
   };
-  const createAssignedDraft = async () => {
+  const createApprovedApplicant = async () => {
     const applicant = await service.createDraft(dto, "provincial-user");
-    await service.assignInitialSupervisor(applicant.id, SUPERVISOR, TRACKING);
+    await service.submitForReview(applicant.id, TRACKING);
+    await service.reviewDecision(applicant.id, { decision: "APPROVED" }, TRACKING);
     return applicant;
   };
 
@@ -107,110 +108,67 @@ describe("Applicant allocation and admission (FR-001, FR-002, FR-056, AT-01, AT-
     );
   });
 
-  it("creates a userless applicant without any supervisor and queues it for tracking (FR-001, AT-01)", async () => {
+  it("creates a userless applicant and blocks allocation before scientific admission (D-11, FR-001, AT-01)", async () => {
     const applicant = await service.createDraft(dto, "provincial-user");
     expect(applicant.initialSupervisorId).toBeNull();
-    expect(await service.getPendingAllocationQueue()).toHaveLength(1);
-    await expect(service.submitForReview(applicant.id)).rejects.toBeInstanceOf(
-      InvalidInitialSupervisorError,
-    );
+    expect(await service.getPendingAllocationQueue()).toHaveLength(0);
+    await expect(service.assignInitialSupervisor(applicant.id, SUPERVISOR, TRACKING)).rejects.toBeInstanceOf(ApplicantAllocationConflictError);
+    await expect(service.submitForReview(applicant.id, TRACKING)).resolves.toMatchObject({ status: "IN_REVIEW" });
     expect(approvedHookCalls).toHaveLength(0);
   });
 
-  it("accepts exactly one valid initial allocation and rejects a stale concurrent allocation (AT-01)", async () => {
-    const applicant = await service.createDraft(dto, "provincial-user");
+  it("accepts exactly one valid initial allocation after scientific approval (FR-063, AT-01)", async () => {
+    const applicant = await createApprovedApplicant();
+    expect(await service.getPendingAllocationQueue()).toHaveLength(1);
     const results = await Promise.allSettled([
       service.assignInitialSupervisor(applicant.id, SUPERVISOR, TRACKING),
       service.assignInitialSupervisor(applicant.id, SUPERVISOR, TRACKING),
     ]);
-    expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(
-      1,
-    );
-    expect(
-      results.filter(
-        (item) =>
-          item.status === "rejected" &&
-          item.reason instanceof ApplicantAllocationConflictError,
-      ),
-    ).toHaveLength(1);
+    expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((item) => item.status === "rejected" && item.reason instanceof ApplicantAllocationConflictError)).toHaveLength(1);
+    expect(approvedHookCalls).toHaveLength(1);
     expect(await service.getPendingAllocationQueue()).toHaveLength(0);
   });
 
-  it("lets only the assigned scientific supervisor start admission review (D-09, FR-002)", async () => {
-    const draft = await createAssignedDraft();
-    await expect(
-      service.submitForReview(draft.id, "other-supervisor", "other-supervisor"),
-    ).rejects.toBeInstanceOf(ApplicantNotAssignedToReviewerError);
-
-    const submitted = await service.submitForReview(
-      draft.id,
-      SUPERVISOR,
-      SUPERVISOR,
-    );
-    expect(submitted.status).toBe("IN_REVIEW");
-  });
-
   it("does not allocate to an inactive or non-supervisor account (AT-01)", async () => {
-    const applicant = await service.createDraft(dto);
-    await expect(
-      service.assignInitialSupervisor(
-        applicant.id,
-        "44444444-4444-4444-4444-444444444444",
-        TRACKING,
-      ),
-    ).rejects.toBeInstanceOf(InvalidInitialSupervisorError);
-    expect(
-      (await service.getById(applicant.id)).initialSupervisorId,
-    ).toBeNull();
+    const applicant = await createApprovedApplicant();
+    await expect(service.assignInitialSupervisor(applicant.id, "invalid-manager", TRACKING)).rejects.toBeInstanceOf(InvalidInitialSupervisorError);
+    expect((await service.getById(applicant.id)).initialSupervisorId).toBeNull();
   });
 
-  it("routes review only to the allocated supervisor and creates the account after approval (FR-001, AT-01)", async () => {
-    const draft = await createAssignedDraft();
-    await service.submitForReview(draft.id);
-    await expect(
-      service.reviewDecision(
-        draft.id,
-        { decision: "APPROVED" },
-        "other-supervisor",
-      ),
-    ).rejects.toBeInstanceOf(ApplicantNotAssignedToReviewerError);
+  it("retains selected study documents until assignment creates the account (FR-001, FR-002, AT-01)", async () => {
+    const draft = await service.createDraft(dto, "provincial-user");
+    await service.submitForReview(draft.id, TRACKING);
     const studyDocumentIds = ["44444444-4444-4444-8444-444444444444"];
-    const approved = await service.reviewDecision(
-      draft.id,
-      { decision: "APPROVED", studyDocumentIds },
-      SUPERVISOR,
-    );
-    expect(approved.status).toBe("APPROVED");
-    expect(approvedHookCalls).toHaveLength(1);
-    expect(approvedHookCalls[0]).toMatchObject({
-      initialSupervisorId: SUPERVISOR,
-      createdById: "provincial-user",
-      provinceId: PROVINCE,
-      studyDocumentIds,
-    });
+    const accepted = await service.reviewDecision(draft.id, { decision: "APPROVED", studyDocumentIds }, TRACKING);
+    expect(accepted.status).toBe("APPROVED_PENDING_ASSIGNMENT");
+    expect(approvedHookCalls).toHaveLength(0);
+
+    const allocated = await service.assignInitialSupervisor(draft.id, SUPERVISOR, TRACKING);
+    expect(allocated.status).toBe("APPROVED");
+    expect(approvedHookCalls).toEqual([expect.objectContaining({
+      initialSupervisorId: SUPERVISOR, assignedById: TRACKING,
+      createdById: "provincial-user", provinceId: PROVINCE, studyDocumentIds,
+    })]);
   });
 
-  it("blocks account creation when the applicant has no registering provincial director (FR-001, AT-01)", async () => {
+  it("blocks approval when the applicant has no registering manager (FR-001, AT-01)", async () => {
     const draft = await service.createDraft(dto);
-    await service.assignInitialSupervisor(draft.id, SUPERVISOR, TRACKING);
-    await service.submitForReview(draft.id);
-
-    await expect(
-      service.reviewDecision(draft.id, { decision: "APPROVED" }, SUPERVISOR),
-    ).rejects.toBeInstanceOf(InvalidInitialProvincialManagerError);
+    await service.submitForReview(draft.id, TRACKING);
+    await expect(service.reviewDecision(draft.id, { decision: "APPROVED" }, TRACKING))
+      .rejects.toBeInstanceOf(InvalidInitialProvincialManagerError);
     expect(approvedHookCalls).toHaveLength(0);
   });
 
-  it("does not create an account for a rejected applicant (FR-001, AT-01)", async () => {
-    const draft = await createAssignedDraft();
-    await service.submitForReview(draft.id);
-    const rejected = await service.reviewDecision(
-      draft.id,
-      { decision: "REJECTED", reason: "ارزیابی علمی" },
-      SUPERVISOR,
-    );
+  it("archives a rejected applicant without an account and allows review after reopen (FR-033, AT-01)", async () => {
+    const draft = await service.createDraft(dto, "provincial-user");
+    await service.submitForReview(draft.id, TRACKING);
+    const rejected = await service.reviewDecision(draft.id, { decision: "REJECTED", reason: "ارزیابی علمی" }, TRACKING);
     expect(rejected.status).toBe("REJECTED");
+    expect(rejected.archivedAt).toBeInstanceOf(Date);
     expect(approvedHookCalls).toHaveLength(0);
+    await service.requestReopen(draft.id, "درخواست بررسی دوباره", "provincial-user");
+    await expect(service.submitForReview(draft.id, TRACKING)).resolves.toMatchObject({ status: "IN_REVIEW" });
   });
 
   it("rejects duplicate active applicants by phone or national ID (FR-001)", async () => {
