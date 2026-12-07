@@ -1,8 +1,10 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
 import { ApplicantAllocationQueue } from "../applicants/ApplicantAllocationQueue.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
 import { SupervisorWorkspaceView } from "./SupervisorWorkspaceView.js";
+import { PendingActionDot } from "./PendingActionDot.js";
 import { loadProvincialPeople, provincialProfilePath } from "./provincial-workspace.js";
 import type { TrackingWorklistPerson } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
@@ -34,6 +36,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
   onNotify: Notice; provincial?: boolean; tracking?: boolean;
 }) {
   const [params] = useSearchParams();
+  const [hasPendingAllocation, setHasPendingAllocation] = useState(false);
   const tab = params.get("tab") ?? (provincial ? "admissions" : "researchers");
   const loadPeople = tracking ? loadTrackingPeople : provincial ? loadProvincialPeople : undefined;
   const profilePath = tracking ? trackingProfilePath : provincial ? provincialProfilePath : undefined;
@@ -46,10 +49,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
           readOnly={provincial || tracking} loadPeople={loadPeople} profilePath={profilePath} />
       )
     ) : tab === "admissions" ? (
-      <>
-        <ApplicantsView onNotify={onNotify} compact />
-        {tracking && <ApplicantAllocationQueue onNotify={onNotify} />}
-      </>
+      <ApplicantsView onNotify={onNotify} compact />
     ) : (
       <SupervisorWorkspaceView onNotify={onNotify} stageFilter="INTERN"
         readOnly={provincial || tracking} loadPeople={loadPeople} profilePath={profilePath} />
@@ -63,12 +63,18 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
             key={id}
             to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >
             {label}
+            {tracking && id === "admissions" && hasPendingAllocation && <PendingActionDot />}
           </Link>
         ))}
       </nav>
+      {tracking && (
+        <div hidden={tab !== "admissions"}>
+          <ApplicantAllocationQueue onNotify={onNotify} onPendingChange={setHasPendingAllocation} />
+        </div>
+      )}
       {content}
     </div>
   );
