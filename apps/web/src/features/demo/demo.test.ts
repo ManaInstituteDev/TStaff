@@ -20,6 +20,27 @@ describe("Demo Mode Store & Contract Parity", () => {
     installMemoryStorage();
   });
 
+  it("allows executive and tracking directors to use the management library and contact each other (FR-024, FR-048, AT-10, AT-35)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    for (const [persona, peerRole] of [
+      ["executive-director", "TRACKING_DIRECTOR"],
+      ["tracking-director", "EXECUTIVE_DIRECTOR"],
+    ]) {
+      await login(persona!);
+      expect(await requestDemo("/documents/management")).toEqual(expect.any(Array));
+      const contacts = await requestDemo<ConversationContactDto[]>("/conversations/contacts");
+      const peer = contacts.find(({ role }) => role === peerRole);
+      expect(peer).toBeDefined();
+      await expect(requestDemo("/conversations", {
+        method: "POST", body: JSON.stringify({ participantId: peer!.id }),
+      })).resolves.toMatchObject({ participantIds: expect.arrayContaining([peer!.id]) });
+    }
+    await login("provincial-director");
+    await expect(requestDemo("/documents/management")).rejects.toThrow();
+  });
+
   it("counts a source review submitted from a legacy Sara case in the scientific queue (FR-027, FR-045, AT-24, AT-39)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { Link } from "react-router-dom";
 import type { ApproveScenarioExecutiveDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
@@ -18,7 +19,8 @@ interface ExecutiveScenarioItem {
   submittedContentVersion: number | null;
 }
 
-export function ExecutiveScenarioQueue({ onNotify }: {
+export function ExecutiveScenarioQueue({ onNotify, embedded = false }: {
+  embedded?: boolean;
   onNotify: (kind: "success" | "error", title: string, message?: string) => void;
 }) {
   const [view, setView] = useState<"pending" | "bank">("pending");
@@ -29,8 +31,8 @@ export function ExecutiveScenarioQueue({ onNotify }: {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     setError(undefined);
     try {
       setItems(await apiClient.get<ExecutiveScenarioItem[]>(`/executive/scenarios/${view}`));
@@ -42,6 +44,7 @@ export function ExecutiveScenarioQueue({ onNotify }: {
   }, [view]);
 
   useEffect(() => { void load(); }, [load]);
+  useAutoRefresh(() => load(true), embedded && !loading && !busy && !selection);
 
   async function approve() {
     if (!selection || reason.trim().length < 5) return;
@@ -64,13 +67,13 @@ export function ExecutiveScenarioQueue({ onNotify }: {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="بانک سناریو" />
-      <div className="flex flex-wrap gap-2" aria-label="نمای سناریو">
+      {embedded ? <h2 className="text-lg font-bold">سناریوهای نیازمند تأیید اجرایی</h2> : <PageHeader title="بانک سناریو" />}
+      {!embedded && <div className="flex flex-wrap gap-2" aria-label="نمای سناریو">
         <Button variant={view === "pending" ? "primary" : "secondary"} disabled={busy}
           onClick={() => { setSelection(undefined); setReason(""); setView("pending"); }}>در انتظار تأیید اجرایی</Button>
         <Button variant={view === "bank" ? "primary" : "secondary"} disabled={busy}
           onClick={() => { setSelection(undefined); setReason(""); setView("bank"); }}>بانک داخلی سناریو</Button>
-      </div>
+      </div>}
       {loading ? <LoadingState message="در حال دریافت سناریوها…" /> : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : items.length === 0 ? (

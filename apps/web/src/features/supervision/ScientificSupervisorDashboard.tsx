@@ -94,8 +94,36 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
         </div>
       )}
       {filtered.length ? (
+        <>
+        <ul className="scientific-dashboard__mobile-queue space-y-3">
+          {pagination.rows.map((row) => {
+            const date = formatDashboardFollowUp(row.date);
+            return (
+              <li key={row.to} className="space-y-2 rounded-xl border border-[var(--line)] p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Link to={row.to} state={{ returnTo }} className="min-w-0 break-words font-bold underline">
+                    {row.name}
+                  </Link>
+                  <span className="shrink-0 text-xs">{dashboardNumber.format(row.count)} اقدام</span>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                  <span>{row.group}</span>
+                  <bdi>{row.phoneNumber}</bdi>
+                  {date && row.date && <time dateTime={row.date}>{date}</time>}
+                </div>
+                {tracking && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                    <span>علمی · {row.managers?.scientific ?? "تعیین نشده"}</span>
+                    <span>استانی · {row.managers?.provincial ?? "تعیین نشده"}</span>
+                    {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         <div
-          className="overflow-x-auto overscroll-x-contain"
+          className="scientific-dashboard__desktop-queue overflow-x-auto overscroll-x-contain"
           role="region"
           aria-label="جدول کارتابل"
           tabIndex={0}
@@ -154,6 +182,7 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         <p className="scientific-dashboard__empty">
           موردی برای رسیدگی وجود ندارد.

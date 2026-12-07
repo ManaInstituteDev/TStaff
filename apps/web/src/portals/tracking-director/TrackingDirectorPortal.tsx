@@ -1,5 +1,6 @@
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
+import { ExecutiveScenarioQueue } from "../executive-director/ExecutiveScenarioQueue.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   Clock,
@@ -351,6 +352,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         actions={activeTab === "managers" && !executive ? createManagerButton : undefined}
       />}
 
+      {executive && activeTab === "pipeline" && <ExecutiveScenarioQueue onNotify={onNotify} embedded />}
       {loading ? (
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
       ) : error ? (

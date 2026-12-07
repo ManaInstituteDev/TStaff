@@ -504,6 +504,20 @@
   }
 }
 
+.scientific-dashboard__mobile-queue {
+  display: none;
+}
+
+@container (max-width: 560px) {
+  .scientific-dashboard__mobile-queue {
+    display: block;
+  }
+
+  .scientific-dashboard__desktop-queue {
+    display: none;
+  }
+}
+
 @container (max-width: 480px) {
   .scientific-dashboard__charts {
     grid-template-columns: minmax(0, 1fr);

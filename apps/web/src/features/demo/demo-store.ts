@@ -293,7 +293,7 @@ export function getDemoPublishedDocument(documentId: string): PublishedLibraryDo
 
 export function getDemoManagedDocuments() {
   const state = readDemoState();
-  if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") throw new Error("مدیریت کتابخانه فقط برای مدیر علمی است.");
+  if (!hasEffectiveRole([requireDemoSession(state).role], "SCIENTIFIC_SUPERVISOR")) throw new Error("دسترسی به مدیریت کتابخانه مجاز نیست.");
   return DEMO_MANAGED_DOCUMENTS.map((doc) => ({
     ...doc,
     archivedAt: state.archivedDocumentIds.includes(doc.id) ? "2026-11-08T09:00:00.000Z" : null,
