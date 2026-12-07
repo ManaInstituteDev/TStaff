@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
+import { useAuth } from "../auth/AuthContext.js";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
 import { ApplicantAllocationQueue } from "../applicants/ApplicantAllocationQueue.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
@@ -36,6 +37,8 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
   onNotify: Notice; provincial?: boolean; tracking?: boolean;
 }) {
   const [params] = useSearchParams();
+  const { currentUser } = useAuth();
+  const showAllocationQueue = tracking && currentUser?.role !== "EXECUTIVE_DIRECTOR";
   const [hasPendingAllocation, setHasPendingAllocation] = useState(false);
   const requestedTab = params.get("tab");
   const tab = requestedTab === "admissions" && !provincial && !tracking ? "researchers"
@@ -68,11 +71,11 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >
             {label}
-            {tracking && id === "admissions" && hasPendingAllocation && <PendingActionDot />}
+            {showAllocationQueue && id === "admissions" && hasPendingAllocation && <PendingActionDot />}
           </Link>
         ))}
       </nav>
-      {tracking && (
+      {showAllocationQueue && (
         <div hidden={tab !== "admissions"}>
           <ApplicantAllocationQueue onNotify={onNotify} onPendingChange={setHasPendingAllocation} />
         </div>

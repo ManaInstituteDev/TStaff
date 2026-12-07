@@ -334,28 +334,21 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         || left.name.localeCompare(right.name, "fa"))} />
   ) : null;
 
+  const createManagerButton = (
+    <Button variant="primary" size="sm" icon={<UserPlus className="h-3.5 w-3.5" />}
+      onClick={() => {
+        if (executive) setNewMgrRole(managerRole);
+        setIsCreateModalOpen(true);
+      }}>
+      تعریف مدیر جدید
+    </Button>
+  );
+
   return (
     <div className="space-y-5">
       {activeTab !== "pipeline" && activeTab !== "users" && <PageHeader
         title={trackingTitles[activeTab]}
-        subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {activeTab === "managers" && (
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<UserPlus className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  if (executive) setNewMgrRole(managerRole);
-                  setIsCreateModalOpen(true);
-                }}
-              >
-                تعریف مدیر جدید
-              </Button>
-            )}
-          </div>
-        }
+        actions={activeTab === "managers" && !executive ? createManagerButton : undefined}
       />}
 
       {loading ? (
@@ -391,7 +384,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       ) : activeTab === "managers" ? (
         <div className="space-y-4">
           {executive && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="گروه مدیران">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2" role="group" aria-label="گروه مدیران">
               {(["provincial", "scientific"] as const).map((group) => (
                 <Button key={group} aria-pressed={managerGroup === group}
                   variant={managerGroup === group ? "primary" : "secondary"}
@@ -403,6 +397,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                   {group === "provincial" ? "استان" : "علمی"}
                 </Button>
               ))}
+              </div>
+              {createManagerButton}
             </div>
           )}
           <Card variant="default" padding="sm">

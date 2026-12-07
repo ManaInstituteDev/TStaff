@@ -21,7 +21,8 @@ import { Modal } from "../../shared/ui/Modal.js";
 import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
-import { needsAdmissionAction } from "./admissions-priority.js";
+import { needsAdmissionAction, needsAdmissionInterview } from "./admissions-priority.js";
+import { ApplicantAllocationQueue } from "./ApplicantAllocationQueue.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
 import {
   EmptyState,
@@ -299,6 +300,11 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
   ];
 
+  const showInterviewQueue = compact && currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const interviewApplicants = showInterviewQueue
+    ? applicants.filter(({ status }) => needsAdmissionInterview(status))
+    : [];
+
   if (compact && selectedId) {
     const selectedApplicant = applicants.find(({ id }) => id === selectedId);
     return (
@@ -342,6 +348,32 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           ) : undefined
         }
       />}
+
+      {showInterviewQueue && (
+        <>
+          <Card variant="default" title="کاربران نیازمند مصاحبه">
+            {loading ? <LoadingState message="در حال دریافت پرونده‌ها…" /> : error ? (
+              <ErrorState message={error} onRetry={() => void loadApplicants()} />
+            ) : interviewApplicants.length ? (
+              <ul className="divide-y divide-[var(--line)]">
+                {interviewApplicants.map((applicant) => (
+                  <li key={applicant.id}>
+                    <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-start"
+                      onClick={() => setSelectedId(applicant.id)}>
+                      <span className="font-semibold">{applicant.fullName}</span>
+                      {getStatusBadge(applicant)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <EmptyState title="کاربری در انتظار مصاحبه نیست" />}
+          </Card>
+          <details className="rounded-xl border border-[var(--line)] p-3">
+            <summary className="cursor-pointer font-semibold">تخصیص مدیر علمی</summary>
+            <div className="mt-3"><ApplicantAllocationQueue onNotify={onNotify} /></div>
+          </details>
+        </>
+      )}
 
       {trackingPeople && (
         <Link to="/admissions/new"
