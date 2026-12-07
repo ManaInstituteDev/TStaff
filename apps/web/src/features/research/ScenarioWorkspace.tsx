@@ -88,11 +88,13 @@ const toContent = (fields: ScenarioFields) =>
 
 export const ScenarioWorkspace: React.FC<{
   caseId: string;
+  caseVersion: number;
+  canReview: boolean;
   canEdit: boolean;
   canSubmit: boolean;
   onWorkflowChanged: () => Promise<void>;
   onNotify: Notice;
-}> = ({ caseId, canEdit, canSubmit, onWorkflowChanged, onNotify }) => {
+}> = ({ caseId, caseVersion, canReview, canEdit, canSubmit, onWorkflowChanged, onNotify }) => {
   const { currentUser } = useAuth();
   const [list, setList] = useState<ScenarioItem[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -103,6 +105,7 @@ export const ScenarioWorkspace: React.FC<{
   const [fields, setFields] = useState<ScenarioFields>(empty);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reviewReason, setReviewReason] = useState("");
 
   const dirty =
     editing &&
@@ -116,6 +119,7 @@ export const ScenarioWorkspace: React.FC<{
 
   const select = (item: ScenarioItem | null, edit = false) => {
     setScenario(item);
+    setReviewReason("");
     setTitle(item?.title ?? "");
     setSummary(item?.summary ?? "");
     const previous = parseContent(item?.content);
@@ -130,11 +134,11 @@ export const ScenarioWorkspace: React.FC<{
     try {
       const items = await apiClient.get<ScenarioItem[]>(`/research-cases/${caseId}/scenarios`);
       setList(items);
-      select(items.find((item) => item.id === selectedId) ?? null);
+      select(items.find((item) => item.id === selectedId) ?? (canReview ? items.find((item) => item.status === "UNDER_REVIEW") : null) ?? null);
     } catch (error) {
       onNotify("error", "سناریوها بارگذاری نشدند", error instanceof Error ? error.message : undefined);
     } finally { setLoading(false); }
-  }, [caseId, onNotify]);
+  }, [caseId, canReview, onNotify]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -179,6 +183,23 @@ export const ScenarioWorkspace: React.FC<{
       attachment.fileName ?? "فایل سناریو").catch(() => onNotify("error", "دریافت فایل انجام نشد"));
   };
 
+  async function review(decision: "APPROVED" | "CHANGES_REQUESTED") {
+    if (!scenario || reviewReason.trim().length < 5) return;
+    setBusy(true);
+    try {
+      await apiClient.post(`/scenarios/${encodeURIComponent(scenario.id)}/review`, {
+        decision, reason: reviewReason.trim(), caseVersion, expectedVersion: scenario.version,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      onNotify("success", decision === "APPROVED" ? "سناریو به کارتابل اجرایی فرستاده شد" : "درخواست اصلاح ثبت شد");
+    } catch (error) {
+      onNotify("error", "ثبت تصمیم انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      await Promise.all([load(scenario.id), onWorkflowChanged()]);
+      setBusy(false);
+    }
+  }
+
   const parsedCurrent = parseContent(scenario?.content);
 
   return (
@@ -208,6 +229,16 @@ export const ScenarioWorkspace: React.FC<{
           </div>
           {canEdit && ["DRAFT", "APPROVED_INTERNAL", "PENDING_EXECUTIVE_APPROVAL"].includes(scenario.status) && (
             <Button size="sm" variant="secondary" onClick={() => select(scenario, true)}>ویرایش سناریو</Button>
+          )}
+          {canReview && scenario.status === "UNDER_REVIEW" && (
+            <div className="space-y-2 border-t pt-3">
+              <Input label="نظر بررسی" value={reviewReason} maxLength={2000}
+                onChange={(event) => setReviewReason(event.target.value)} />
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy || reviewReason.trim().length < 5} onClick={() => void review("APPROVED")}>تأیید علمی</Button>
+                <Button variant="secondary" disabled={busy || reviewReason.trim().length < 5} onClick={() => void review("CHANGES_REQUESTED")}>درخواست اصلاح</Button>
+              </div>
+            </div>
           )}
           {parsedCurrent.fileId && <Button size="sm" variant="secondary" onClick={() => download(scenario)}>دریافت فایل سناریو</Button>}
           <p className="text-sm leading-6 text-[#162F48]">{scenario.summary}</p>

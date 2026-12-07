@@ -73,6 +73,14 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
     ]);
   });
 
+  it("opens the submitted stage rather than the member profile (FR-027, AT-24)", () => {
+    const data = summarizeScientificDashboard([{ ...user, cases: [{
+      id: "pending-case", code: "R-1", title: "پژوهش", status: "IN_PROGRESS",
+      canReview: true, stages: [{ stageType: "SCENARIO", status: "SUBMITTED" }],
+    }] }], []);
+    expect(data.rows[0]?.to).toBe("/projects/pending-case/stages/SCENARIO?researcherId=assigned%2Fuser");
+  });
+
   it("counts each authorized research case once and represents an empty dashboard", () => {
     const project: ResearchCaseSnapshot = {
       id: "research",

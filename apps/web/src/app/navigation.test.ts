@@ -74,7 +74,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   it("groups scientific people and keeps apprentice evaluations within their tab", () => {
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map(({ label }) => label),
-    ).toEqual(["داشبورد", "مسئله‌پژوهی‌ها", "داوری علمی", "افراد", "کتابخانه", "گفت‌وگو"]);
+    ).toEqual(["داشبورد", "مسئله‌پژوهی‌ها", "افراد", "کتابخانه", "گفت‌وگو"]);
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/research")).toBe("allowed");
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/dashboard")).toBe(
       "allowed",

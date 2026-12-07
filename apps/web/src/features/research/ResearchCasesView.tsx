@@ -442,6 +442,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         {selectedStage.stageType === "SCENARIO" && (
           <ScenarioWorkspace
             caseId={selectedCase.id}
+            caseVersion={selectedCase.version}
+            canReview={canReview}
             canEdit={selectedCase.researcherId === currentUser?.id}
             canSubmit={selectedStage.status !== "SUBMITTED"}
             onWorkflowChanged={loadCases}

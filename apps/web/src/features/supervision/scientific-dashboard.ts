@@ -75,7 +75,10 @@ export function summarizeScientificDashboard(
     stage: string;
     pendingCount: number;
     oldestPendingAt: string | null;
-    cases: (ProvincialDirectoryCase & { canReview?: boolean })[];
+    cases: (Omit<ProvincialDirectoryCase, "stages"> & {
+      canReview?: boolean;
+      stages: (ProvincialDirectoryCase["stages"][number] & { updatedAt?: string })[];
+    })[];
   }[],
   applicants: ApplicantItem[],
   provincial = false,
@@ -94,6 +97,20 @@ export function summarizeScientificDashboard(
     (stage): stage is NonNullable<typeof stage> => stage !== null,
   );
 
+  const actionPath = (user: (typeof users)[number]) => {
+    const memberId = encodeURIComponent(user.id);
+    if (provincial) return `/admissions/people/${memberId}`;
+    const actionable = user.cases
+      .filter((project) => project.canReview && !["SUSPENDED", "ARCHIVED"].includes(project.status))
+      .flatMap((project) => project.stages
+        .filter((stage) => stage.status === "SUBMITTED")
+        .map((stage) => ({ project, stage })))
+      .sort((left, right) => (left.stage.updatedAt ?? "9999").localeCompare(right.stage.updatedAt ?? "9999"))[0];
+    return actionable
+      ? `/projects/${encodeURIComponent(actionable.project.id)}/stages/${actionable.stage.stageType}?researcherId=${memberId}`
+      : `/supervision/users/${memberId}`;
+  };
+
   return {
     rows: [
       ...admissions.map((item) => ({
@@ -105,7 +122,7 @@ export function summarizeScientificDashboard(
         date: item.createdAt,
       })),
       ...pendingUsers.map((user) => ({
-        to: `${provincial ? "/admissions/people" : "/supervision/users"}/${encodeURIComponent(user.id)}`,
+        to: actionPath(user),
         name: user.fullName,
         phoneNumber: user.phoneNumber,
         group: user.stage === "INTERN" ? "کارورز" : "کارآموز",

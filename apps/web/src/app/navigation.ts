@@ -34,7 +34,6 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
-    { to: "/supervision/reviews", label: "داوری علمی" },
     {
       to: "/supervision/people",
       label: "افراد",
