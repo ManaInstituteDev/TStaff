@@ -314,17 +314,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      {activeTab !== "pipeline" && <PageHeader
         title={trackingTitles[activeTab]}
         subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {activeTab === "pipeline" && (
-              <a className="atlas-cta" href="#allocation-queue">
-                صف تخصیص
-              </a>
-            )}
-
             {activeTab === "managers" && (
               <Button
                 variant="primary"
@@ -337,7 +331,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
             )}
           </div>
         }
-      />
+      />}
 
       {loading ? (
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
@@ -356,35 +350,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         metrics &&
         supervisorHealth ? (
         <div className="space-y-5">
-          <MetricStrip
-            className="workspace-metrics"
-            label="شاخص‌های زندهٔ شبکه"
-            items={[
-              {
-                label: "پژوهش‌ها",
-                value: summary.totalResearchCases,
-                detail: `${summary.completedScenariosCount.toLocaleString("fa-IR")} سناریوی مصوب`,
-              },
-              {
-                label: "نیازمند بازبینی",
-                value: backlog.reviewRequiredCasesCount,
-                detail: "پیش‌نیاز تغییر کرده",
-                tone: backlog.reviewRequiredCasesCount ? "warning" : "success",
-              },
-              {
-                label: "پرونده‌های معطل",
-                value: backlog.delayedCasesCount,
-                detail: "بیش از ۳۰ روز",
-                tone: backlog.delayedCasesCount ? "warning" : "success",
-              },
-              {
-                label: "مدیران علمی فعال",
-                value: summary.activeSupervisorsCount,
-                detail: "با انتساب فعال",
-              },
-            ]}
-          />
-
           <div className="atlas-grid">
             <Card variant="default" title="صف پرونده‌های نیازمند پیگیری">
               {backlog.backlogItems.length === 0 ? (
