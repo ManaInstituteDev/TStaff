@@ -45,6 +45,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const { currentUser } = useAuth();
   const demoMode = isDemoMode();
   const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
+  const trackingPeople = currentUser?.role === "TRACKING_DIRECTOR";
   const canCreate =
     provincialPeople || (!demoMode && currentUser?.role === "SYSTEM_ADMIN");
   const canDecide =
@@ -360,6 +361,13 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         }
       />}
 
+      {trackingPeople && (
+        <Link to="/admissions/new"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]">
+          <UserPlus aria-hidden="true" className="h-4 w-4" />
+          افزودن کاربر جدید
+        </Link>
+      )}
       {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>

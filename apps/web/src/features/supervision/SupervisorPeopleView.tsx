@@ -1,8 +1,11 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
+import { ApplicantAllocationQueue } from "../applicants/ApplicantAllocationQueue.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
 import { SupervisorWorkspaceView } from "./SupervisorWorkspaceView.js";
 import { loadProvincialPeople, provincialProfilePath } from "./provincial-workspace.js";
+import type { TrackingWorklistPerson } from "@tstaff/contracts";
+import { apiClient } from "../../shared/api-client.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -15,24 +18,41 @@ const tabs = [
   { id: "admissions", label: "پذیرش علمی" },
 ] as const;
 
-export function SupervisorPeopleView({ onNotify, provincial = false }: { onNotify: Notice; provincial?: boolean }) {
+async function loadTrackingPeople() {
+  const rows = await apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist");
+  return rows.flatMap(({ id, fullName, phoneNumber, role, pendingCount, oldestPendingAt, cases }) => {
+    if (role !== "APPRENTICE" && role !== "INTERN") return [];
+    return [{ id, fullName: fullName || phoneNumber, phoneNumber, stage: role, pendingCount, oldestPendingAt, cases: cases ?? [] }];
+  });
+}
+
+function trackingProfilePath(id: string) {
+  return `/projects?researcherId=${encodeURIComponent(id)}`;
+}
+
+export function SupervisorPeopleView({ onNotify, provincial = false, tracking = false }: {
+  onNotify: Notice; provincial?: boolean; tracking?: boolean;
+}) {
   const [params] = useSearchParams();
   const tab = params.get("tab") ?? (provincial ? "admissions" : "researchers");
+  const loadPeople = tracking ? loadTrackingPeople : provincial ? loadProvincialPeople : undefined;
+  const profilePath = tracking ? trackingProfilePath : provincial ? provincialProfilePath : undefined;
   const content =
     tab === "apprentices" ? (
-      !provincial && params.get("view") === "evaluations" ? (
+      !provincial && !tracking && params.get("view") === "evaluations" ? (
         <StudyEvaluationsView onNotify={onNotify} />
       ) : (
         <SupervisorWorkspaceView onNotify={onNotify} stageFilter="APPRENTICE"
-          readOnly={provincial} loadPeople={provincial ? loadProvincialPeople : undefined}
-          profilePath={provincial ? provincialProfilePath : undefined} />
+          readOnly={provincial || tracking} loadPeople={loadPeople} profilePath={profilePath} />
       )
     ) : tab === "admissions" ? (
-      <ApplicantsView onNotify={onNotify} compact />
+      <>
+        <ApplicantsView onNotify={onNotify} compact />
+        {tracking && <ApplicantAllocationQueue onNotify={onNotify} />}
+      </>
     ) : (
       <SupervisorWorkspaceView onNotify={onNotify} stageFilter="INTERN"
-        readOnly={provincial} loadPeople={provincial ? loadProvincialPeople : undefined}
-        profilePath={provincial ? provincialProfilePath : undefined} />
+        readOnly={provincial || tracking} loadPeople={loadPeople} profilePath={profilePath} />
     );
 
   return (
@@ -41,7 +61,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false }: { onNotif
         {tabs.map(({ id, label }) => (
           <Link
             key={id}
-            to={`${provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}
+            to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
             className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >

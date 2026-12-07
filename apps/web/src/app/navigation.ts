@@ -112,7 +112,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern: /^\/admissions\/new\/?$/,
-    roles: ["PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN"],
+    roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"],
   },
   {
     pattern: /^\/admissions\/people\/[^/]+\/?$/,

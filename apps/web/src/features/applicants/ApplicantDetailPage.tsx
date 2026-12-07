@@ -45,6 +45,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
   const params = useParams();
   const applicantId = embeddedApplicantId ?? params.applicantId;
   const { currentUser } = useAuth();
+  const admissionsPath = currentUser?.role === "TRACKING_DIRECTOR" ? "/tracking/users?tab=admissions" : "/admissions";
   const demoMode = isDemoMode();
   const canProvinceAct =
     !demoMode &&
@@ -199,10 +200,10 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         {!embeddedApplicantId && <PageHeader
           title="جزئیات متقاضی"
           breadcrumbs={provincialPerson ? undefined : [
-            { label: "پذیرش متقاضیان", to: "/admissions" },
+            { label: "پذیرش متقاضیان", to: admissionsPath },
             { label: "جزئیات" },
           ]}
-          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
+          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         />}
         <ErrorState
           message={error ?? "پرونده یافت نشد یا دسترسی ندارید."}
@@ -278,10 +279,10 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         title={applicant.fullName}
         subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age === null ? "ثبت نشده" : `${applicant.age} سال`}`}
         breadcrumbs={provincialPerson ? undefined : [
-          { label: "پذیرش متقاضیان", to: "/admissions" },
+          { label: "پذیرش متقاضیان", to: admissionsPath },
           { label: applicant.fullName },
         ]}
-        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
+        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         actions={
           <Badge variant={badge.variant} dot>
             {badge.label}

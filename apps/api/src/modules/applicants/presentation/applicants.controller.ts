@@ -46,7 +46,7 @@ export class ApplicantsController {
   ) {}
 
   @Post()
-  @RequireRoles("PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN")
   @ApiOperation({
     summary: "ثبت پرونده پیش‌نویس متقاضی توسط مدیر استانی (FR-001, FR-056)",
   })
@@ -69,7 +69,7 @@ export class ApplicantsController {
       const roles = this.roles(request);
       if (
         roles.includes("PROVINCIAL_DIRECTOR") &&
-        !roles.includes("SYSTEM_ADMIN")
+        !roles.includes("SYSTEM_ADMIN") && !roles.includes("TRACKING_DIRECTOR")
       ) {
         if (
           !(await this.organizationService.canAccessProvince(

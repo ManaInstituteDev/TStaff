@@ -54,6 +54,10 @@ export class TrackingWorklistService {
         provincialManager: provincial?.managerName ?? null,
         pendingCount: pending.length,
         oldestPendingAt: pending.sort()[0] ?? null,
+        cases: owned.map((item) => {
+          const { id, code, title, status, stages } = item.toJSON();
+          return { id, code, title, status, stages: stages.map(({ stageType, status }) => ({ stageType, status })) };
+        }),
       };
     }));
     return [...accounts, ...applicants.filter(({ status }) => status !== "APPROVED").map((applicant) => {

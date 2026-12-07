@@ -39,6 +39,7 @@ import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
 import { ApplicantAllocationQueue } from "../../features/applicants/ApplicantAllocationQueue.js";
 import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
+import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
 
 interface TrackingDirectorPortalProps {
   onNotify: (
@@ -139,8 +140,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         setWorklist(worklistRes);
         setMetrics(wfRes);
         setSupervisorHealth(supervisorHealthRes);
-      } else if (activeTab === "users") {
-        setWorklist(await apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"));
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
           apiClient.get<ManagerRecord[]>("/users/managers"),
@@ -315,7 +314,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     );
   });
 
-  const peopleQueue = activeTab === "users" || activeTab === "pipeline" ? (
+  const peopleQueue = activeTab === "pipeline" ? (
     <WorkQueue tracking rows={worklist
       .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
         const key = encodeURIComponent(id);
@@ -369,10 +368,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
           <ErrorState message={error} onRetry={() => void loadTabData()} />
         </>
       ) : activeTab === "users" ? (
-        <div className="scientific-dashboard">
-          {peopleQueue}
-          <ApplicantAllocationQueue onNotify={onNotify} />
-        </div>
+        <SupervisorPeopleView onNotify={onNotify} tracking />
       ) : activeTab === "pipeline" &&
         summary &&
         metrics &&

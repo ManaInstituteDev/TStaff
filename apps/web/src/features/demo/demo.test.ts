@@ -229,6 +229,15 @@ describe("Demo Mode Store & Contract Parity", () => {
       expect.objectContaining({ fullName: "سارا کریمی", scientificManager: "دکتر مریم موسوی", provincialManager: "دکتر علی رضایی", pendingCount: 1 }),
       expect.objectContaining({ fullName: "هستی مرادی", kind: "applicant", scientificManager: null, pendingCount: 1 }),
     ]));
+    const existing = await requestDemo<Array<{ provinceId: string }>>("/applicants");
+    const draft = await requestDemo<{ status: string }>("/applicants", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: "متقاضی ثبت‌شده توسط مدیر پیگیری", nationalId: "1234567890", phoneNumber: "09000000095",
+        age: 25, provinceId: existing[0]!.provinceId, education: "کارشناسی", fieldOfStudy: "تاریخ",
+      }),
+    });
+    expect(draft.status).toBe("PENDING");
 
     await requestDemo("/demo/login", {
       method: "POST",

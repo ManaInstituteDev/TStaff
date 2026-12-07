@@ -518,8 +518,10 @@ export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
     const user = requireDemoSession(state);
     const scopes = state.scopes.filter((scope) => scope.managerId === user.id && !scope.revokedAt);
     const provinceId = input.provinceId ?? (scopes.length === 1 ? scopes[0]?.provinceId : undefined);
-    const allowed = scopes.some((scope) => scope.provinceId === provinceId);
-    if (user.role !== "PROVINCIAL_DIRECTOR" || !allowed || !provinceId) throw new Error("ثبت پرونده در این استان مجاز نیست.");
+    const allowed = user.role === "TRACKING_DIRECTOR"
+      ? IRAN_PROVINCES.some(({ id }) => id === provinceId)
+      : user.role === "PROVINCIAL_DIRECTOR" && scopes.some((scope) => scope.provinceId === provinceId);
+    if (!allowed || !provinceId) throw new Error("ثبت پرونده در این استان مجاز نیست.");
     if (state.applicants.some((item) => item.phoneNumber === input.phoneNumber || (!!input.nationalId && item.nationalId === input.nationalId))) {
       throw new Error("پرونده‌ای با این شماره تماس یا کد ملی ثبت شده است.");
     }
@@ -581,7 +583,9 @@ export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, r
       }
       : null;
     const users = newUser ? [...state.users, newUser] : state.users;
-    const provincialManagerAssignments = newUser && target.createdById
+    const provincialManagerAssignments = newUser && target.createdById && state.users.some(
+      ({ id, role }) => id === target.createdById && role === "PROVINCIAL_DIRECTOR",
+    )
       ? {
           ...state.provincialManagerAssignments,
           [newUser.id]: {

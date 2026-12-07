@@ -50,7 +50,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     expect(routeAccess("TRACKING_DIRECTOR", "/admissions/applicant-1")).toBe(
       "allowed",
     );
-    expect(routeAccess("TRACKING_DIRECTOR", "/admissions/new")).toBe("forbidden");
+    expect(routeAccess("TRACKING_DIRECTOR", "/admissions/new")).toBe("allowed");
+    expect(routeAccess("APPRENTICE", "/admissions/new")).toBe("forbidden");
   });
   it("supports scientific user, library, messaging, support and stage deep links", () => {
     expect(

@@ -978,6 +978,7 @@ export type TrackingWorklistPerson = {
   provincialManager: string | null;
   pendingCount: number;
   oldestPendingAt: string | null;
+  cases?: ProvincialDirectoryCase[];
 };
 
 const provincialStageLabels: Record<string, string> = {

@@ -24,6 +24,7 @@ export function getDemoTrackingWorklist(): TrackingWorklistPerson[] {
         scientificManager: names.get(applicant?.initialSupervisorId ?? "") ?? null,
         provincialManager: names.get(state.provincialManagerAssignments[id]?.managerId ?? "") ?? null,
         pendingCount: pending.length, oldestPendingAt: pending.sort()[0] || null,
+        cases,
       };
     }),
     ...state.applicants.filter(({ status }) => status !== "APPROVED").map((item): TrackingWorklistPerson => {
