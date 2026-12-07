@@ -9,18 +9,16 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type {
   AuditEventDto,
   GeneralDirectorSummary,
-  SupervisorHealth,
   TrackingWorklistPerson,
 } from "@tstaff/contracts";
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
-import { supervisorIssueLabel } from "../../shared/supervisor-health.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -32,7 +30,6 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
-import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
 import { ApplicantAllocationQueue } from "../../features/applicants/ApplicantAllocationQueue.js";
 import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
@@ -93,8 +90,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [scopes, setScopes] = useState<ProvincialScopeRow[]>([]);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
   const [worklist, setWorklist] = useState<TrackingWorklistPerson[]>([]);
-  const [supervisorHealth, setSupervisorHealth] =
-    useState<SupervisorHealth | null>(null);
   const [auditEvents, setAuditEvents] = useState<AuditEventDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,18 +117,16 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
-        const [sumRes, worklistRes, supervisorHealthRes] = await Promise.all(
+        const [sumRes, worklistRes] = await Promise.all(
           [
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
             apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"),
-            apiClient.get<SupervisorHealth>("/reporting/supervisor-health"),
           ],
         );
         setSummary(sumRes);
         setWorklist(worklistRes);
-        setSupervisorHealth(supervisorHealthRes);
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
           apiClient.get<ManagerRecord[]>("/users/managers"),
@@ -364,8 +357,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       ) : activeTab === "users" ? (
         <SupervisorPeopleView onNotify={onNotify} tracking />
       ) : activeTab === "pipeline" &&
-        summary &&
-        supervisorHealth ? (
+        summary ? (
         <div className="space-y-5">
           <div className="scientific-dashboard">
             {peopleQueue}
@@ -380,80 +372,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
             </p>
           </div>
 
-          <section
-            aria-label="سلامت انتساب مدیران علمی"
-            className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[var(--ink)]">
-                سلامت انتساب مدیران علمی
-              </h2>
-              <span className="text-xs text-[var(--muted)]">
-                بازبینی ناسازگاری‌های قدیمی
-              </span>
-            </div>
-            <MetricStrip
-              label="تعداد هشدارهای انتساب"
-              items={[
-                {
-                  label: "مدیر غیرفعال یا بدون نقش",
-                  value: supervisorHealth.inactiveSupervisorAssignmentsCount,
-                  tone: supervisorHealth.inactiveSupervisorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "انتساب لغوشده",
-                  value: supervisorHealth.revokedSupervisorAssignmentsCount,
-                  tone: supervisorHealth.revokedSupervisorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "همکار قدیمی",
-                  value: supervisorHealth.legacyCollaboratorAssignmentsCount,
-                  tone: supervisorHealth.legacyCollaboratorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "پرونده ناسازگار",
-                  value: supervisorHealth.caseSupervisorMismatchCount,
-                  tone: supervisorHealth.caseSupervisorMismatchCount
-                    ? "warning"
-                    : "success",
-                },
-              ]}
-            />
-            {supervisorHealth.issues.length > 0 && (
-              <div className="divide-y divide-[var(--line)] text-xs">
-                {supervisorHealth.issues.slice(0, 8).map((issue, index) => (
-                  <div
-                    key={`${issue.type}-${issue.entityId}-${index}`}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2"
-                  >
-                    <span>{supervisorIssueLabel(issue.type)}</span>
-                    {issue.type.startsWith("CASE_") ||
-                    issue.type === "LEGACY_COLLABORATOR_ASSIGNMENT" ? (
-                      <Link
-                        className="font-mono text-[var(--forest)] underline"
-                        to={`/projects/${encodeURIComponent(issue.entityId)}`}
-                      >
-                        {issue.caseCode ?? issue.entityId}
-                      </Link>
-                    ) : (
-                      <Link
-                        className="font-mono text-[var(--forest)] underline"
-                        to={`/tracking/assignments?userId=${encodeURIComponent(issue.entityId)}`}
-                      >
-                        {issue.entityId}
-                      </Link>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       ) : activeTab === "managers" ? (
         <div className="space-y-4">
