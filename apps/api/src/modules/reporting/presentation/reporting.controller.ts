@@ -22,6 +22,7 @@ import {
 } from "../../../platform/security/stage.guard.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { ProvincialPeopleService } from "../application/provincial-people.service.js";
+import { TrackingWorklistService } from "../application/tracking-worklist.service.js";
 
 @ApiTags("Reporting (داشبوردهای گزارش‌گیری و نظارت مدیریتی)")
 @Controller("reporting")
@@ -42,7 +43,15 @@ export class ReportingController {
     @Optional()
     @Inject(ProvincialPeopleService)
     private readonly provincialPeople?: ProvincialPeopleService,
+    @Optional() @Inject(TrackingWorklistService)
+    private readonly trackingWorklist?: TrackingWorklistService,
   ) {}
+
+  @Get("tracking-worklist")
+  @RequireRoles("TRACKING_DIRECTOR")
+  getTrackingWorklist() {
+    return this.trackingWorklist!.list();
+  }
 
   @Get("provincial-coverage")
   @RequireRoles("PROVINCIAL_DIRECTOR")

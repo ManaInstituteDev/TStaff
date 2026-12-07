@@ -48,8 +48,9 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "allowed",
     );
     expect(routeAccess("TRACKING_DIRECTOR", "/admissions/applicant-1")).toBe(
-      "forbidden",
+      "allowed",
     );
+    expect(routeAccess("TRACKING_DIRECTOR", "/admissions/new")).toBe("forbidden");
   });
   it("supports scientific user, library, messaging, support and stage deep links", () => {
     expect(

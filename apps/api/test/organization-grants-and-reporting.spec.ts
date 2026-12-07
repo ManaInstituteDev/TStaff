@@ -14,6 +14,8 @@ import { User } from "../src/modules/identity/domain/user.entity.js";
 import type { AuditEvent } from "../src/modules/audit/domain/audit-event.entity.js";
 import { APPLICANT_REPOSITORY } from "../src/modules/applicants/application/applicants.service.js";
 import { Applicant } from "../src/modules/applicants/domain/applicant.entity.js";
+import { RESEARCH_REPOSITORY } from "../src/modules/research/application/research.service.js";
+import { ASSIGNMENT_REPOSITORY } from "../src/modules/assignments/application/assignments.service.js";
 
 const trackingId = "e0000000-0000-4000-8000-000000000001";
 const adminId = "e0000000-0000-4000-8000-000000000002";
@@ -114,6 +116,8 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       .useValue({ run: async <T>(op: () => Promise<T>) => op() })
       .overrideProvider(USER_REPOSITORY)
       .useValue({
+        findAllDirectoryUsers: async () => [...users.values()].map((user) => user.toJSON()),
+        getStudyEvaluationByUserId: async () => null,
         findById: async (id: string) => users.get(id) ?? null,
         findByPhoneNumber: async (p: string) =>
           [...users.values()].find((u) => u.phoneNumber === p) ?? null,
@@ -122,6 +126,10 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
           users.set(u.id, u);
         },
       })
+      .overrideProvider(RESEARCH_REPOSITORY)
+      .useValue({ findAll: async () => [] })
+      .overrideProvider(ASSIGNMENT_REPOSITORY)
+      .useValue({ listSupervisorsForUser: async () => [] })
       .overrideProvider(AUDIT_REPOSITORY)
       .useValue({
         save: async (ev: AuditEvent) => {
@@ -133,8 +141,8 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       })
       .overrideProvider(APPLICANT_REPOSITORY)
       .useValue({
-        findAll: async ({ createdById }: { createdById: string }) =>
-          applicants.filter((applicant) => applicant.createdById === createdById),
+        findAll: async ({ createdById }: { createdById?: string } = {}) =>
+          applicants.filter((applicant) => !createdById || applicant.createdById === createdById),
         findById: async (id: string) => applicants.find((applicant) => applicant.id === id) ?? null,
       })
       .overrideProvider(ORGANIZATION_REPOSITORY)
@@ -430,6 +438,19 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
       .set("x-user-stage", "INTERN")
       .set("x-user-role", "SCIENTIFIC_SUPERVISOR");
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it("exposes the network worklist only to the tracking director (FR-028, AT-11, AT-40)", async () => {
+    const get = (id: string, role: string) => request(app.getHttpServer())
+      .get("/reporting/tracking-worklist")
+      .set("x-user-id", id).set("x-user-stage", "INTERN").set("x-user-role", role);
+    const allowed = await get(trackingId, "TRACKING_DIRECTOR");
+    expect(allowed.status).toBe(HttpStatus.OK);
+    expect(allowed.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "applicant-0", kind: "applicant", provincialManager: "مدیر استان تهران" }),
+      expect.objectContaining({ id: "applicant-1", kind: "applicant" }),
+    ]));
+    expect((await get(provId, "PROVINCIAL_DIRECTOR")).status).toBe(HttpStatus.FORBIDDEN);
   });
 
   it("only exposes owned people and coverage to the provincial workspace (FR-026, AT-09, AT-15)", async () => {

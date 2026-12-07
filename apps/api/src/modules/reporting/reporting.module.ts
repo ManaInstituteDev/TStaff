@@ -11,13 +11,16 @@ import { AuditModule } from "../audit/audit.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { ResearchModule } from "../research/research.module.js";
 import { ProvincialPeopleService } from "./application/provincial-people.service.js";
+import { AssignmentsModule } from "../assignments/assignments.module.js";
+import { TrackingWorklistService } from "./application/tracking-worklist.service.js";
 
 @Module({
-  imports: [OrganizationModule, ApplicantsModule, AuditModule, IdentityModule, ResearchModule],
+  imports: [OrganizationModule, ApplicantsModule, AuditModule, IdentityModule, ResearchModule, AssignmentsModule],
   controllers: [ReportingController],
   providers: [
     ReportingService,
     ProvincialPeopleService,
+    TrackingWorklistService,
     {
       provide: REPORTING_REPOSITORY,
       useClass: PrismaReportingRepository,

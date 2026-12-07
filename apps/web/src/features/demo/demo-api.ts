@@ -1,4 +1,5 @@
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
+import { getDemoTrackingWorklist } from "./demo-tracking-worklist.js";
 import { AccountProfileDetailsSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
@@ -209,6 +210,8 @@ export async function requestDemo<T>(
     result = createDemoApplicant(ApplicantIntakeSchema.parse(body));
   } else if (method === "GET" && path === "/reporting/provincial-coverage") {
     result = getDemoProvincialCoverage();
+  } else if (method === "GET" && path === "/reporting/tracking-worklist") {
+    result = getDemoTrackingWorklist();
   } else if (method === "GET" && path === "/reporting/provincial-people") {
     result = getDemoProvincialPeople();
   } else if (method === "GET" && path === "/reporting/provincial-requests") {

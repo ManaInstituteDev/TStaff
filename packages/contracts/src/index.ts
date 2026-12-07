@@ -968,6 +968,18 @@ export type ProvincialDirectoryCase = {
   stages: { stageType: string; status: string }[];
 };
 
+export type TrackingWorklistPerson = {
+  id: string;
+  fullName: string | null;
+  phoneNumber: string;
+  kind: "account" | "applicant";
+  role: SystemRole | null;
+  scientificManager: string | null;
+  provincialManager: string | null;
+  pendingCount: number;
+  oldestPendingAt: string | null;
+};
+
 const provincialStageLabels: Record<string, string> = {
   SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
 };

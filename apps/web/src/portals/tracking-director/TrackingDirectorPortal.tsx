@@ -14,7 +14,7 @@ import type {
   AuditEventDto,
   GeneralDirectorSummary,
   SupervisorHealth,
-  TrackingDirectorBacklog,
+  TrackingWorklistPerson,
   WorkflowMetrics,
 } from "@tstaff/contracts";
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
@@ -38,6 +38,7 @@ import {
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
 import { ApplicantAllocationQueue } from "../../features/applicants/ApplicantAllocationQueue.js";
+import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
 
 interface TrackingDirectorPortalProps {
   onNotify: (
@@ -91,7 +92,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [managers, setManagers] = useState<ManagerRecord[]>([]);
   const [scopes, setScopes] = useState<ProvincialScopeRow[]>([]);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
-  const [backlog, setBacklog] = useState<TrackingDirectorBacklog | null>(null);
+  const [worklist, setWorklist] = useState<TrackingWorklistPerson[]>([]);
   const [metrics, setMetrics] = useState<WorkflowMetrics | null>(null);
   const [supervisorHealth, setSupervisorHealth] =
     useState<SupervisorHealth | null>(null);
@@ -122,20 +123,18 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
-        const [sumRes, backRes, wfRes, supervisorHealthRes] = await Promise.all(
+        const [sumRes, worklistRes, wfRes, supervisorHealthRes] = await Promise.all(
           [
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
-            apiClient.get<TrackingDirectorBacklog>(
-              "/reporting/tracking-director-backlog",
-            ),
+            apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"),
             apiClient.get<WorkflowMetrics>("/reporting/workflow-metrics"),
             apiClient.get<SupervisorHealth>("/reporting/supervisor-health"),
           ],
         );
         setSummary(sumRes);
-        setBacklog(backRes);
+        setWorklist(worklistRes);
         setMetrics(wfRes);
         setSupervisorHealth(supervisorHealthRes);
       } else if (activeTab === "managers") {
@@ -346,42 +345,28 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         </>
       ) : activeTab === "pipeline" &&
         summary &&
-        backlog &&
         metrics &&
         supervisorHealth ? (
         <div className="space-y-5">
-          <div className="atlas-grid">
-            <Card variant="default" title="صف پرونده‌های نیازمند پیگیری">
-              {backlog.backlogItems.length === 0 ? (
-                <p className="text-xs text-[#496479]">
-                  در حال حاضر گلوگاه بازبینی در شبکه وجود ندارد.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {backlog.backlogItems.map((item) => (
-                    <Link
-                      key={`${item.caseId}-${item.currentStage}`}
-                      to={`/projects/${encodeURIComponent(item.caseId)}`}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#B43A31]/25 bg-[#B43A31]/5 p-3 text-xs hover:border-[#B43A31]/60"
-                    >
-                      <div>
-                        <div className="font-bold text-[#162F48]">
-                          {item.caseCode} · {item.subject}
-                        </div>
-                        <div className="text-[#496479]">
-                          مرحله:{" "}
-                          {researchStageLabels[item.currentStage] ??
-                            item.currentStage}
-                        </div>
-                      </div>
-                      <Badge variant="danger" size="sm">
-                        {item.daysInCurrentStage} روز
-                      </Badge>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </Card>
+          <div className="scientific-dashboard">
+            <WorkQueue tracking rows={worklist
+              .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
+                const key = encodeURIComponent(id);
+                const isTrainee = role === "INTERN" || role === "APPRENTICE";
+                const assignmentPath = isTrainee ? `/tracking/assignments?userId=${key}` : undefined;
+                return {
+                  to: kind === "applicant" ? `/admissions/${key}`
+                    : isTrainee ? `/projects?researcherId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
+                  name: fullName || phoneNumber,
+                  phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
+                  count: pendingCount, date: oldestPendingAt,
+                  managers: { scientific: scientificManager, provincial: provincialManager },
+                  assignmentPath,
+                };
+              })
+              .sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
+                || (left.date ?? "9999").localeCompare(right.date ?? "9999")
+                || left.name.localeCompare(right.name, "fa"))} />
             <Card variant="default" title="توزیع مراحل پژوهش">
               <CountBars
                 items={Object.entries(summary.casesByStage).map(

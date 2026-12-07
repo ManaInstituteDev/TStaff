@@ -224,12 +224,18 @@ describe("Demo Mode Store & Contract Parity", () => {
     });
     const nationwideBank = await requestDemo<ResourceBankPage>("/resource-bank");
     expect(nationwideBank.items.length).toBeGreaterThanOrEqual(2);
+    const worklist = await requestDemo<unknown[]>("/reporting/tracking-worklist");
+    expect(worklist).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fullName: "سارا کریمی", scientificManager: "دکتر مریم موسوی", provincialManager: "دکتر علی رضایی", pendingCount: 1 }),
+      expect.objectContaining({ fullName: "هستی مرادی", kind: "applicant", scientificManager: null, pendingCount: 1 }),
+    ]));
 
     await requestDemo("/demo/login", {
       method: "POST",
       body: JSON.stringify({ personaId: "provincial-director" }),
     });
     const scopedBank = await requestDemo<ResourceBankPage>("/resource-bank");
+    await expect(requestDemo("/reporting/tracking-worklist")).rejects.toThrow();
     expect(scopedBank.items.length).toBeGreaterThanOrEqual(1);
     expect(scopedBank.items.length).toBeLessThanOrEqual(nationwideBank.items.length);
   });

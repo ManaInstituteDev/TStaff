@@ -130,6 +130,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const isProvincial = currentUser?.role === "PROVINCIAL_DIRECTOR";
+  const isTracking = currentUser?.role === "TRACKING_DIRECTOR";
   const applicantId = isProvincial ? query.get("applicantId") : null;
   const context = applicantId
     ? `?applicantId=${encodeURIComponent(applicantId)}`
@@ -154,7 +155,8 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const canReview = canManage && selectedCase?.canReview === true;
   const parentPath = isProvincial
     ? applicantId ? `/admissions/people/${encodeURIComponent(applicantId)}` : "/admissions?tab=researchers"
-    : researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/projects";
+    : isTracking ? (caseId && researcherId ? `/projects${context}` : "/tracking/pipeline")
+      : researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/projects";
 
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeReason, setChangeReason] = useState("");
@@ -367,7 +369,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
       <div className="research-detail space-y-3">
         <PageHeader
           breadcrumbs={[
-            ...(isProvincial
+            ...(isTracking
+              ? [{ label: "کارتابل مدیریت", to: "/tracking/pipeline" }]
+              : isProvincial
               ? [{ label: "پروفایل پژوهشگر", to: parentPath }]
               : researcherId
               ? [
@@ -503,7 +507,9 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         <PageHeader
           title={selectedCase.title}
           breadcrumbs={[
-            ...(isProvincial
+            ...(isTracking
+              ? [{ label: "کارتابل مدیریت", to: "/tracking/pipeline" }]
+              : isProvincial
               ? [{ label: "پروفایل پژوهشگر", to: parentPath }]
               : researcherId
               ? [
@@ -514,7 +520,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
             { label: projectBreadcrumb(selectedCase.code) },
           ]}
           backTo={{
-            label: researcherId
+            label: isTracking ? "بازگشت به فهرست" : researcherId
               ? "بازگشت به پروفایل پژوهشگر"
               : "بازگشت به پژوهش‌ها",
             to: parentPath,

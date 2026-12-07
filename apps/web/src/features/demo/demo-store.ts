@@ -499,7 +499,7 @@ export function getDemoSupervisorScenarios() {
 export function getDemoApplicants(): ApplicantItem[] {
   const state = readDemoState();
   const user = requireDemoSession(state);
-  if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(user.role)) {
+  if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)) {
     throw new Error("فهرست پذیرش در دسترس این نقش نیست.");
   }
   return state.applicants
@@ -628,6 +628,9 @@ function accessibleDemoCase(state: DemoState, caseId: string) {
 export function getDemoResearchCases(researcherId?: string | null) {
   const state = readDemoState();
   const user = requireDemoSession(state);
+  if (user.role === "TRACKING_DIRECTOR") {
+    return state.researchCases.filter((item) => !researcherId || item.researcherId === researcherId);
+  }
   if (user.role === "INTERN" || user.role === "APPRENTICE") {
     return state.researchCases.filter((rc) => rc.researcherId === user.id && (!researcherId || researcherId === user.id));
   }

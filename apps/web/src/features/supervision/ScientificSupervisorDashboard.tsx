@@ -13,11 +13,25 @@ import {
 } from "./scientific-dashboard.js";
 import "./scientific-dashboard.css";
 
-function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { action?: ReactNode }) {
+type WorkQueueRow = ScientificDashboardData["rows"][number] & {
+  managers?: { scientific: string | null; provincial: string | null };
+  assignmentPath?: string;
+};
+
+export function WorkQueue({ rows, action, tracking = false }: {
+  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const requestedPage = Number(searchParams.get("queuePage") ?? 1);
-  const pagination = paginateDashboardRows(rows, requestedPage);
+  const query = tracking ? searchParams.get("q") ?? "" : "";
+  const pendingOnly = tracking && searchParams.get("pending") === "1";
+  const filtered = rows.filter((row) =>
+    (!pendingOnly || row.count > 0) &&
+    [row.name, row.phoneNumber, row.group, row.managers?.scientific, row.managers?.provincial]
+      .join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const pagination = paginateDashboardRows(filtered, requestedPage);
   const returnTo = `${location.pathname}${location.search}`;
 
   useEffect(() => {
@@ -36,6 +50,16 @@ function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { a
     setSearchParams(next);
   };
 
+  const changeFilter = (value: string, pending: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    if (pending) next.set("pending", "1");
+    else next.delete("pending");
+    next.delete("queuePage");
+    setSearchParams(next, { replace: true });
+  };
+
   const pages = Array.from(
     { length: pagination.totalPages },
     (_, index) => index + 1,
@@ -48,11 +72,28 @@ function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { a
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2>کارتابل مدیریت</h2>
-          <p>افراد نیازمند اقدام</p>
+          <p>{tracking ? "افراد و پرونده‌های پذیرش شبکه" : "افراد نیازمند اقدام"}</p>
         </div>
         {action}
       </header>
-      {rows.length ? (
+      {tracking && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input type="search" aria-label="جست‌وجوی کارتابل" placeholder="نام، شماره همراه یا نام مدیر"
+            className="min-w-40 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"
+            value={query} onChange={(event) => changeFilter(event.target.value, pendingOnly)} />
+          {[
+            { pending: false, label: "همهٔ افراد", count: rows.length },
+            { pending: true, label: "نیازمند اقدام", count: rows.filter(({ count }) => count > 0).length },
+          ].map(({ pending, label, count }) => (
+            <button type="button" key={label} aria-pressed={pendingOnly === pending}
+              className={`rounded-xl border border-[var(--line)] px-3 py-2 text-xs font-semibold ${pendingOnly === pending ? "bg-[var(--forest)] text-white" : ""}`}
+              onClick={() => changeFilter(query, pending)}>
+              {label} ({dashboardNumber.format(count)})
+            </button>
+          ))}
+        </div>
+      )}
+      {filtered.length ? (
         <div
           className="overflow-x-auto overscroll-x-contain"
           role="region"
@@ -64,6 +105,7 @@ function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { a
               <tr>
                 <th scope="col">عضو</th>
                 <th scope="col">سمت</th>
+                {tracking && <th scope="col">مدیر علمی و مدیر استانی</th>}
                 <th scope="col">اقدام‌های مورد نیاز</th>
                 <th scope="col">تاریخ پیگیری</th>
               </tr>
@@ -87,6 +129,13 @@ function WorkQueue({ rows, action }: Pick<ScientificDashboardData, "rows"> & { a
                       </Link>
                     </th>
                     <td>{row.group}</td>
+                    {tracking && (
+                      <td className="min-w-40">
+                        <div>علمی · {row.managers?.scientific ?? "تعیین نشده"}</div>
+                        <div>استانی · {row.managers?.provincial ?? "تعیین نشده"}</div>
+                        {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                      </td>
+                    )}
                     <td>
                       <span className="scientific-dashboard__count">
                         {dashboardNumber.format(row.count)}
