@@ -155,7 +155,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const canReview = canManage && selectedCase?.canReview === true;
   const parentPath = isProvincial
     ? applicantId ? `/admissions/people/${encodeURIComponent(applicantId)}` : "/admissions?tab=researchers"
-    : isTracking ? (caseId && researcherId ? `/projects${context}` : "/tracking/pipeline")
+    : isTracking ? (researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/tracking/users")
       : researcherId ? `/supervision/users/${encodeURIComponent(researcherId)}` : "/projects";
 
   const [changeOpen, setChangeOpen] = useState(false);
