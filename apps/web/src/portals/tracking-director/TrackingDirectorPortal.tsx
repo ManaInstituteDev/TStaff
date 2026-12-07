@@ -112,6 +112,9 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   );
   const [suspendReason, setSuspendReason] = useState("");
 
+  const executive = currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const managerGroup = query.get("group") === "scientific" ? "scientific" : "provincial";
+  const managerRole = managerGroup === "scientific" ? "SCIENTIFIC_SUPERVISOR" : "PROVINCIAL_DIRECTOR";
   const searchTerm = query.get("q") ?? "";
 
   const loadTabData = useCallback(async (background = false) => {
@@ -204,6 +207,12 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       setNewMgrPhone("");
       setNewMgrPassword("");
       setNewMgrProvinceId("");
+      if (executive) {
+        const next = new URLSearchParams(query);
+        next.set("group", newMgrRole === "SCIENTIFIC_SUPERVISOR" ? "scientific" : "provincial");
+        next.delete("q");
+        navigate({ search: next.toString() }, { replace: true });
+      }
       await loadTabData();
     } catch (err) {
       onNotify(
@@ -294,6 +303,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   };
 
   const filteredManagers = managers.filter((m) => {
+    if (executive && m.role !== managerRole) return false;
     const q = searchTerm.trim().toLowerCase();
     return (
       !q ||
@@ -302,10 +312,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         .includes(q)
     );
   });
-
-  if (currentUser?.role === "EXECUTIVE_DIRECTOR") {
-    filteredManagers.sort((left, right) => Number(right.role === "PROVINCIAL_DIRECTOR") - Number(left.role === "PROVINCIAL_DIRECTOR"));
-  }
 
   const peopleQueue = activeTab === "pipeline" ? (
     <WorkQueue tracking rows={worklist
@@ -340,7 +346,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                 variant="primary"
                 size="sm"
                 icon={<UserPlus className="h-3.5 w-3.5" />}
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={() => {
+                  if (executive) setNewMgrRole(managerRole);
+                  setIsCreateModalOpen(true);
+                }}
               >
                 تعریف مدیر جدید
               </Button>
@@ -381,6 +390,21 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         </div>
       ) : activeTab === "managers" ? (
         <div className="space-y-4">
+          {executive && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="گروه مدیران">
+              {(["provincial", "scientific"] as const).map((group) => (
+                <Button key={group} aria-pressed={managerGroup === group}
+                  variant={managerGroup === group ? "primary" : "secondary"}
+                  onClick={() => {
+                    const next = new URLSearchParams(query);
+                    next.set("group", group);
+                    navigate({ search: next.toString() });
+                  }}>
+                  {group === "provincial" ? "استان" : "علمی"}
+                </Button>
+              ))}
+            </div>
+          )}
           <Card variant="default" padding="sm">
             <div className="relative">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
@@ -627,8 +651,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
               >
                 <option value="SCIENTIFIC_SUPERVISOR">مدیر علمی</option>
                 <option value="PROVINCIAL_DIRECTOR">مدیر استانی</option>
-                <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
-                <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                {!executive && <>
+                  <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
+                  <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                </>}
               </select>
             </label>
             {newMgrRole === "PROVINCIAL_DIRECTOR" && (

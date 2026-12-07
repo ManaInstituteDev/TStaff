@@ -108,6 +108,13 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     }
   });
 
+  it("shows a single users workspace and opens the executive dashboard first (FR-048, AT-40)", () => {
+    expect(getNavigation("EXECUTIVE_DIRECTOR").map(({ label }) => label)).toEqual([
+      "داشبورد", "بانک سناریو", "مدیران", "انتساب‌ها", "مسئله‌پژوهی‌ها", "کاربران",
+      "کتابخانه", "بانک منابع", "گفت‌وگو",
+    ]);
+  });
+
   it("reserves executive approval for the executive role (D-11, FR-040, AT-16)", () => {
     expect(routeAccess("TRACKING_DIRECTOR", "/supervision/reviews")).toBe("allowed");
     expect(routeAccess("EXECUTIVE_DIRECTOR", "/supervision/reviews")).toBe("allowed");

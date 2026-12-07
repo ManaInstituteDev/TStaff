@@ -64,7 +64,7 @@ export function ExecutiveScenarioQueue({ onNotify }: {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="سناریوها" />
+      <PageHeader title="بانک سناریو" />
       <div className="flex flex-wrap gap-2" aria-label="نمای سناریو">
         <Button variant={view === "pending" ? "primary" : "secondary"} disabled={busy}
           onClick={() => { setSelection(undefined); setReason(""); setView("pending"); }}>در انتظار تأیید اجرایی</Button>
