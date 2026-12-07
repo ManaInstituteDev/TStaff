@@ -15,18 +15,15 @@ import type {
   GeneralDirectorSummary,
   SupervisorHealth,
   TrackingWorklistPerson,
-  WorkflowMetrics,
 } from "@tstaff/contracts";
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
-import { researchStageLabels } from "../../shared/research-stage-labels.js";
 import { supervisorIssueLabel } from "../../shared/supervisor-health.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { CountBars } from "../../shared/ui/CountBars.js";
 import { Input } from "../../shared/ui/Input.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
@@ -96,7 +93,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [scopes, setScopes] = useState<ProvincialScopeRow[]>([]);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
   const [worklist, setWorklist] = useState<TrackingWorklistPerson[]>([]);
-  const [metrics, setMetrics] = useState<WorkflowMetrics | null>(null);
   const [supervisorHealth, setSupervisorHealth] =
     useState<SupervisorHealth | null>(null);
   const [auditEvents, setAuditEvents] = useState<AuditEventDto[]>([]);
@@ -126,19 +122,17 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
-        const [sumRes, worklistRes, wfRes, supervisorHealthRes] = await Promise.all(
+        const [sumRes, worklistRes, supervisorHealthRes] = await Promise.all(
           [
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
             apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"),
-            apiClient.get<WorkflowMetrics>("/reporting/workflow-metrics"),
             apiClient.get<SupervisorHealth>("/reporting/supervisor-health"),
           ],
         );
         setSummary(sumRes);
         setWorklist(worklistRes);
-        setMetrics(wfRes);
         setSupervisorHealth(supervisorHealthRes);
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
@@ -371,22 +365,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         <SupervisorPeopleView onNotify={onNotify} tracking />
       ) : activeTab === "pipeline" &&
         summary &&
-        metrics &&
         supervisorHealth ? (
         <div className="space-y-5">
           <div className="scientific-dashboard">
             {peopleQueue}
-            <Card variant="default" title="توزیع مراحل پژوهش">
-              <CountBars
-                items={Object.entries(summary.casesByStage).map(
-                  ([stage, value]) => ({
-                    label: researchStageLabels[stage] ?? stage,
-                    value,
-                    detail: `بازگشت مرحله ${(metrics.rollbackFrequencyByStage[stage] ?? 0).toLocaleString("fa-IR")}`,
-                  }),
-                )}
-              />
-            </Card>
           </div>
 
           <div id="allocation-queue" className="space-y-2">
