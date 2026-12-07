@@ -18,8 +18,8 @@ type WorkQueueRow = ScientificDashboardData["rows"][number] & {
   assignmentPath?: string;
 };
 
-export function WorkQueue({ rows, action, tracking = false }: {
-  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean;
+export function WorkQueue({ rows, action, tracking = false, description }: {
+  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean; description?: string | undefined;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -72,7 +72,7 @@ export function WorkQueue({ rows, action, tracking = false }: {
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2>کارتابل مدیریت</h2>
-          <p>{tracking ? "افراد و پرونده‌های پذیرش شبکه" : "افراد نیازمند اقدام"}</p>
+          <p>{description ?? (tracking ? "افراد و پرونده‌های پذیرش شبکه" : "افراد نیازمند اقدام")}</p>
         </div>
         {action}
       </header>

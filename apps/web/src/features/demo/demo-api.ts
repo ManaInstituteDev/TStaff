@@ -214,6 +214,8 @@ export async function requestDemo<T>(
     result = getDemoProvincialCoverage();
   } else if (method === "GET" && path === "/reporting/tracking-worklist") {
     result = getDemoTrackingWorklist();
+  } else if (method === "GET" && path === "/reporting/executive-overdue-worklist") {
+    result = getDemoTrackingWorklist(Date.now());
   } else if (method === "GET" && path === "/reporting/provincial-people") {
     result = getDemoProvincialPeople();
   } else if (method === "GET" && path === "/reporting/provincial-requests") {

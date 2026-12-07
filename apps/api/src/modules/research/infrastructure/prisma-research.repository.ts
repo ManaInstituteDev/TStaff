@@ -111,6 +111,7 @@ export class PrismaResearchRepository implements ResearchRepositoryPort {
           update: {
             status: stage.status as any,
             version: stage.version,
+            updatedAt: new Date(stage.toJSON().updatedAt),
           },
         });
       }

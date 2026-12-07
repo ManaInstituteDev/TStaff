@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { provincialStageFollowUps, type TrackingWorklistPerson } from "@tstaff/contracts";
+import { provincialStageFollowUps, summarizePendingWork, type TrackingWorklistPerson } from "@tstaff/contracts";
 import { ApplicantsService } from "../../applicants/application/applicants.service.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { IdentityService } from "../../identity/application/identity.service.js";
@@ -18,7 +18,7 @@ export class TrackingWorklistService {
     @Inject(ChangeRequestsService) private readonly changeRequests: ChangeRequestsService,
   ) {}
 
-  async list(): Promise<TrackingWorklistPerson[]> {
+  async list(overdueAsOf?: number): Promise<TrackingWorklistPerson[]> {
     const [users, applicants, cases] = await Promise.all([
       this.identity.getDirectoryUsers(), this.applicants.list(), this.research.listCases(),
     ]);
@@ -44,7 +44,7 @@ export class TrackingWorklistService {
         Promise.all(owned.map((item) => this.changeRequests.list(item.id, id))),
       ]);
       const pending = [
-        ...owned.flatMap((item) => provincialStageFollowUps(item.toJSON()).map(({ createdAt }) => createdAt)),
+        ...owned.flatMap((item) => provincialStageFollowUps(item.toJSON()).filter(({ status }) => overdueAsOf === undefined || status === "SUBMITTED").map(({ createdAt }) => createdAt)),
         ...reopenRequests.flat().filter(({ status }) => status === "PENDING").map(({ createdAt }) => createdAt),
         ...(evaluation?.status === "PENDING" ? [evaluation.createdAt.toISOString()] : []),
       ];
@@ -52,8 +52,7 @@ export class TrackingWorklistService {
         ...base,
         scientificManager: supervisors.find(({ isPrimary }) => isPrimary)?.supervisorName ?? null,
         provincialManager: provincial?.managerName ?? null,
-        pendingCount: pending.length,
-        oldestPendingAt: pending.sort()[0] ?? null,
+        ...summarizePendingWork(pending, overdueAsOf),
         cases: owned.map((item) => {
           const { id, code, title, status, stages } = item.toJSON();
           return { id, code, title, status, stages: stages.map(({ stageType, status }) => ({ stageType, status })) };
@@ -61,15 +60,14 @@ export class TrackingWorklistService {
       };
     }));
     return [...accounts, ...applicants.filter(({ status }) => status !== "APPROVED").map((applicant) => {
-      const { id, fullName, phoneNumber, status, initialSupervisorId, createdById, createdAt } = applicant;
+      const { id, fullName, phoneNumber, status, initialSupervisorId, createdById, createdAt, updatedAt } = applicant;
       const pending = ["PENDING", "IN_REVIEW", "REOPEN_REQUESTED", "APPROVED_PENDING_ASSIGNMENT"].includes(status);
       return {
         id, fullName, phoneNumber, kind: "applicant" as const, role: null,
         scientificManager: names.get(initialSupervisorId ?? "") ?? null,
         provincialManager: names.get(createdById ?? "") ?? null,
-        pendingCount: Number(pending),
-        oldestPendingAt: pending ? createdAt.toISOString() : null,
+        ...summarizePendingWork(pending ? [(overdueAsOf === undefined ? createdAt : updatedAt).toISOString()] : [], overdueAsOf),
       };
-    })];
+    })].filter((row) => overdueAsOf === undefined || row.pendingCount > 0);
   }
 }

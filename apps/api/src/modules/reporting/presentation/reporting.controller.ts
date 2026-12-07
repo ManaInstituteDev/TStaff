@@ -53,6 +53,12 @@ export class ReportingController {
     return this.trackingWorklist!.list();
   }
 
+  @Get("executive-overdue-worklist")
+  @RequireRoles("EXECUTIVE_DIRECTOR")
+  getExecutiveOverdueWorklist() {
+    return this.trackingWorklist!.list(Date.now());
+  }
+
   @Get("provincial-coverage")
   @RequireRoles("PROVINCIAL_DIRECTOR")
   getProvincialCoverage(@Req() request: { user: { id: string } }) {

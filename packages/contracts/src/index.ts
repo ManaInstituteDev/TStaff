@@ -1001,6 +1001,12 @@ export type TrackingWorklistPerson = {
   cases?: ProvincialDirectoryCase[];
 };
 
+export function summarizePendingWork(dates: readonly string[], overdueAsOf?: number) {
+  const cutoff = overdueAsOf === undefined ? undefined : overdueAsOf - 72 * 60 * 60 * 1000;
+  const pending = dates.filter((date) => cutoff === undefined || Date.parse(date) <= cutoff);
+  return { pendingCount: pending.length, oldestPendingAt: pending.sort()[0] || null };
+}
+
 const provincialStageLabels: Record<string, string> = {
   SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
 };

@@ -127,7 +127,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
-            apiClient.get<TrackingWorklistPerson[]>("/reporting/tracking-worklist"),
+            apiClient.get<TrackingWorklistPerson[]>(executive ? "/reporting/executive-overdue-worklist" : "/reporting/tracking-worklist"),
           ],
         );
         setSummary(sumRes);
@@ -159,7 +159,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     } finally {
       if (!background) setLoading(false);
     }
-  }, [activeTab, searchTerm]);
+  }, [activeTab, executive, searchTerm]);
 
   useAutoRefresh(() => loadTabData(true), !loading && !busy && !isCreateModalOpen && !suspendTarget);
 
@@ -314,7 +314,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   });
 
   const peopleQueue = activeTab === "pipeline" ? (
-    <WorkQueue tracking rows={worklist
+    <WorkQueue tracking description={executive ? "کارهای باز مدیران علمی و پیگیری پس از سه روز" : undefined} rows={worklist
       .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
         const key = encodeURIComponent(id);
         const isTrainee = role === "INTERN" || role === "APPRENTICE";
@@ -362,7 +362,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
       ) : error ? (
         <>
-          {activeTab === "pipeline" && (
+          {activeTab === "pipeline" && !executive && (
             <div id="allocation-queue">
               <ApplicantAllocationQueue onNotify={onNotify} />
             </div>
@@ -379,7 +379,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
           </div>
 
           <div id="allocation-queue" className="space-y-2">
-            <ApplicantAllocationQueue onNotify={onNotify} />
+            {!executive && <ApplicantAllocationQueue onNotify={onNotify} />}
             <p className="text-xs text-[var(--muted)]">
               {summary.totalUsers.toLocaleString("fa-IR")} کاربر و{" "}
               {summary.totalApplicants.toLocaleString("fa-IR")} پروندهٔ پذیرش در
