@@ -12,7 +12,7 @@ export class OrganizationController {
   @Get("provinces") provinces() { return this.organization.provinces(); }
   @Get("scopes") @RequireRoles("TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR")
   scopes(@Req() request: any) {
-    return this.organization.scopes(this.roles(request).includes("TRACKING_DIRECTOR") ? undefined : request.user.id);
+    return this.organization.scopes(this.roles(request).some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR") ? undefined : request.user.id);
   }
   @Post("provincial-scopes") @RequireRoles("TRACKING_DIRECTOR")
   async assignProvince(@Body() body: unknown, @Req() request: any) {

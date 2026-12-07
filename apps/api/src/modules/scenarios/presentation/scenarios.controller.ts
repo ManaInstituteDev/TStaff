@@ -23,6 +23,8 @@ import {
   UpdateScenarioDtoSchema,
   SubmitScenarioDtoSchema,
   ReviewScenarioDtoSchema,
+  ApproveScenarioExecutiveDtoSchema,
+  ScenarioBankQuerySchema,
 } from "@tstaff/contracts";
 import { ScenariosService } from "../application/scenarios.service.js";
 import {
@@ -83,7 +85,29 @@ export class ScenariosController {
   @Get("scientific-supervisors/me/scenarios")
   @RequireRoles("SCIENTIFIC_SUPERVISOR")
   async getPendingScenarios(@Req() request: any) {
-    return this.scenariosService.getPendingForSupervisor(request.user.id);
+    return this.scenariosService.getPendingForSupervisor(request.user.id, request.user.roles ?? [request.user.role]);
+  }
+
+  @Get("executive/scenarios/pending")
+  @RequireRoles("EXECUTIVE_DIRECTOR")
+  async getExecutiveQueue() {
+    return this.scenariosService.getExecutiveQueue();
+  }
+
+  @Get("executive/scenarios/bank")
+  @RequireRoles("EXECUTIVE_DIRECTOR")
+  async getExecutiveBank(@Query() query: unknown) {
+    return (await this.scenariosService.getInternalBank(ScenarioBankQuerySchema.parse(query)))
+      .map((scenario) => scenario.toJSON());
+  }
+
+  @Post("scenarios/:id/executive-approval")
+  @RequireRoles("EXECUTIVE_DIRECTOR")
+  @HttpCode(HttpStatus.OK)
+  async approveExecutive(@Param("id") id: string, @Req() request: any, @Body() body: unknown) {
+    const dto = ApproveScenarioExecutiveDtoSchema.parse(body);
+    const roles = request.user.roles ?? [request.user.role];
+    return (await this.scenariosService.approveExecutive(id, request.user.id, dto, roles)).toJSON();
   }
 
   @Get("scenarios/:id/file")
@@ -172,11 +196,11 @@ export class ScenariosController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      "داوری علمی سناریو و انتشار در بانک داخلی (FR-040, AT-16 - مسدود در صورت وضعیت REVIEW_REQUIRED در پیش‌نیازها D-05, AT-33)",
+      "داوری علمی سناریو پیش از تأیید اجرایی (D-11, FR-040, AT-16)",
   })
   @ApiResponse({
     status: 200,
-    description: "سناریو تأیید و وارد بانک داخلی سناریوها شد",
+    description: "تصمیم علمی ثبت شد و سناریوی تأییدشده به کارتابل اجرایی رفت",
   })
   @ApiResponse({
     status: 409,
@@ -192,6 +216,7 @@ export class ScenariosController {
       id,
       request.user.id,
       validated,
+      request.user.roles ?? [request.user.role],
     );
     return updated.toJSON();
   }

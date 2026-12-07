@@ -23,7 +23,7 @@ export function getDemoResourceBankPage(
 ): ResourceBankPage {
   const state = readDemoState();
   const user = requireDemoSession(state);
-  if (!["TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR"].includes(user.role)) {
+  if (!["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "PROVINCIAL_DIRECTOR"].includes(user.role)) {
     throw new Error("دسترسی به بانک منابع مجاز نیست.");
   }
   const activeScopes = state.scopes
@@ -32,7 +32,7 @@ export function getDemoResourceBankPage(
   const needle = (q ?? "").trim().toLowerCase();
   const visible = state.resourceBank.filter((item) => {
     const scopeAllowed =
-      user.role === "TRACKING_DIRECTOR" ||
+      ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(user.role) ||
       (item.provinceId && activeScopes.includes(item.provinceId)) ||
       item.referrals.some(
         (r) => r.recipientId === user.id && r.status !== "REVOKED",
@@ -63,7 +63,7 @@ export function getDemoResourceBankItem(id: string): ResourceBankItem {
 export function getDemoOrganizationScopes() {
   const state = readDemoState();
   const user = requireDemoSession(state);
-  if (user.role === "TRACKING_DIRECTOR")
+  if (["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(user.role))
     return state.scopes.filter((s) => !s.revokedAt);
   return state.scopes.filter((s) => s.managerId === user.id && !s.revokedAt);
 }
@@ -168,6 +168,8 @@ export function getDemoConversationContacts() {
   return state.users
     .filter((user) => canDemoUsersChat(state, me, user)
       && (me.role === "APPRENTICE" || me.role === "INTERN" || user.role === "SUPPORT_DIRECTOR" || me.role === "PROVINCIAL_DIRECTOR" || user.role === "PROVINCIAL_DIRECTOR"
+        || (me.role === "EXECUTIVE_DIRECTOR" && user.role === "TRACKING_DIRECTOR")
+        || (me.role === "TRACKING_DIRECTOR" && user.role === "EXECUTIVE_DIRECTOR")
         || DEMO_CONTACTS.some(({ id }) => id === user.id)))
     .map(({ id, fullName, phoneNumber, role, stage }) => ({ id, fullName, phoneNumber, role, stage }));
 }
@@ -175,7 +177,7 @@ export function getDemoConversationContacts() {
 export function getDemoProvincialManagerAssignment(userId: string) {
   const state = readDemoState();
   const current = requireDemoSession(state);
-  if (current.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+  if (!["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(current.role)) throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
   const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
   if (!trainee) throw new Error("کارآموز یا کارورز پیدا نشد.");
   const assignment = state.provincialManagerAssignments[userId];
@@ -194,7 +196,7 @@ export function getDemoProvincialManagerAssignment(userId: string) {
 export function getDemoEligibleProvincialManagers(userId: string) {
   const state = readDemoState();
   const current = requireDemoSession(state);
-  if (current.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+  if (!["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(current.role)) throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
   const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
   if (!trainee?.provinceId) throw new Error("استان کاربر مشخص نیست.");
   const scopedIds = new Set(state.scopes.filter(({ provinceId, revokedAt }) => provinceId === trainee.provinceId && !revokedAt).map(({ managerId }) => managerId));
@@ -206,7 +208,7 @@ export function getDemoEligibleProvincialManagers(userId: string) {
 export function assignDemoProvincialManager(userId: string, managerId: string) {
   return updateDemoState((state) => {
     const actor = requireDemoSession(state);
-    if (actor.role !== "TRACKING_DIRECTOR") throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
+    if (!["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(actor.role)) throw new Error("تغییر انتساب فقط برای مدیر پیگیری مجاز است.");
     const trainee = state.users.find(({ id, role }) => id === userId && (role === "APPRENTICE" || role === "INTERN"));
     const eligible = trainee && getEligibleProvincialManagersFromState(state, trainee.provinceId);
     if (!trainee || !eligible?.some(({ id }) => id === managerId)) throw new Error("مدیر استانی برای استان کاربر مجاز نیست.");
@@ -308,7 +310,7 @@ export function getDemoProvincialMetrics(provinceId?: string | null) {
     ...(provinceId ? { provinceId } : {}),
     totalApplicants: apps.length,
     applicantsByStatus: Object.fromEntries(
-      ["PENDING", "IN_REVIEW", "APPROVED", "REJECTED", "REOPEN_REQUESTED"].map(
+      ["PENDING", "IN_REVIEW", "APPROVED_PENDING_ASSIGNMENT", "APPROVED", "REJECTED", "REOPEN_REQUESTED"].map(
         (status) => [
           status,
           apps.filter((applicant) => applicant.status === status).length,
@@ -317,7 +319,7 @@ export function getDemoProvincialMetrics(provinceId?: string | null) {
     ),
     pendingSupervisorAllocation: apps.filter(
       (applicant) =>
-        applicant.status === "PENDING" && !applicant.initialSupervisorId,
+        applicant.status === "APPROVED_PENDING_ASSIGNMENT" && !applicant.initialSupervisorId,
     ).length,
     approvedApplicants: apps.filter((a) => a.status === "APPROVED").length,
     totalApprentices: users.filter((u) => u.role === "APPRENTICE").length,
@@ -420,14 +422,14 @@ export function getDemoArchiveJobs() {
 function allocationState() {
   const state = readDemoState();
   const actor = requireDemoSession(state);
-  if (!["TRACKING_DIRECTOR", "SYSTEM_ADMIN"].includes(actor.role))
+  if (!["TRACKING_DIRECTOR", "SYSTEM_ADMIN", "EXECUTIVE_DIRECTOR"].includes(actor.role))
     throw new Error("دسترسی به انتساب مجاز نیست.");
   return state;
 }
 
 export function demoAllocationQueue() {
   return allocationState()
-    .applicants.filter((a) => a.status === "PENDING" && !a.initialSupervisorId)
+    .applicants.filter((a) => a.status === "APPROVED_PENDING_ASSIGNMENT" && !a.initialSupervisorId)
     .map((a) => ({
       ...a,
       waitingDays: a.createdAt
@@ -451,17 +453,32 @@ export function assignDemoSupervisor(id: string, supervisorId: string) {
     )
   )
     throw new Error("این تخصیص امکان‌پذیر نیست.");
-  return updateDemoState((current) => ({
-    state: {
-      ...current,
-      applicants: current.applicants.map((a) =>
-        a.id === id ? { ...a, initialSupervisorId: supervisorId,
-          ...(a.age === null ? { status: "IN_REVIEW" as const, submittedForReviewAt: new Date().toISOString() } : {}),
-        } : a,
-      ),
-    },
-    result: {},
-  }));
+  return updateDemoState((current) => {
+    const applicant = current.applicants.find((item) => item.id === id && item.status === "APPROVED_PENDING_ASSIGNMENT");
+    if (!applicant || current.users.some((user) => user.phoneNumber === applicant.phoneNumber)) {
+      throw new Error("این پرونده برای ساخت حساب در دسترس نیست.");
+    }
+    const now = new Date().toISOString();
+    const user = {
+      id: crypto.randomUUID(), phoneNumber: applicant.phoneNumber, fullName: applicant.fullName,
+      role: "APPRENTICE" as const, roles: ["APPRENTICE" as const], stage: "APPRENTICE" as const,
+      isSuspended: false, provinceId: applicant.provinceId,
+    };
+    const assigned = { ...applicant, status: "APPROVED" as const, initialSupervisorId: supervisorId, updatedAt: now };
+    const managerId = current.users.find((item) => item.id === applicant.createdById && item.role === "PROVINCIAL_DIRECTOR")?.id;
+    return {
+      state: {
+        ...current, users: [...current.users, user],
+        applicants: current.applicants.map((item) => item.id === id ? assigned : item),
+        studyDocumentIdsByUser: { ...current.studyDocumentIdsByUser, [user.id]: applicant.studyDocumentIds ?? [] },
+        provincialManagerAssignments: managerId ? {
+          ...current.provincialManagerAssignments,
+          [user.id]: { managerId, assignedById: managerId, assignedAt: now },
+        } : current.provincialManagerAssignments,
+      },
+      result: assigned,
+    };
+  });
 }
 
 export function demoSupervisorHealth() {

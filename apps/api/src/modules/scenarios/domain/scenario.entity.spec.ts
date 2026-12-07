@@ -76,9 +76,9 @@ describe("Scenario Entity (Pure Domain)", () => {
     });
 
     const underReview = scenario.submitForReview(1);
-    const approved = underReview.approveInternal(2);
+    const approved = underReview.approveScientifically(2).approveInternal(3);
     expect(approved.status).toBe("APPROVED_INTERNAL");
-    expect(approved.version).toBe(3);
+    expect(approved.version).toBe(4);
   });
 
   it("prevents direct update of APPROVED_INTERNAL scenario", () => {
@@ -91,8 +91,8 @@ describe("Scenario Entity (Pure Domain)", () => {
     });
 
     const underReview = scenario.submitForReview(1);
-    const approved = underReview.approveInternal(2);
-    expect(() => approved.update({ title: "تغییر غیرمجاز" }, 3)).toThrow(
+    const approved = underReview.approveScientifically(2).approveInternal(3);
+    expect(() => approved.update({ title: "تغییر غیرمجاز" }, 4)).toThrow(
       InvalidScenarioStatusTransitionError,
     );
   });

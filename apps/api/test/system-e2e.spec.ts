@@ -144,7 +144,7 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
         findAll: async () => Array.from(mocks.applicants.values()),
         findPendingAllocationQueue: async () =>
           Array.from(mocks.applicants.values()).filter(
-            (a) => a.status === "PENDING" && !a.initialSupervisorId,
+            (a) => a.status === "APPROVED_PENDING_ASSIGNMENT" && !a.initialSupervisorId,
           ),
         assignInitialSupervisor: async (
           id: string,
@@ -153,12 +153,13 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
           assignedAt: Date,
         ) => {
           const item = mocks.applicants.get(id);
-          if (!item || item.status !== "PENDING" || item.initialSupervisorId)
+          if (!item || item.status !== "APPROVED_PENDING_ASSIGNMENT" || item.initialSupervisorId)
             return false;
           mocks.applicants.set(
             id,
             Applicant.reconstitute({
               ...item.toJSON(),
+              status: "APPROVED",
               initialSupervisorId: supervisorId,
               initialSupervisorAssignedById: assignedById,
               initialSupervisorAssignedAt: assignedAt,
@@ -687,61 +688,28 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
       .send({ supervisorId: mainSupervisorId });
     expect(bypassAllocation.status).toBe(HttpStatus.FORBIDDEN);
 
-    const allocation = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/assign-supervisor`)
-      .set("x-user-id", trackingDirectorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "TRACKING_DIRECTOR")
-      .send({ supervisorId: mainSupervisorId });
-    expect(allocation.status).toBe(HttpStatus.OK);
-    expect(allocation.body.initialSupervisorId).toBe(mainSupervisorId);
+    const tracking = (call: ReturnType<ReturnType<typeof request>["post"]>) => call
+      .set("x-user-id", trackingDirectorId).set("x-user-stage", "INTERN").set("x-user-role", "TRACKING_DIRECTOR");
+    const scientific = (call: ReturnType<ReturnType<typeof request>["post"]>) => call
+      .set("x-user-id", mainSupervisorId).set("x-user-stage", "INTERN").set("x-user-role", "SCIENTIFIC_SUPERVISOR");
+    const agent = request(app.getHttpServer());
+    const earlyAllocation = await tracking(agent.post(`/applicants/${applicantId}/assign-supervisor`)).send({ supervisorId: mainSupervisorId });
+    expect(earlyAllocation.status).toBe(HttpStatus.CONFLICT);
+    expect((await scientific(agent.post(`/applicants/${applicantId}/submit`)).send()).status).toBe(HttpStatus.FORBIDDEN);
+    expect((await scientific(agent.post(`/applicants/${applicantId}/decisions`)).send({ decision: "APPROVED" })).status).toBe(HttpStatus.FORBIDDEN);
 
-    // C: Only the assigned scientific supervisor can start the admission review.
-    const provincialSubmit = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/submit`)
-      .set("x-user-id", provincialDirectorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "PROVINCIAL_DIRECTOR")
-      .send();
-    expect(provincialSubmit.status).toBe(HttpStatus.FORBIDDEN);
-
-    const wrongSupervisorSubmit = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/submit`)
-      .set("x-user-id", collabSupervisorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
-      .send();
-    expect(wrongSupervisorSubmit.status).toBe(HttpStatus.FORBIDDEN);
-
-    const submitted = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/submit`)
-      .set("x-user-id", mainSupervisorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
-      .send();
+    const submitted = await tracking(agent.post(`/applicants/${applicantId}/submit`)).send();
     expect(submitted.status).toBe(HttpStatus.OK);
     expect(submitted.body.status).toBe("IN_REVIEW");
+    const approval = await tracking(agent.post(`/applicants/${applicantId}/decisions`)).send({ decision: "APPROVED" });
+    expect(approval.status).toBe(HttpStatus.OK);
+    expect(approval.body.status).toBe("APPROVED_PENDING_ASSIGNMENT");
+    expect([...mocks.users.values()].some((user) => user.applicantId === applicantId)).toBe(false);
 
-    // D: Scientific approval creates APPRENTICE user (FR-001, FR-002, FR-003)
-    const approveRes = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/decisions`)
-      .set("x-user-id", mainSupervisorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
-      .send({
-        decision: "APPROVED",
-        reviewerNotes: "نمرات علمی و مصاحبه مورد تأیید است",
-      });
-    expect(approveRes.status).toBe(HttpStatus.OK);
-    expect(approveRes.body.status).toBe("APPROVED");
-
-    const wrongReviewer = await request(app.getHttpServer())
-      .post(`/applicants/${applicantId}/decisions`)
-      .set("x-user-id", collabSupervisorId)
-      .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
-      .send({ decision: "APPROVED" });
-    expect(wrongReviewer.status).toBe(HttpStatus.FORBIDDEN);
+    const allocation = await tracking(agent.post(`/applicants/${applicantId}/assign-supervisor`)).send({ supervisorId: mainSupervisorId });
+    expect(allocation.status).toBe(HttpStatus.OK);
+    expect(allocation.body.initialSupervisorId).toBe(mainSupervisorId);
+    expect(allocation.body.status).toBe("APPROVED");
 
     const createdUser = Array.from(mocks.users.values()).find(
       (u) => u.applicantId === applicantId,

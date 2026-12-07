@@ -20,6 +20,7 @@ import type {
   StageStatus,
   StageType,
   SupervisorTraineeProfile,
+  ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
@@ -28,6 +29,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
+import { provincialFollowUpStatus } from "../applicants/ApplicantActivity.js";
 import {
   EmptyState,
   ErrorState,
@@ -99,8 +101,14 @@ const ProfilePagination: React.FC<{
     </nav>
   ) : null;
 
-export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
+export const SupervisorUserProfileView: React.FC<{
+  onNotify: Notice;
+  tracking?: boolean;
+  provincial?: { profile: SupervisorTraineeProfile; activity: ProvincialPersonActivity; embedded: boolean };
+}> = ({
   onNotify,
+  tracking = false,
+  provincial,
 }) => {
   const { userId } = useParams();
   const location = useLocation();
@@ -111,10 +119,16 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
       : null;
   const dashboardReturn =
     typeof navigationState?.returnTo === "string" &&
-    navigationState.returnTo.startsWith("/supervision/dashboard")
+    (provincial
+      ? /^\/province\/metrics(?:\?|$)/.test(navigationState.returnTo)
+      : navigationState.returnTo.startsWith("/supervision/dashboard"))
       ? navigationState.returnTo
       : null;
-  const [profile, setProfile] = useState<SupervisorTraineeProfile | null>(null);
+  const [loadedProfile, setProfile] = useState<SupervisorTraineeProfile | null>(null);
+  const profile = provincial?.profile ?? loadedProfile;
+  const peoplePath = tracking
+    ? `/tracking/users?tab=${profile?.stage === "APPRENTICE" ? "apprentices" : "researchers"}`
+    : "/supervision/users";
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [evalFeedback, setEvalFeedback] = useState("");
@@ -144,7 +158,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
   };
 
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || provincial) return;
     setLoading(true);
     setLoadError(null);
     try {
@@ -162,7 +176,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [provincial, userId]);
 
   useEffect(() => {
     void load();
@@ -171,7 +185,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
   const decideEvaluation = async (
     decision: "APPROVED" | "REVISION_REQUIRED",
   ) => {
-    if (!profile?.pendingStudyEvaluationId) return;
+    if (provincial || !profile?.pendingStudyEvaluationId) return;
     setBusyKey("evaluation");
     try {
       await apiClient.post(
@@ -209,7 +223,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
     decision: "APPROVED" | "REJECTED",
   ) => {
     const targetCase = profile?.cases.find((c) => c.id === req.researchCaseId);
-    if (!targetCase) return;
+    if (provincial || !targetCase) return;
     const reasonText = (changeReasons[req.id] ?? "").trim();
     if (reasonText.length < 5) {
       onNotify(
@@ -265,7 +279,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
     }
   };
 
-  if (loading)
+  if (loading && !provincial)
     return <LoadingState message="در حال بارگذاری پروفایل کاربر..." />;
   if (loadError || !profile) {
     return (
@@ -275,7 +289,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
           breadcrumbs={[
             {
               label: dashboardReturn ? "داشبورد" : "پژوهشگران",
-              to: dashboardReturn ?? "/supervision/users",
+              to: dashboardReturn ?? peoplePath,
             },
             { label: "جزئیات" },
           ]}
@@ -290,17 +304,19 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
+      {!provincial?.embedded && <PageHeader
         title={profile.fullName}
         subtitle={`${profile.stage === "INTERN" ? "کارورز پژوهشگر" : "کارآموز"} · ${profile.phoneNumber}`}
         breadcrumbs={[
           {
-            label: dashboardReturn ? "داشبورد" : "پژوهشگران",
-            to: dashboardReturn ?? "/supervision/users",
+            label: dashboardReturn ? "داشبورد" : provincial || tracking ? "افراد" : "پژوهشگران",
+            to: dashboardReturn ?? (provincial
+              ? `/admissions?tab=${profile.stage === "INTERN" ? "researchers" : "apprentices"}`
+              : peoplePath),
           },
           { label: profile.fullName },
         ]}
-      />
+      />}
 
       {/* 1. Personal Profile Section */}
       <Card variant="default" className="order-last">
@@ -324,7 +340,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
           </div>
         </div>
 
-        {!profile.canCreateResearch ? (
+        {!provincial && !profile.canCreateResearch ? (
           <div className="flex items-start gap-3 rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/70 p-4 text-xs leading-6 text-[#162F48]">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#087674]" />
             <div>
@@ -372,6 +388,12 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                   .join(" · ") || "ثبت نشده"}
               </dd>
             </div>
+            {provincial && (
+              <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                <dt className="text-xs text-[#496479]">مدیر علمی منتسب</dt>
+                <dd className="mt-1 font-semibold text-[#162F48]">{provincial.activity.supervisorName ?? "تعیین نشده"}</dd>
+              </div>
+            )}
             {[
                 ["نام", profile.accountDetails?.firstName],
                 ["نام خانوادگی", profile.accountDetails?.lastName],
@@ -395,7 +417,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                 ["نشانی", profile.accountDetails?.address],
                 ["سوابق", profile.accountDetails?.experience],
                 ["مهارت‌ها", profile.accountDetails?.skills],
-            ].map(([label, value]) => (
+            ].filter(([, value]) => !provincial || value != null).map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-[#EAF3FA]/55 p-3">
                   <dt className="text-xs text-[#496479]">{label}</dt>
                   <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#162F48]">
@@ -408,7 +430,22 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
       </Card>
 
       {/* 2. Pending Actions Section */}
-      {(profile.pendingStudyEvaluationId ||
+      {provincial?.activity.requests?.length ? (
+        <section className="order-first space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
+          {provincial.activity.requests.map(({ id, title, status, createdAt }) => (
+            <Card key={id} variant="elevated" className="space-y-2 border-[#087674]/20">
+              <h3 className="text-sm font-bold text-[#162F48]">{title}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant={status === "APPROVED" ? "success" : status === "REJECTED" ? "danger" : "warning"} size="sm">
+                  {provincialFollowUpStatus[status] ?? status}
+                </Badge>
+                <RecordedAt value={createdAt} />
+              </div>
+            </Card>
+          ))}
+        </section>
+      ) : null}
+      {!provincial && (profile.pendingStudyEvaluationId ||
         profile.changeRequests.length > 0) && (
         <section
           className="order-first space-y-3"
@@ -575,7 +612,7 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
             <FolderGit2 className="h-5 w-5 text-[#087674]" />
             مسئله‌پژوهی ({profile.cases.length})
           </h2>
-          {profile.canCreateResearch && profile.stage === "INTERN" && (
+          {!provincial && profile.canCreateResearch && profile.stage === "INTERN" && (
             <Link
               to={`/projects/new?researcherId=${encodeURIComponent(profile.id)}`}
               aria-label="ایجاد پرونده پژوهش جدید"
@@ -608,9 +645,9 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                     <Badge variant="info" size="sm">
                       {c.code}
                     </Badge>
-                    <div className="flex items-center gap-2 text-xs text-[#496479]">
+                    {!provincial && <div className="flex items-center gap-2 text-xs text-[#496479]">
                       <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
-                    </div>
+                    </div>}
                   </div>
                   <h3 className="mt-2 text-base font-bold text-[#162F48]">
                     {c.title}
@@ -642,10 +679,10 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                 </div>
                 <div className="flex justify-end border-t border-[#087674]/10 pt-2">
                   <Link
-                    to={`/projects/${encodeURIComponent(c.id)}?researcherId=${encodeURIComponent(profile.id)}`}
+                    to={`/projects/${encodeURIComponent(c.id)}?${provincial ? "applicantId" : "researcherId"}=${encodeURIComponent(profile.id)}`}
                     className="rounded-xl bg-[#087674] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
                   >
-                    مشاهده مراحل و محتوا
+                    {provincial ? "مشاهده مراحل و گزارش‌ها" : "مشاهده مراحل و محتوا"}
                   </Link>
                 </div>
               </Card>
@@ -687,7 +724,8 @@ export const SupervisorUserProfileView: React.FC<{ onNotify: Notice }> = ({
                         auditActionLabelFa(event.action)}
                     </div>
                     <div className="text-[#496479]">
-                      اقدام‌کننده: {event.actorName || "سامانه"} · موجودیت:{" "}
+                      {!provincial && <>اقدام‌کننده: {event.actorName || "سامانه"} · </>}
+                      موجودیت:{" "}
                       {auditEntityLabelFa(event.aggregateType)}
                     </div>
                   </div>

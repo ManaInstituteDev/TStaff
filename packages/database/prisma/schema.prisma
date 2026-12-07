@@ -14,6 +14,7 @@ datasource db {
 enum ApplicantStatus {
   PENDING
   IN_REVIEW
+  APPROVED_PENDING_ASSIGNMENT
   APPROVED
   REJECTED
   ARCHIVED
@@ -47,6 +48,7 @@ model Applicant {
   status          ApplicantStatus @default(PENDING)
   notes           String?         @db.Text
   rejectionReason String?         @map("rejection_reason")
+  studyDocumentIds String[]       @default([]) @map("study_document_ids")
   archivedAt      DateTime?       @map("archived_at")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
@@ -474,6 +476,8 @@ model ReviewDecision {
   decision          ReviewDecisionType
   expectedVersion   Int                @map("expected_version")
   actualVersion     Int                @map("actual_version")
+  scenarioReviewPhase String?          @map("scenario_review_phase")
+  scenarioContentVersion Int?          @map("scenario_content_version")
   reason            String             @db.Text
   idempotencyKey    String             @unique @map("idempotency_key")
   decidedAt         DateTime           @default(now()) @map("decided_at")
@@ -497,6 +501,7 @@ model ReviewDecision {
 enum ScenarioStatus {
   DRAFT
   UNDER_REVIEW
+  PENDING_EXECUTIVE_APPROVAL
   APPROVED_INTERNAL
   ARCHIVED
 }
@@ -509,6 +514,8 @@ model Scenario {
   summary        String         @db.Text
   content        String         @db.Text
   version        Int            @default(1)
+  submittedContentVersion Int?  @map("submitted_content_version")
+  scientificPrerequisiteVersions String? @map("scientific_prerequisite_versions")
   status         ScenarioStatus @default(DRAFT)
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")

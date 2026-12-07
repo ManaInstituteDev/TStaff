@@ -5,15 +5,16 @@ import { provinceNameFromId, type ApplicantStatus, type ProvincialPersonActivity
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
-import { isDemoMode } from "../demo/demo-mode.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { ApplicantAllocationQueue } from "./ApplicantAllocationQueue.js";
 import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ApplicantActivity } from "./ApplicantActivity.js";
+import { SupervisorUserProfileView } from "../supervision/SupervisorUserProfileView.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -30,7 +31,8 @@ const STATUS_BADGES: Record<
 > = {
   APPROVED: { label: "تأیید علمی (کارآموز فعال)", variant: "success" },
   IN_REVIEW: { label: "در انتظار بررسی علمی", variant: "warning" },
-  PENDING: { label: "پیش‌نویس استانی", variant: "neutral" },
+  PENDING: { label: "در صف پذیرش علمی", variant: "neutral" },
+  APPROVED_PENDING_ASSIGNMENT: { label: "پذیرفته‌شده، در انتظار تعیین مدیر علمی", variant: "info" },
   REJECTED: { label: "ردشده (بدون حساب)", variant: "danger" },
   ARCHIVED: { label: "بایگانی‌شده", variant: "neutral" },
   REOPEN_REQUESTED: { label: "درخواست بازگشایی", variant: "info" },
@@ -44,14 +46,9 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
   const params = useParams();
   const applicantId = embeddedApplicantId ?? params.applicantId;
   const { currentUser } = useAuth();
-  const demoMode = isDemoMode();
-  const canProvinceAct =
-    !demoMode &&
-    (currentUser?.role === "PROVINCIAL_DIRECTOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
-  const canDecide =
-    (currentUser?.role === "SCIENTIFIC_SUPERVISOR" ||
-      (!demoMode && currentUser?.role === "SYSTEM_ADMIN"));
+  const canDecide = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const admissionsPath = canDecide ? "/tracking/users?tab=admissions" : "/admissions";
+  const canProvinceAct = canDecide || currentUser?.role === "PROVINCIAL_DIRECTOR" || currentUser?.role === "SYSTEM_ADMIN";
 
   const [applicant, setApplicant] = useState<ApplicantItem | null>(null);
   const [activity, setActivity] = useState<ProvincialPersonActivity | null>(null);
@@ -109,7 +106,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
       onNotify(
         "success",
         "ارسال به بررسی علمی",
-        "پرونده به کارتابل داور علمی منتسب ارسال شد.",
+        "پرونده در کارتابل پذیرش علمی آمادهٔ بررسی است.",
       );
       await load();
     } catch (err) {
@@ -129,7 +126,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
     const reasonText =
       decisionReason.trim() ||
       (decisionOpen === "APPROVED"
-        ? "تأیید صلاحیت علمی و تشکیل حساب کارآموز"
+        ? "تأیید صلاحیت علمی برای تعیین مدیر علمی"
         : "");
     if (decisionOpen === "REJECTED" && reasonText.length < 3) {
       onNotify("warning", "ذکر دلیل رد الزامی است");
@@ -198,10 +195,10 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         {!embeddedApplicantId && <PageHeader
           title="جزئیات متقاضی"
           breadcrumbs={provincialPerson ? undefined : [
-            { label: "پذیرش متقاضیان", to: "/admissions" },
+            { label: "پذیرش متقاضیان", to: admissionsPath },
             { label: "جزئیات" },
           ]}
-          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
+          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         />}
         <ErrorState
           message={error ?? "پرونده یافت نشد یا دسترسی ندارید."}
@@ -211,17 +208,52 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
     );
   }
 
-  const badge =
-    applicant.status === "PENDING"
-      ? applicant.initialSupervisorId
-        ? {
-            label: "مدیر علمی تعیین شده · آماده ارسال",
-            variant: "info" as const,
-          }
-        : { label: "در انتظار تخصیص مدیر علمی", variant: "warning" as const }
-      : applicant.status === "REJECTED" && applicant.archivedAt
-        ? { label: "رد و بایگانی‌شده · بدون حساب", variant: "danger" as const }
-        : STATUS_BADGES[applicant.status];
+  if (provincialPerson && activity?.account) {
+    const pending = (activity.requests ?? []).filter(({ status }) =>
+      status !== "APPROVED" && status !== "REJECTED",
+    );
+    const history = [
+      ...activity.admission.map((event) => ({ ...event, aggregateType: "Applicant", aggregateId: applicant.id })),
+      ...activity.research.flatMap(({ id, history }) =>
+        (history ?? []).map((event) => ({ ...event, aggregateType: "ResearchCase", aggregateId: id })),
+      ),
+    ];
+    return (
+      <SupervisorUserProfileView
+        onNotify={onNotify}
+        provincial={{
+          activity,
+          embedded: Boolean(embeddedApplicantId),
+          profile: {
+            id: applicant.id,
+            fullName: applicant.fullName,
+            phoneNumber: applicant.phoneNumber,
+            stage: activity.account.stage,
+            nationalId: applicant.nationalId,
+            age: applicant.age,
+            provinceName: provinceNameFromId(applicant.provinceId) ?? applicant.provinceId,
+            education: applicant.educationLevel ?? applicant.education,
+            fieldOfStudy: applicant.fieldOfStudy,
+            cases: activity.research.flatMap(({ snapshot }) => snapshot ? [snapshot] : []),
+            pendingCount: pending.length,
+            oldestPendingAt: pending.map(({ createdAt }) => createdAt).sort()[0] ?? null,
+            pendingStudyEvaluationId: null,
+            changeRequests: [],
+            canCreateResearch: false,
+            history: history.map(({ occurredAt, ...event }, index) => ({
+              ...event,
+              id: `${event.aggregateId}-${occurredAt}-${index}`,
+              createdAt: occurredAt,
+            })),
+          },
+        }}
+      />
+    );
+  }
+
+  const badge = applicant.status === "REJECTED" && applicant.archivedAt
+    ? { label: "رد و بایگانی‌شده · بدون حساب", variant: "danger" as const }
+    : STATUS_BADGES[applicant.status];
 
   return (
     <div className="space-y-5">
@@ -234,10 +266,10 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
         title={applicant.fullName}
         subtitle={`کد ملی: ${applicant.nationalId} · سن: ${applicant.age === null ? "ثبت نشده" : `${applicant.age} سال`}`}
         breadcrumbs={provincialPerson ? undefined : [
-          { label: "پذیرش متقاضیان", to: "/admissions" },
+          { label: "پذیرش متقاضیان", to: admissionsPath },
           { label: applicant.fullName },
         ]}
-        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: "/admissions" }}
+        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         actions={
           <Badge variant={badge.variant} dot>
             {badge.label}
@@ -305,13 +337,12 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
           </div>
         )}
 
-        {applicant.status === "PENDING" && !applicant.initialSupervisorId && (
+        {applicant.status === "APPROVED_PENDING_ASSIGNMENT" && (
           <p
             role="status"
             className="border-r-2 border-[var(--accent)] pr-3 text-sm text-[var(--muted)]"
           >
-            پرونده برای تخصیص مدیر علمی به مدیر پیگیری رسیده است. تا پیش از
-            تخصیص، ارسال به بررسی علمی ممکن نیست.
+            پذیرش تأیید شده است. حساب کارآموز هنگام تعیین مدیر علمی ساخته می‌شود.
           </p>
         )}
 
@@ -324,9 +355,6 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-[#087674]/10 pt-3">
           {canDecide &&
-            applicant.initialSupervisorId &&
-            (currentUser?.role === "SYSTEM_ADMIN" ||
-              applicant.initialSupervisorId === currentUser?.id) &&
             (applicant.status === "PENDING" ||
               applicant.status === "REOPEN_REQUESTED") && (
               <Button
@@ -338,9 +366,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
                 شروع بررسی علمی
               </Button>
             )}
-          {canDecide && applicant.status === "IN_REVIEW" &&
-            (currentUser?.role === "SYSTEM_ADMIN" ||
-              applicant.initialSupervisorId === currentUser?.id) && (
+          {canDecide && applicant.status === "IN_REVIEW" && (
             <>
               <Button
                 variant="danger"
@@ -354,7 +380,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
                 icon={<CheckCircle className="h-4 w-4" />}
                 onClick={() => setDecisionOpen("APPROVED")}
               >
-                تأیید علمی
+                تأیید شخص و انتساب مدیر علمی
               </Button>
             </>
           )}
@@ -372,11 +398,15 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
       {provincialPerson && activity && <ApplicantActivity activity={activity} />}
 
+      {canDecide && applicant.status === "APPROVED_PENDING_ASSIGNMENT" && (
+        <ApplicantAllocationQueue key={applicant.id} applicantId={applicant.id} onAllocated={load} onNotify={onNotify} />
+      )}
+
       <Modal
         isOpen={!!decisionOpen}
         onClose={() => setDecisionOpen(null)}
         title={
-          decisionOpen === "APPROVED" ? "تأیید علمی متقاضی" : "رد پرونده متقاضی"
+          decisionOpen === "APPROVED" ? "تأیید شخص و انتساب مدیر علمی" : "رد پرونده متقاضی"
         }
       >
         <form onSubmit={submitDecision} className="space-y-4 text-right">

@@ -1,4 +1,6 @@
 import React from "react";
+import { useLocation } from "react-router-dom";
+import { ExecutiveScenarioQueue } from "./executive-director/ExecutiveScenarioQueue.js";
 import { useAuth } from "../features/auth/AuthContext.js";
 import { ApprenticePortal } from "./apprentice/ApprenticePortal.js";
 import { InternPortal } from "./intern/InternPortal.js";
@@ -18,7 +20,17 @@ export interface AppPortalDispatcherProps {
 
 export const AppPortalDispatcher: React.FC<AppPortalDispatcherProps> = ({ onNotify }) => {
   const { currentUser } = useAuth();
+  const { pathname } = useLocation();
   if (!currentUser) return null;
+
+  if (currentUser.role === "TRACKING_DIRECTOR" || currentUser.role === "EXECUTIVE_DIRECTOR") {
+    if (pathname.startsWith("/executive/")) return <ExecutiveScenarioQueue onNotify={onNotify} />;
+    if (pathname.startsWith("/supervision/") || pathname.startsWith("/library")) return <ScientificSupervisorPortal onNotify={onNotify} />;
+    if (pathname.startsWith("/province/")) return <ProvincialDirectorPortal />;
+    if (pathname.startsWith("/support/")) return <SupportDirectorPortal onNotify={onNotify} />;
+    if (pathname.startsWith("/management/")) return <SystemAdminPortal onNotify={onNotify} />;
+    return <TrackingDirectorPortal onNotify={onNotify} />;
+  }
 
   switch (currentUser.role) {
     case "APPRENTICE":
@@ -31,8 +43,6 @@ export const AppPortalDispatcher: React.FC<AppPortalDispatcherProps> = ({ onNoti
       return <ProvincialDirectorPortal />;
     case "SUPPORT_DIRECTOR":
       return <SupportDirectorPortal onNotify={onNotify} />;
-    case "TRACKING_DIRECTOR":
-      return <TrackingDirectorPortal onNotify={onNotify} />;
     case "SYSTEM_ADMIN":
       return <SystemAdminPortal onNotify={onNotify} />;
     default:

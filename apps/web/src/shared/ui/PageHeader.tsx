@@ -20,7 +20,6 @@ export interface PageHeaderProps {
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
-  subtitle,
   roleLabel,
   breadcrumbs,
   backTo,
@@ -70,11 +69,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           {title && <h1 className="text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
             {title}
           </h1>}
-          {subtitle && (
-            <p className="text-xs leading-relaxed text-[var(--muted)] md:text-sm">
-              {subtitle}
-            </p>
-          )}
+
         </div>
 
         {(actions || backHref) && <div className="flex flex-wrap items-center gap-2">

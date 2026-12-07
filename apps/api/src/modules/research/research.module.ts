@@ -30,6 +30,6 @@ import { PrismaChangeRequestRepository } from "./infrastructure/prisma-change-re
       useClass: PrismaResearchRepository,
     },
   ],
-  exports: [ResearchService],
+  exports: [ResearchService, ChangeRequestsService],
 })
 export class ResearchModule {}

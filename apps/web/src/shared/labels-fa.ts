@@ -1,6 +1,8 @@
 export const statusLabelFa = (status: string) => ({
   DRAFT: "پیش‌نویس", PENDING: "در انتظار", OPEN: "باز", IN_PROGRESS: "در حال انجام",
   SUBMITTED: "ارسال‌شده برای بررسی", UNDER_REVIEW: "در انتظار بررسی",
+  APPROVED_PENDING_ASSIGNMENT: "پذیرفته‌شده، در انتظار تعیین مدیر علمی",
+  PENDING_EXECUTIVE_APPROVAL: "در انتظار تأیید اجرایی",
   APPROVED: "تأییدشده", APPROVED_INTERNAL: "تأییدشده برای انتشار داخلی",
   REVISION_REQUIRED: "نیازمند اصلاح", REVISION_REQUESTED: "درخواست اصلاح",
   CHANGES_REQUESTED: "درخواست اصلاح", REVIEW_REQUIRED: "نیازمند بازبینی",
@@ -23,6 +25,10 @@ export const auditEntityLabelFa = (entity: string) => ({
 }[entity] ?? "رکورد سامانه");
 
 export const auditActionLabelFa = (action: string) => ({
+  APPLICANT_SCIENTIFIC_APPROVED: "تأیید علمی پذیرش",
+  APPLICANT_ACCOUNT_CREATED: "ساخت حساب کارآموز",
+  SCENARIO_EXECUTIVE_APPROVED: "تأیید اجرایی سناریو",
+  SCENARIO_PUBLISHED_INTERNAL: "انتشار در بانک داخلی سناریو",
   APPLICANT_APPROVED_AND_ACCOUNT_CREATED: "تأیید پذیرش و ساخت حساب",
   APPLICANT_REJECTED_AND_ARCHIVED: "رد و بایگانی پرونده پذیرش",
   APPLICANT_REOPEN_REQUESTED: "درخواست بازگشایی پرونده پذیرش",

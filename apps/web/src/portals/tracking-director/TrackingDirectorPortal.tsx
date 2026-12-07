@@ -1,5 +1,6 @@
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
+import { ExecutiveScenarioQueue } from "../executive-director/ExecutiveScenarioQueue.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   Clock,
@@ -9,24 +10,20 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   AuditEventDto,
   GeneralDirectorSummary,
-  SupervisorHealth,
-  TrackingDirectorBacklog,
-  WorkflowMetrics,
+  TrackingWorklistPerson,
 } from "@tstaff/contracts";
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
+import { useAuth } from "../../features/auth/AuthContext.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
-import { researchStageLabels } from "../../shared/research-stage-labels.js";
-import { supervisorIssueLabel } from "../../shared/supervisor-health.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { CountBars } from "../../shared/ui/CountBars.js";
 import { Input } from "../../shared/ui/Input.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
@@ -35,9 +32,9 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
-import { MetricStrip } from "../../shared/ui/MetricStrip.js";
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
-import { ApplicantAllocationQueue } from "../../features/applicants/ApplicantAllocationQueue.js";
+import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
+import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
 
 interface TrackingDirectorPortalProps {
   onNotify: (
@@ -66,6 +63,7 @@ interface ProvincialScopeRow {
 
 const trackingTitles = {
   pipeline: "پایش شبکه",
+  users: "کاربران",
   managers: "مدیران",
   assignments: "انتساب‌ها",
   audit: "تاریخچهٔ نظارت",
@@ -74,11 +72,13 @@ const trackingTitles = {
 export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   onNotify,
 }) => {
+  const { currentUser } = useAuth();
   const activeTab = usePortalSection<
-    "pipeline" | "managers" | "assignments" | "audit"
+    "pipeline" | "users" | "managers" | "assignments" | "audit"
   >(
     {
       "/tracking/pipeline": "pipeline",
+      "/tracking/users": "users",
       "/tracking/managers": "managers",
       "/tracking/assignments": "assignments",
       "/tracking/audit": "audit",
@@ -91,10 +91,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [managers, setManagers] = useState<ManagerRecord[]>([]);
   const [scopes, setScopes] = useState<ProvincialScopeRow[]>([]);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
-  const [backlog, setBacklog] = useState<TrackingDirectorBacklog | null>(null);
-  const [metrics, setMetrics] = useState<WorkflowMetrics | null>(null);
-  const [supervisorHealth, setSupervisorHealth] =
-    useState<SupervisorHealth | null>(null);
+  const [worklist, setWorklist] = useState<TrackingWorklistPerson[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEventDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +112,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   );
   const [suspendReason, setSuspendReason] = useState("");
 
+  const executive = currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const managerGroup = query.get("group") === "scientific" ? "scientific" : "provincial";
+  const managerRole = managerGroup === "scientific" ? "SCIENTIFIC_SUPERVISOR" : "PROVINCIAL_DIRECTOR";
+  const viewedUserId = activeTab === "users" ? query.get("userId") : null;
   const searchTerm = query.get("q") ?? "";
 
   const loadTabData = useCallback(async (background = false) => {
@@ -122,22 +123,16 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
-        const [sumRes, backRes, wfRes, supervisorHealthRes] = await Promise.all(
+        const [sumRes, worklistRes] = await Promise.all(
           [
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
-            apiClient.get<TrackingDirectorBacklog>(
-              "/reporting/tracking-director-backlog",
-            ),
-            apiClient.get<WorkflowMetrics>("/reporting/workflow-metrics"),
-            apiClient.get<SupervisorHealth>("/reporting/supervisor-health"),
+            apiClient.get<TrackingWorklistPerson[]>(executive ? "/reporting/executive-overdue-worklist" : "/reporting/tracking-worklist"),
           ],
         );
         setSummary(sumRes);
-        setBacklog(backRes);
-        setMetrics(wfRes);
-        setSupervisorHealth(supervisorHealthRes);
+        setWorklist(worklistRes);
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
           apiClient.get<ManagerRecord[]>("/users/managers"),
@@ -145,7 +140,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         ]);
         setManagers(mgrRes);
         setScopes(scopeRes.filter((s) => !s.revokedAt));
-      } else if (activeTab === "assignments") {
+      } else if (activeTab === "assignments" || viewedUserId) {
         setManagers(await apiClient.get<ManagerRecord[]>("/users/managers"));
       } else if (activeTab === "audit") {
         const qs = new URLSearchParams({ limit: "50" });
@@ -165,7 +160,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     } finally {
       if (!background) setLoading(false);
     }
-  }, [activeTab, searchTerm]);
+  }, [activeTab, executive, searchTerm, viewedUserId]);
 
   useAutoRefresh(() => loadTabData(true), !loading && !busy && !isCreateModalOpen && !suspendTarget);
 
@@ -213,6 +208,12 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       setNewMgrPhone("");
       setNewMgrPassword("");
       setNewMgrProvinceId("");
+      if (executive) {
+        const next = new URLSearchParams(query);
+        next.set("group", newMgrRole === "SCIENTIFIC_SUPERVISOR" ? "scientific" : "provincial");
+        next.delete("q");
+        navigate({ search: next.toString() }, { replace: true });
+      }
       await loadTabData();
     } catch (err) {
       onNotify(
@@ -303,6 +304,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   };
 
   const filteredManagers = managers.filter((m) => {
+    if (executive && m.role !== managerRole) return false;
     const q = searchTerm.trim().toLowerCase();
     return (
       !q ||
@@ -312,126 +314,67 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     );
   });
 
+  const peopleQueue = activeTab === "pipeline" ? (
+    <WorkQueue tracking description={executive ? "کارهای باز مدیران علمی و پیگیری پس از سه روز" : undefined} rows={worklist
+      .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
+        const key = encodeURIComponent(id);
+        const isTrainee = role === "INTERN" || role === "APPRENTICE";
+        const assignmentPath = isTrainee ? `/tracking/users?userId=${key}` : undefined;
+        return {
+          to: kind === "applicant" ? `/admissions/${key}`
+            : isTrainee ? `/tracking/users?userId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
+          name: fullName || phoneNumber,
+          phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
+          count: pendingCount, date: oldestPendingAt,
+          managers: { scientific: scientificManager, provincial: provincialManager },
+          assignmentPath,
+        };
+      })
+      .sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
+        || (left.date ?? "9999").localeCompare(right.date ?? "9999")
+        || left.name.localeCompare(right.name, "fa"))} />
+  ) : null;
+
+  const createManagerButton = (
+    <Button variant="primary" size="sm" icon={<UserPlus className="h-3.5 w-3.5" />}
+      onClick={() => {
+        if (executive) setNewMgrRole(managerRole);
+        setIsCreateModalOpen(true);
+      }}>
+      تعریف مدیر جدید
+    </Button>
+  );
+
+  if (activeTab === "assignments" &&
+    (currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR")) {
+    const userId = query.get("userId");
+    return <Navigate replace to={userId ? `/tracking/users?userId=${encodeURIComponent(userId)}` : "/tracking/users"} />;
+  }
+
   return (
     <div className="space-y-5">
-      <PageHeader
+      {activeTab !== "pipeline" && activeTab !== "users" && <PageHeader
         title={trackingTitles[activeTab]}
-        subtitle="رصد زنده چرخه پژوهش، مدیریت قلمرو استان‌ها، انتساب مدیران علمی و تاریخچه نظارت"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {activeTab === "pipeline" && (
-              <a className="atlas-cta" href="#allocation-queue">
-                صف تخصیص
-              </a>
-            )}
+        actions={activeTab === "managers" && !executive ? createManagerButton : undefined}
+      />}
 
-            {activeTab === "managers" && (
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<UserPlus className="h-3.5 w-3.5" />}
-                onClick={() => setIsCreateModalOpen(true)}
-              >
-                تعریف مدیر جدید
-              </Button>
-            )}
-          </div>
-        }
-      />
-
+      {executive && activeTab === "pipeline" && <ExecutiveScenarioQueue onNotify={onNotify} embedded />}
       {loading ? (
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
       ) : error ? (
-        <>
-          {activeTab === "pipeline" && (
-            <div id="allocation-queue">
-              <ApplicantAllocationQueue onNotify={onNotify} />
-            </div>
-          )}
-          <ErrorState message={error} onRetry={() => void loadTabData()} />
-        </>
+        <ErrorState message={error} onRetry={() => void loadTabData()} />
+      ) : activeTab === "users" ? (
+        viewedUserId ? (
+          <TrackingAssignmentsTab key={viewedUserId} managers={managers} onNotify={onNotify} embedded />
+        ) : <SupervisorPeopleView onNotify={onNotify} tracking />
       ) : activeTab === "pipeline" &&
-        summary &&
-        backlog &&
-        metrics &&
-        supervisorHealth ? (
+        summary ? (
         <div className="space-y-5">
-          <MetricStrip
-            className="workspace-metrics"
-            label="شاخص‌های زندهٔ شبکه"
-            items={[
-              {
-                label: "پژوهش‌ها",
-                value: summary.totalResearchCases,
-                detail: `${summary.completedScenariosCount.toLocaleString("fa-IR")} سناریوی مصوب`,
-              },
-              {
-                label: "نیازمند بازبینی",
-                value: backlog.reviewRequiredCasesCount,
-                detail: "پیش‌نیاز تغییر کرده",
-                tone: backlog.reviewRequiredCasesCount ? "warning" : "success",
-              },
-              {
-                label: "پرونده‌های معطل",
-                value: backlog.delayedCasesCount,
-                detail: "بیش از ۳۰ روز",
-                tone: backlog.delayedCasesCount ? "warning" : "success",
-              },
-              {
-                label: "مدیران علمی فعال",
-                value: summary.activeSupervisorsCount,
-                detail: "با انتساب فعال",
-              },
-            ]}
-          />
-
-          <div className="atlas-grid">
-            <Card variant="default" title="صف پرونده‌های نیازمند پیگیری">
-              {backlog.backlogItems.length === 0 ? (
-                <p className="text-xs text-[#496479]">
-                  در حال حاضر گلوگاه بازبینی در شبکه وجود ندارد.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {backlog.backlogItems.map((item) => (
-                    <Link
-                      key={`${item.caseId}-${item.currentStage}`}
-                      to={`/projects/${encodeURIComponent(item.caseId)}`}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#B43A31]/25 bg-[#B43A31]/5 p-3 text-xs hover:border-[#B43A31]/60"
-                    >
-                      <div>
-                        <div className="font-bold text-[#162F48]">
-                          {item.caseCode} · {item.subject}
-                        </div>
-                        <div className="text-[#496479]">
-                          مرحله:{" "}
-                          {researchStageLabels[item.currentStage] ??
-                            item.currentStage}
-                        </div>
-                      </div>
-                      <Badge variant="danger" size="sm">
-                        {item.daysInCurrentStage} روز
-                      </Badge>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </Card>
-            <Card variant="default" title="توزیع مراحل پژوهش">
-              <CountBars
-                items={Object.entries(summary.casesByStage).map(
-                  ([stage, value]) => ({
-                    label: researchStageLabels[stage] ?? stage,
-                    value,
-                    detail: `بازگشت مرحله ${(metrics.rollbackFrequencyByStage[stage] ?? 0).toLocaleString("fa-IR")}`,
-                  }),
-                )}
-              />
-            </Card>
+          <div className="scientific-dashboard">
+            {peopleQueue}
           </div>
 
-          <div id="allocation-queue" className="space-y-2">
-            <ApplicantAllocationQueue onNotify={onNotify} />
+          <div className="space-y-2">
             <p className="text-xs text-[var(--muted)]">
               {summary.totalUsers.toLocaleString("fa-IR")} کاربر و{" "}
               {summary.totalApplicants.toLocaleString("fa-IR")} پروندهٔ پذیرش در
@@ -439,83 +382,27 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
             </p>
           </div>
 
-          <section
-            aria-label="سلامت انتساب مدیران علمی"
-            className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[var(--ink)]">
-                سلامت انتساب مدیران علمی
-              </h2>
-              <span className="text-xs text-[var(--muted)]">
-                بازبینی ناسازگاری‌های قدیمی
-              </span>
-            </div>
-            <MetricStrip
-              label="تعداد هشدارهای انتساب"
-              items={[
-                {
-                  label: "مدیر غیرفعال یا بدون نقش",
-                  value: supervisorHealth.inactiveSupervisorAssignmentsCount,
-                  tone: supervisorHealth.inactiveSupervisorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "انتساب لغوشده",
-                  value: supervisorHealth.revokedSupervisorAssignmentsCount,
-                  tone: supervisorHealth.revokedSupervisorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "همکار قدیمی",
-                  value: supervisorHealth.legacyCollaboratorAssignmentsCount,
-                  tone: supervisorHealth.legacyCollaboratorAssignmentsCount
-                    ? "warning"
-                    : "success",
-                },
-                {
-                  label: "پرونده ناسازگار",
-                  value: supervisorHealth.caseSupervisorMismatchCount,
-                  tone: supervisorHealth.caseSupervisorMismatchCount
-                    ? "warning"
-                    : "success",
-                },
-              ]}
-            />
-            {supervisorHealth.issues.length > 0 && (
-              <div className="divide-y divide-[var(--line)] text-xs">
-                {supervisorHealth.issues.slice(0, 8).map((issue, index) => (
-                  <div
-                    key={`${issue.type}-${issue.entityId}-${index}`}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2"
-                  >
-                    <span>{supervisorIssueLabel(issue.type)}</span>
-                    {issue.type.startsWith("CASE_") ||
-                    issue.type === "LEGACY_COLLABORATOR_ASSIGNMENT" ? (
-                      <Link
-                        className="font-mono text-[var(--forest)] underline"
-                        to={`/projects/${encodeURIComponent(issue.entityId)}`}
-                      >
-                        {issue.caseCode ?? issue.entityId}
-                      </Link>
-                    ) : (
-                      <Link
-                        className="font-mono text-[var(--forest)] underline"
-                        to={`/tracking/assignments?userId=${encodeURIComponent(issue.entityId)}`}
-                      >
-                        {issue.entityId}
-                      </Link>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       ) : activeTab === "managers" ? (
         <div className="space-y-4">
+          {executive && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2" role="group" aria-label="گروه مدیران">
+              {(["provincial", "scientific"] as const).map((group) => (
+                <Button key={group} aria-pressed={managerGroup === group}
+                  variant={managerGroup === group ? "primary" : "secondary"}
+                  onClick={() => {
+                    const next = new URLSearchParams(query);
+                    next.set("group", group);
+                    navigate({ search: next.toString() });
+                  }}>
+                  {group === "provincial" ? "استان" : "علمی"}
+                </Button>
+              ))}
+              </div>
+              {createManagerButton}
+            </div>
+          )}
           <Card variant="default" padding="sm">
             <div className="relative">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
@@ -762,8 +649,10 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
               >
                 <option value="SCIENTIFIC_SUPERVISOR">مدیر علمی</option>
                 <option value="PROVINCIAL_DIRECTOR">مدیر استانی</option>
-                <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
-                <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                {!executive && <>
+                  <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
+                  <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                </>}
               </select>
             </label>
             {newMgrRole === "PROVINCIAL_DIRECTOR" && (

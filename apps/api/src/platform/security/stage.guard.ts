@@ -11,6 +11,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import { createHash } from "node:crypto";
 import { PrismaService } from "@tstaff/database";
+import { hasEffectiveRole } from "@tstaff/contracts";
 
 export const REQUIRED_STAGE_KEY = "required_stage";
 export const REQUIRED_ROLES_KEY = "required_roles";
@@ -109,7 +110,7 @@ export class StageGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<string[]>(REQUIRED_ROLES_KEY, [context.getHandler(), context.getClass()]);
     if (!roles?.length) return true;
     const actual = user.roles ?? (user.role ? [user.role] : []);
-    if (!roles.some((role) => actual.includes(role))) throw new ForbiddenException("نقش کاربری مجاز نیست");
+    if (!roles.some((role) => hasEffectiveRole(actual, role))) throw new ForbiddenException("نقش کاربری مجاز نیست");
     return true;
   }
 }

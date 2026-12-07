@@ -20,6 +20,27 @@ describe("Demo Mode Store & Contract Parity", () => {
     installMemoryStorage();
   });
 
+  it("allows executive and tracking directors to use the management library and contact each other (FR-024, FR-048, AT-10, AT-35)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    for (const [persona, peerRole] of [
+      ["executive-director", "TRACKING_DIRECTOR"],
+      ["tracking-director", "EXECUTIVE_DIRECTOR"],
+    ]) {
+      await login(persona!);
+      expect(await requestDemo("/documents/management")).toEqual(expect.any(Array));
+      const contacts = await requestDemo<ConversationContactDto[]>("/conversations/contacts");
+      const peer = contacts.find(({ role }) => role === peerRole);
+      expect(peer).toBeDefined();
+      await expect(requestDemo("/conversations", {
+        method: "POST", body: JSON.stringify({ participantId: peer!.id }),
+      })).resolves.toMatchObject({ participantIds: expect.arrayContaining([peer!.id]) });
+    }
+    await login("provincial-director");
+    await expect(requestDemo("/documents/management")).rejects.toThrow();
+  });
+
   it("counts a source review submitted from a legacy Sara case in the scientific queue (FR-027, FR-045, AT-24, AT-39)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),
@@ -144,33 +165,40 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(reviewedCase.stages.find(({ id }) => id === stage.id)?.status).toBe("REVISION_REQUESTED");
   });
 
-  it("creates an apprentice only after the assigned scientific supervisor approves (FR-001, FR-002, AT-01, AT-39)", async () => {
+  it("creates an apprentice at assignment, after tracking accepts the applicant (D-11, FR-001, FR-002, AT-01)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),
     });
     const workspace = () => requestDemo<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
     const applicantId = "60000000-0000-4000-8000-000000000002";
+    const submit = () => requestDemo(`/applicants/${applicantId}/submit`, { method: "POST" });
     await login("scientific-supervisor");
-    const assigned = await requestDemo<Array<{ id: string; initialSupervisorId: string | null }>>("/applicants");
-    expect(assigned.map(({ id }) => id)).toContain(applicantId);
-    expect(assigned.every(({ initialSupervisorId }) => initialSupervisorId === "10000000-0000-4000-8000-000000000001")).toBe(true);
-    await expect(requestDemo("/applicants/60000000-0000-4000-8000-000000000003")).rejects.toThrow();
+    await expect(requestDemo("/applicants")).rejects.toThrow();
+    await expect(submit()).rejects.toThrow();
+    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
+
+    await login("tracking-director");
+    const assign = () => requestDemo(`/applicants/${applicantId}/assign-supervisor`, {
+      method: "POST", body: JSON.stringify({ supervisorId: "10000000-0000-4000-8000-000000000001" }),
+    });
+    await expect(assign()).rejects.toThrow();
+    await submit();
     const [document] = await requestDemo<Array<{ id: string }>>("/documents");
-    const approve = () => requestDemo(`/applicants/${applicantId}/decisions`, {
+    await requestDemo(`/applicants/${applicantId}/decisions`, {
       method: "POST", body: JSON.stringify({ decision: "APPROVED", studyDocumentIds: [document!.id] }),
     });
-    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
-    await login("provincial-director");
-    await expect(approve()).rejects.toThrow("مدیر علمی");
+    expect(await requestDemo(`/applicants/${applicantId}`)).toMatchObject({ status: "APPROVED_PENDING_ASSIGNMENT" });
     await login("scientific-supervisor");
-    await approve();
+    expect((await workspace()).users.some(({ phoneNumber }) => phoneNumber === "09000000016")).toBe(false);
+    await login("executive-director");
+    await assign();
+    await login("scientific-supervisor");
     expect((await workspace()).users).toContainEqual(expect.objectContaining({
       phoneNumber: "09000000016", stage: "APPRENTICE",
     }));
-    await expect(approve()).rejects.toThrow();
   });
 
-  it("uses valid canonical province UUIDs and covers all 7 system roles in personas", () => {
+  it("uses valid canonical province UUIDs and covers all 8 system roles in personas", () => {
     const roles = new Set(DEMO_PERSONAS.map((p) => p.user.role));
     for (const r of [
       "APPRENTICE",
@@ -178,6 +206,7 @@ describe("Demo Mode Store & Contract Parity", () => {
       "SCIENTIFIC_SUPERVISOR",
       "PROVINCIAL_DIRECTOR",
       "TRACKING_DIRECTOR",
+      "EXECUTIVE_DIRECTOR",
       "SUPPORT_DIRECTOR",
       "SYSTEM_ADMIN",
     ] as const) {
@@ -190,6 +219,32 @@ describe("Demo Mode Store & Contract Parity", () => {
         expect(validIds.has(p.user.provinceId)).toBe(true);
       }
     }
+  });
+
+  it("publishes a scenario only after the executive records two separate decisions (D-11, FR-040, AT-16)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", { method: "POST", body: JSON.stringify({ personaId }) });
+    const post = (path: string, body: unknown) => requestDemo(path, { method: "POST", body: JSON.stringify(body) });
+    await login("executive-director");
+    const [scenario] = await requestDemo<Array<{ id: string; version: number; caseVersion: number }>>("/scientific-supervisors/me/scenarios");
+    const pending = await post(`/scenarios/${scenario!.id}/review`, {
+      decision: "APPROVED", expectedVersion: scenario!.version, caseVersion: scenario!.caseVersion,
+      reason: "تأیید علمی سناریوی نمونه", idempotencyKey: "demo-scientific-approval-1",
+    }) as { version: number; submittedContentVersion: number; status: string };
+    expect(pending.status).toBe("PENDING_EXECUTIVE_APPROVAL");
+    expect(await requestDemo("/executive/scenarios/bank")).toEqual([]);
+    const approve = () => post(`/scenarios/${scenario!.id}/executive-approval`, {
+      expectedVersion: pending.version, reason: "تأیید اجرایی برای انتشار", idempotencyKey: "demo-executive-approval-1",
+    });
+    await login("tracking-director");
+    await expect(approve()).rejects.toThrow();
+    await login("executive-director");
+    const published = await approve();
+    expect(published).toMatchObject({ status: "APPROVED_INTERNAL", decisions: [
+      { phase: "EXECUTIVE", contentVersion: pending.submittedContentVersion },
+      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion },
+    ] });
+    expect(await requestDemo("/executive/scenarios/bank"))
+      .toContainEqual(expect.objectContaining({ id: scenario!.id }));
   });
 
   it("orders supervisor workspace pending-first, blocks bank for supervisor, and scopes bank for directors", async () => {
@@ -224,12 +279,27 @@ describe("Demo Mode Store & Contract Parity", () => {
     });
     const nationwideBank = await requestDemo<ResourceBankPage>("/resource-bank");
     expect(nationwideBank.items.length).toBeGreaterThanOrEqual(2);
+    const worklist = await requestDemo<unknown[]>("/reporting/tracking-worklist");
+    expect(worklist).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fullName: "سارا کریمی", scientificManager: "دکتر مریم موسوی", provincialManager: "دکتر علی رضایی", pendingCount: 1 }),
+      expect.objectContaining({ fullName: "هستی مرادی", kind: "applicant", scientificManager: null, pendingCount: 1 }),
+    ]));
+    const existing = await requestDemo<Array<{ provinceId: string }>>("/applicants");
+    const draft = await requestDemo<{ status: string }>("/applicants", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: "متقاضی ثبت‌شده توسط مدیر پیگیری", nationalId: "1234567890", phoneNumber: "09000000095",
+        age: 25, provinceId: existing[0]!.provinceId, education: "کارشناسی", fieldOfStudy: "تاریخ",
+      }),
+    });
+    expect(draft.status).toBe("PENDING");
 
     await requestDemo("/demo/login", {
       method: "POST",
       body: JSON.stringify({ personaId: "provincial-director" }),
     });
     const scopedBank = await requestDemo<ResourceBankPage>("/resource-bank");
+    await expect(requestDemo("/reporting/tracking-worklist")).rejects.toThrow();
     expect(scopedBank.items.length).toBeGreaterThanOrEqual(1);
     expect(scopedBank.items.length).toBeLessThanOrEqual(nationwideBank.items.length);
   });
@@ -316,7 +386,27 @@ describe("Demo Mode Store & Contract Parity", () => {
       body: JSON.stringify({ personaId: "provincial-director" }),
     });
     const before = await requestDemo<ProvincialCoverage>("/reporting/provincial-coverage");
-    expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 1, activeResearchCases: 4 });
+    expect(before).toEqual({ registeredPeople: 8, submittedPeople: 7, reviewingPeople: 0, activeResearchCases: 4 });
+    const followUps = await requestDemo<Array<{ fullName: string; status: string }>>("/reporting/provincial-requests");
+    expect(followUps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fullName: "زهرا قاسمی", status: "SUBMITTED" }),
+      expect.objectContaining({ fullName: "مهدی ابراهیمی", status: "REVISION_REQUESTED" }),
+      expect.objectContaining({ fullName: "ریحانه شریفی", status: "SUBMITTED" }),
+      expect.objectContaining({ fullName: "سارا کریمی", status: "SUBMITTED" }),
+    ]));
+    const revision = await requestDemo<{ canReview: boolean; stages: Array<{ id: string; stageType: string }> }>(
+      "/research-cases/80000000-0000-4000-8000-000000000022",
+    );
+    expect(revision.canReview).toBe(false);
+    const explanation = revision.stages.find(({ stageType }) => stageType === "EXPLANATION")!;
+    const reports = await requestDemo<Array<{ id: string; decisions: Array<{ reason: string }> }>>(
+      `/stages/${explanation.id}/submissions`,
+    );
+    expect(reports.flatMap(({ decisions }) => decisions).some(({ reason }) => reason.includes("غیبت"))).toBe(true);
+    await expect(requestDemo(`/submissions/${reports[0]!.id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "APPROVED", reason: "بازخورد آزمایشی", caseVersion: 3 }),
+    })).rejects.toThrow();
     const [person] = await requestDemo<Array<{ provinceId: string }>>("/reporting/provincial-people");
     const created = await requestDemo<{ id: string; status: string }>("/applicants", {
       method: "POST",

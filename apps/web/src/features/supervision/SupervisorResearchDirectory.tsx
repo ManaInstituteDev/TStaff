@@ -46,7 +46,9 @@ export function SupervisorResearchDirectory() {
     .sort((a, b) => a.item.title.localeCompare(b.item.title, "fa"));
   return (
     <div className="space-y-4">
-      <PageHeader title="مسئله‌پژوهی‌ها" />
+      <PageHeader title="مسئله‌پژوهی‌ها" actions={(users ?? []).some((user) => user.stage === "INTERN" && user.canCreateResearch) && (
+        <Link to="/projects/new" className="rounded-xl bg-[var(--forest)] px-4 py-2 text-sm text-white">ایجاد پژوهش</Link>
+      )} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="وضعیت پرونده" className="flex flex-wrap gap-2">
           {statusFilters.map(({ value, label }) => (

@@ -17,6 +17,8 @@ import { AppPortalDispatcher } from "../portals/AppPortalDispatcher.js";
 import { ResearchCasesView } from "../features/research/ResearchCasesView.js";
 import { ProjectCreatePage } from "../features/research/ProjectCreatePage.js";
 import { ApplicantsView } from "../features/applicants/ApplicantsView.js";
+import { SupervisorPeopleView } from "../features/supervision/SupervisorPeopleView.js";
+import { SupervisorUserProfileView } from "../features/supervision/SupervisorUserProfileView.js";
 import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.js";
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
@@ -97,6 +99,9 @@ function RouteContent() {
     return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
     return <ResourceBankView onNotify={notify} />;
+  if (/^\/supervision\/users\/[^/]+\/?$/.test(pathname) &&
+      ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role))
+    return <SupervisorUserProfileView onNotify={notify} tracking />;
   if (/^\/projects\/new\/?$/.test(pathname))
     return <ProjectCreatePage onNotify={notify} />;
   if (pathname.startsWith("/projects")) {
@@ -104,7 +109,7 @@ function RouteContent() {
       <ResearchCasesView
         onNotify={notify}
         researcherId={query.get("researcherId") ?? undefined}
-        canManage={currentUser.role === "SCIENTIFIC_SUPERVISOR"}
+        canManage={["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role)}
       />
     );
   }
@@ -115,7 +120,9 @@ function RouteContent() {
   if (/^\/admissions\/[^/]+\/?$/.test(pathname))
     return <ApplicantDetailPage onNotify={notify} />;
   if (pathname.startsWith("/admissions"))
-    return <ApplicantsView onNotify={notify} />;
+    return currentUser.role === "PROVINCIAL_DIRECTOR"
+      ? <SupervisorPeopleView onNotify={notify} provincial />
+      : <ApplicantsView onNotify={notify} />;
   return <AppPortalDispatcher onNotify={notify} />;
 }
 
@@ -245,7 +252,8 @@ function AppContent() {
   );
   return (
     <NoticeContext.Provider value={addToast}>
-      {home && currentUser.role === "SCIENTIFIC_SUPERVISOR" ? (
+      {currentUser && location.pathname.replace(/\/$/, "") === "/supervision/dashboard" &&
+      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role) ? (
         <ScientificDashboardProvider
           key={currentUser.id}
           supervisorId={currentUser.id}
@@ -271,6 +279,7 @@ const paths = [
   "/supervision/users",
   "/supervision/dashboard",
   "/supervision/research",
+  "/supervision/reviews",
   "/supervision/people",
   "/supervision/users/:userId",
   "/supervision/evaluations",
@@ -287,6 +296,7 @@ const paths = [
   "/messages/:conversationId",
   "/province/metrics",
   "/tracking/:section",
+  "/executive/scenarios",
   "/support/tickets",
   "/support/tickets/:ticketId",
   "/support/users",

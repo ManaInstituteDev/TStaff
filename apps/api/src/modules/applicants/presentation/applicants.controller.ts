@@ -46,7 +46,7 @@ export class ApplicantsController {
   ) {}
 
   @Post()
-  @RequireRoles("PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN")
   @ApiOperation({
     summary: "ثبت پرونده پیش‌نویس متقاضی توسط مدیر استانی (FR-001, FR-056)",
   })
@@ -68,8 +68,7 @@ export class ApplicantsController {
       }
       const roles = this.roles(request);
       if (
-        roles.includes("PROVINCIAL_DIRECTOR") &&
-        !roles.includes("SYSTEM_ADMIN")
+        !this.hasGlobalAdmissionAccess(roles)
       ) {
         if (
           !(await this.organizationService.canAccessProvince(
@@ -89,18 +88,13 @@ export class ApplicantsController {
   }
 
   @Post(":id/submit")
-  @RequireRoles("SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN")
+  @RequireRoles("TRACKING_DIRECTOR")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "شروع بررسی علمی پرونده توسط مدیر علمی منتسب (FR-002, D-09)",
+    summary: "شروع بررسی علمی پرونده در کارتابل پیگیری (FR-002, D-11)",
   })
   async submitForReview(@Param("id") id: string, @Req() request: any) {
-    const roles = this.roles(request);
-    const applicant = await this.applicantsService.submitForReview(
-      id,
-      request.user.id,
-      roles.includes("SYSTEM_ADMIN") ? undefined : request.user.id,
-    );
+    const applicant = await this.applicantsService.submitForReview(id, request.user.id, request.user.role);
     return applicant.toJSON();
   }
 
@@ -138,12 +132,13 @@ export class ApplicantsController {
         id,
         supervisorId,
         request.user.id,
+        request.user.role,
       )
     ).toJSON();
   }
 
   @Post(":id/decisions")
-  @RequireRoles("SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN")
+  @RequireRoles("TRACKING_DIRECTOR")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "ثبت تصمیم ارزیابی علمی: تأیید یا رد متقاضی (FR-002, AT-01)",
@@ -157,10 +152,8 @@ export class ApplicantsController {
     const applicant = await this.applicantsService.reviewDecision(
       id,
       validated,
-      (request.user.roles ?? [request.user.role]).includes("SYSTEM_ADMIN")
-        ? undefined
-        : request.user.id,
       request.user.id,
+      request.user.role,
     );
     return applicant.toJSON();
   }
@@ -187,48 +180,18 @@ export class ApplicantsController {
   @Get(":id")
   @RequireRoles(
     "PROVINCIAL_DIRECTOR",
-    "SCIENTIFIC_SUPERVISOR",
     "TRACKING_DIRECTOR",
     "SYSTEM_ADMIN",
   )
   @ApiOperation({ summary: "مشاهده مشخصات پرونده متقاضی" })
   async getApplicant(@Param("id") id: string, @Req() request: any) {
-    const applicant = await this.applicantsService.getById(id);
-    const roles = this.roles(request);
-    if (!roles.includes("SYSTEM_ADMIN")) {
-      if (
-        roles.includes("SCIENTIFIC_SUPERVISOR") &&
-        !roles.includes("PROVINCIAL_DIRECTOR")
-      ) {
-        if (applicant.initialSupervisorId !== request.user.id) {
-          throw new ForbiddenException(
-            "این متقاضی به مدیر علمی دیگری ارجاع شده است",
-          );
-        }
-      } else if (roles.includes("PROVINCIAL_DIRECTOR")) {
-        const hasProvince = await this.organizationService?.canAccessProvince(
-          request.user.id,
-          applicant.provinceId ?? null,
-        );
-        const hasReferral = await this.resourceBankService?.canReadApplicant(
-          request.user.id,
-          applicant.id,
-        );
-        const sameSupervisor =
-          roles.includes("SCIENTIFIC_SUPERVISOR") &&
-          applicant.initialSupervisorId === request.user.id;
-        if (!hasProvince && !hasReferral && !sameSupervisor) {
-          throw new ForbiddenException("این متقاضی در قلمرو استانی شما نیست");
-        }
-      }
-    }
-    return applicant.toJSON();
+    await this.assertProvincialScope(id, request);
+    return (await this.applicantsService.getById(id)).toJSON();
   }
 
   @Get()
   @RequireRoles(
     "PROVINCIAL_DIRECTOR",
-    "SCIENTIFIC_SUPERVISOR",
     "TRACKING_DIRECTOR",
     "SYSTEM_ADMIN",
   )
@@ -241,66 +204,26 @@ export class ApplicantsController {
     @Query("status") status?: string,
   ) {
     const roles = this.roles(request);
-    if (
-      provinceId &&
-      roles.includes("PROVINCIAL_DIRECTOR") &&
-      !roles.includes("SYSTEM_ADMIN") &&
-      this.organizationService
-    ) {
-      if (
-        !(await this.organizationService.canAccessProvince(
-          request.user.id,
-          provinceId,
-        ))
-      ) {
-        throw new ForbiddenException("این استان در قلمرو دسترسی شما نیست");
+    if (this.hasGlobalAdmissionAccess(roles)) {
+      return (await this.applicantsService.list({ provinceId, status })).map((applicant) => applicant.toJSON());
+    }
+    const allowedProvinces = new Set(await this.organizationService?.provinceIds(request.user.id));
+    if (provinceId && !allowedProvinces.has(provinceId)) {
+      throw new ForbiddenException("این استان در قلمرو دسترسی شما نیست");
+    }
+    const applicants = await this.applicantsService.list({ provinceId, status });
+    const filtered = await Promise.all(applicants.map(async (applicant) => {
+      if ((applicant.provinceId && allowedProvinces.has(applicant.provinceId)) ||
+        await this.resourceBankService?.canReadApplicant(request.user.id, applicant.id)) {
+        return applicant.toJSON();
       }
-    }
-    const supervisorFilter =
-      roles.includes("SCIENTIFIC_SUPERVISOR") &&
-      !roles.includes("SYSTEM_ADMIN") &&
-      !roles.includes("PROVINCIAL_DIRECTOR")
-        ? request.user.id
-        : undefined;
-    const applicants = await this.applicantsService.list(
-      {
-        provinceId,
-        status,
-      },
-      supervisorFilter,
-    );
-    if (
-      roles.includes("SYSTEM_ADMIN") ||
-      !roles.includes("PROVINCIAL_DIRECTOR") ||
-      !this.organizationService
-    ) {
-      return applicants.map((a) => a.toJSON());
-    }
-    const allowedProvinces = new Set(
-      await this.organizationService.provinceIds(request.user.id),
-    );
-    const filtered = await Promise.all(
-      applicants.map(async (applicant) => {
-        if (applicant.provinceId && allowedProvinces.has(applicant.provinceId))
-          return applicant;
-        if (
-          await this.resourceBankService?.canReadApplicant(
-            request.user.id,
-            applicant.id,
-          )
-        )
-          return applicant;
-        if (
-          roles.includes("SCIENTIFIC_SUPERVISOR") &&
-          applicant.initialSupervisorId === request.user.id
-        )
-          return applicant;
-        return null;
-      }),
-    );
-    return filtered
-      .filter((item): item is NonNullable<typeof item> => item !== null)
-      .map((a) => a.toJSON());
+      return null;
+    }));
+    return filtered.filter((applicant) => applicant !== null);
+  }
+
+  private hasGlobalAdmissionAccess(roles: string[]) {
+    return roles.some((role) => ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(role));
   }
 
   private roles(request: any): string[] {
@@ -309,14 +232,9 @@ export class ApplicantsController {
 
   private async assertProvincialScope(applicantId: string, request: any) {
     const roles = this.roles(request);
-    if (
-      roles.includes("SYSTEM_ADMIN") ||
-      !roles.includes("PROVINCIAL_DIRECTOR") ||
-      !this.organizationService
-    )
-      return;
+    if (this.hasGlobalAdmissionAccess(roles)) return;
     const applicant = await this.applicantsService.getById(applicantId);
-    const hasProvince = await this.organizationService.canAccessProvince(
+    const hasProvince = await this.organizationService?.canAccessProvince(
       request.user.id,
       applicant.provinceId ?? null,
     );

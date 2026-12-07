@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
+  hasEffectiveRole,
   CreateResearchCaseDtoSchema,
   RollbackStageDtoSchema,
   ReviewDecisionDtoSchema,
@@ -46,10 +47,11 @@ export class ResearchController {
     if (!validated.researcherId || !(await this.researchService.isResearchEligibleUser(validated.researcherId))) {
       throw new ForbiddenException("پرونده پژوهشی فقط برای کارورز فعال ایجاد می‌شود (AT-02)");
     }
-    if (!validated.researcherId || !(await this.researchService.isSupervisorAssignedToUser(validated.researcherId, request.user.id))) {
+    const roles: string[] = request.user.roles ?? [request.user.role];
+    if (!hasEffectiveRole(roles, "TRACKING_DIRECTOR") && !(await this.researchService.isSupervisorAssignedToUser(validated.researcherId, request.user.id))) {
       throw new UnauthorizedException("فقط مدیر علمی منتسب می‌تواند برای این کارورز پژوهش ایجاد کند");
     }
-    const rCase = await this.researchService.createCase(validated, request.user.id);
+    const rCase = await this.researchService.createCase(validated, request.user.id, roles);
     return rCase.toJSON();
   }
 
@@ -80,9 +82,9 @@ export class ResearchController {
       throw new ForbiddenException("این پرونده خارج از قلمرو دسترسی شماست");
     }
     const rCase = await this.researchService.getCase(id);
-    const canReview = roles.includes("SCIENTIFIC_SUPERVISOR")
+    const canReview = hasEffectiveRole(roles, "TRACKING_DIRECTOR") || (roles.includes("SCIENTIFIC_SUPERVISOR")
       ? await this.researchService.isSupervisorAssignedToCase(id, request.user.id)
-      : false;
+      : false);
     return { ...rCase.toJSON(), canReview };
   }
 
@@ -98,9 +100,9 @@ export class ResearchController {
     return Promise.all(
       cases.map(async (item) => ({
         ...item.toJSON(),
-        canReview: isSupervisor
+        canReview: hasEffectiveRole(roles, "TRACKING_DIRECTOR") || (isSupervisor
           ? await this.researchService.isSupervisorAssignedToCase(item.id, request.user.id)
-          : false,
+          : false),
       })),
     );
   }
@@ -113,7 +115,7 @@ export class ResearchController {
       "عقب‌گرد مرحله و تغییر وضعیت خودکار مراحل وابسته به REVIEW_REQUIRED (D-05, AT-33)",
   })
   async rollbackStage(@Param("id") id: string, @Body() body: unknown, @Req() request: any) {
-    if (!(await this.researchService.isSupervisorAssignedToCase(id, request.user.id))) {
+    if (!hasEffectiveRole(request.user.roles ?? [request.user.role], "TRACKING_DIRECTOR") && !(await this.researchService.isSupervisorAssignedToCase(id, request.user.id))) {
       throw new ForbiddenException("بازگشت مرحله فقط توسط مدیر علمی منتسب به پژوهش مجاز است");
     }
     const validated = RollbackStageDtoSchema.parse(body);
@@ -143,7 +145,7 @@ export class ResearchController {
     @Body() body: unknown,
   ) {
     const roles: string[] = request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
-    if (!roles.some((role) => ["SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(role))) {
+    if (!hasEffectiveRole(roles, "SCIENTIFIC_SUPERVISOR") && !roles.includes("SYSTEM_ADMIN")) {
       throw new ForbiddenException("فقط مدیر علمی می‌تواند تصمیم داوری ثبت کند");
     }
     const stageType = StageTypeSchema.parse(rawStageType);
@@ -159,6 +161,7 @@ export class ResearchController {
       stageType,
       supervisorId,
       validated,
+      roles,
     );
     return rCase.toJSON();
   }

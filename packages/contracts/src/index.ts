@@ -1,5 +1,6 @@
 import { z, ZodError } from "zod";
 export * from "./workflow.js";
+import { ResearchCaseSnapshotSchema } from "./workflow.js";
 export * from "./resource-bank.js";
 export * from "./provinces.js";
 
@@ -68,6 +69,7 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export const ApplicantStatusSchema = z.enum([
   "PENDING",
   "IN_REVIEW",
+  "APPROVED_PENDING_ASSIGNMENT",
   "APPROVED",
   "REJECTED",
   "ARCHIVED",
@@ -179,12 +181,25 @@ export const SystemRoleSchema = z.enum([
   "PROVINCIAL_DIRECTOR",
   "SUPPORT_DIRECTOR",
   "TRACKING_DIRECTOR",
+  "EXECUTIVE_DIRECTOR",
   "SYSTEM_ADMIN",
 ]);
 export type SystemRole = z.infer<typeof SystemRoleSchema>;
 
+const trackingCapabilities = new Set(["SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR"]);
+const executiveCapabilities = new Set([
+  ...trackingCapabilities, "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR", "SYSTEM_ADMIN",
+]);
+
+export function hasEffectiveRole(roles: readonly string[], requiredRole: string): boolean {
+  return roles.includes(requiredRole) ||
+    (roles.includes("EXECUTIVE_DIRECTOR") && executiveCapabilities.has(requiredRole)) ||
+    (roles.includes("TRACKING_DIRECTOR") && trackingCapabilities.has(requiredRole));
+}
+
 export const ManagerRoleSchema = z.enum([
   "TRACKING_DIRECTOR",
+  "EXECUTIVE_DIRECTOR",
   "PROVINCIAL_DIRECTOR",
   "SCIENTIFIC_SUPERVISOR",
   "SUPPORT_DIRECTOR",
@@ -639,6 +654,7 @@ export type SubmitReviewDecisionDto = z.infer<
 export const ScenarioStatusSchema = z.enum([
   "DRAFT",
   "UNDER_REVIEW",
+  "PENDING_EXECUTIVE_APPROVAL",
   "APPROVED_INTERNAL",
   "ARCHIVED",
 ]);
@@ -747,6 +763,11 @@ export const ReviewScenarioDtoSchema = z.object({
     .max(100, "کلید یکتایی حداکثر ۱۰۰ کاراکتر است"),
 });
 export type ReviewScenarioDto = z.infer<typeof ReviewScenarioDtoSchema>;
+
+export const ApproveScenarioExecutiveDtoSchema = ReviewScenarioDtoSchema.pick({
+  reason: true, expectedVersion: true, idempotencyKey: true,
+}).strict();
+export type ApproveScenarioExecutiveDto = z.infer<typeof ApproveScenarioExecutiveDtoSchema>;
 
 export const ScenarioBankQuerySchema = z.object({
   query: z.string().max(255).optional(),
@@ -948,7 +969,70 @@ export const ProvincialCoverageSchema = z.object({
 });
 export type ProvincialCoverage = z.infer<typeof ProvincialCoverageSchema>;
 
+const ProvincialRequestSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+});
+export type ProvincialDashboardRequest = z.infer<typeof ProvincialRequestSchema> & {
+  applicantId: string;
+  fullName: string;
+};
+
+export type ProvincialDirectoryCase = {
+  id: string;
+  code: string;
+  title: string;
+  status: string;
+  stages: { stageType: string; status: string }[];
+};
+
+export type TrackingWorklistPerson = {
+  id: string;
+  fullName: string | null;
+  phoneNumber: string;
+  kind: "account" | "applicant";
+  role: SystemRole | null;
+  scientificManager: string | null;
+  provincialManager: string | null;
+  pendingCount: number;
+  oldestPendingAt: string | null;
+  cases?: ProvincialDirectoryCase[];
+};
+
+export function summarizePendingWork(dates: readonly string[], overdueAsOf?: number) {
+  const cutoff = overdueAsOf === undefined ? undefined : overdueAsOf - 72 * 60 * 60 * 1000;
+  const pending = dates.filter((date) => cutoff === undefined || Date.parse(date) <= cutoff);
+  return { pendingCount: pending.length, oldestPendingAt: pending.sort()[0] || null };
+}
+
+const provincialStageLabels: Record<string, string> = {
+  SOURCES: "منابع", EXPLANATION: "تبیین", PRESCRIPTION: "تجویز", SCENARIO: "سناریو",
+};
+
+export function provincialStageFollowUps(
+  research: {
+    title: string;
+    status: string;
+    updatedAt: string;
+    stages: readonly { id: string; stageType: string; status: string; updatedAt?: string }[];
+  },
+): z.infer<typeof ProvincialRequestSchema>[] {
+  if (research.status === "ARCHIVED" || research.status === "COMPLETED") return [];
+  return research.stages
+    .filter(({ status }) => ["SUBMITTED", "REVISION_REQUESTED", "REVIEW_REQUIRED"].includes(status))
+    .map((stage) => ({
+      id: stage.id,
+      title: `${provincialStageLabels[stage.stageType] ?? stage.stageType} · ${research.title}`,
+      status: stage.status,
+      createdAt: stage.updatedAt ?? research.updatedAt,
+    }));
+}
+
 export const ProvincialPersonActivitySchema = z.object({
+  supervisorName: z.string().nullable().optional(),
+  requests: z.array(ProvincialRequestSchema).optional(),
   admission: z.array(z.object({
     action: z.string(),
     occurredAt: z.string(),
@@ -962,6 +1046,9 @@ export const ProvincialPersonActivitySchema = z.object({
     title: z.string(),
     status: z.string(),
     updatedAt: z.string(),
+    stages: z.array(z.object({ stageType: z.string(), status: z.string() })).optional(),
+    history: z.array(z.object({ action: z.string(), occurredAt: z.string() })).optional(),
+    snapshot: ResearchCaseSnapshotSchema.optional(),
   })),
 });
 export type ProvincialPersonActivity = z.infer<typeof ProvincialPersonActivitySchema>;
@@ -1161,6 +1248,8 @@ export const ScenarioVersionDtoSchema = z.object({
 export type ScenarioVersionDto = z.infer<typeof ScenarioVersionDtoSchema>;
 
 export const ScenarioDecisionDtoSchema = z.object({
+  phase: z.enum(["SCIENTIFIC", "EXECUTIVE"]).optional(),
+  contentVersion: z.number().int().positive().nullable().optional(),
   id: z.string(),
   reviewerId: z.string(),
   reviewerName: z.string().nullable().optional(),

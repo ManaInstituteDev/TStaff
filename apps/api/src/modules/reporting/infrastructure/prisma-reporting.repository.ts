@@ -55,7 +55,7 @@ export class PrismaReportingRepository implements ReportingRepositoryPort {
       this.prisma.applicant.count({
         where: {
           ...applicantFilter,
-          status: "PENDING",
+          status: "APPROVED_PENDING_ASSIGNMENT",
           initialSupervisorId: null,
         },
       }),

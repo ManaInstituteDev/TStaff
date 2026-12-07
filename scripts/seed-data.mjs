@@ -18,6 +18,7 @@ async function main() {
   // 1. Seed Roles (Authoritative System Roles)
   const roles = [
     { name: "TRACKING_DIRECTOR", description: "مدیر پیگیری و ارشد سامانه" },
+    { name: "EXECUTIVE_DIRECTOR", description: "مدیر اجرایی و تأییدکننده نهایی سناریو" },
     { name: "PROVINCIAL_DIRECTOR", description: "مدیر استانی شبکه پژوهشگران" },
     { name: "SCIENTIFIC_SUPERVISOR", description: "مدیر علمی (داوری و راهبری پرونده‌ها)" },
     { name: "SUPPORT_DIRECTOR", description: "مدیر پشتیبانی و رسیدگی به کاربران" },

@@ -225,7 +225,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
 
   const backTarget = fromResourceId
     ? `/resource-bank/${encodeURIComponent(fromResourceId)}`
-    : "/admissions";
+    : (currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR") ? "/tracking/users?tab=admissions" : "/admissions";
 
   if (loadingInit)
     return <LoadingState message="در حال آماده‌سازی فرم پذیرش..." />;
@@ -239,7 +239,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
         breadcrumbs={[
           {
             label: fromResourceId ? "بانک منابع" : "پذیرش متقاضیان",
-            to: fromResourceId ? "/resource-bank" : "/admissions",
+            to: fromResourceId ? "/resource-bank" : backTarget,
           },
           { label: "ثبت متقاضی جدید" },
         ]}

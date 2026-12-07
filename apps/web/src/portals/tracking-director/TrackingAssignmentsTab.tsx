@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ShieldCheck, UserCheck, Users } from "lucide-react";
 import type { CaseSupervisorDto, DirectoryUserDto } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
@@ -12,6 +12,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 
 interface TrackingAssignmentsTabProps {
+  embedded?: boolean;
   managers: Array<{
     id: string;
     fullName: string;
@@ -59,6 +60,7 @@ interface ProvincialManagerOption {
 export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
   managers,
   onNotify,
+  embedded = false,
 }) => {
   const [searchParams] = useSearchParams();
   const requestedUserId = searchParams.get("userId");
@@ -94,8 +96,8 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     try {
       const [usersRes, casesRes, grantsRes] = await Promise.all([
         apiClient.get<DirectoryUserDto[]>("/users"),
-        apiClient.get<ResearchCaseItem[]>("/research-cases/directory"),
-        apiClient
+        embedded ? [] : apiClient.get<ResearchCaseItem[]>("/research-cases/directory"),
+        embedded ? [] : apiClient
           .get<UserGrantRow[]>("/organization/user-grants")
           .catch(() => []),
       ]);
@@ -112,7 +114,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     } finally {
       if (!background) setLoading(false);
     }
-  }, [onNotify]);
+  }, [embedded, onNotify]);
 
   useAutoRefresh(() => loadBase(true), !loading && !busy);
 
@@ -167,7 +169,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
   useEffect(() => {
     if (
       !requestedUserId ||
-      !directoryUsers.some((user) => user.id === requestedUserId)
+      !directoryUsers.some((user) => user.id === requestedUserId && (user.role === "APPRENTICE" || user.role === "INTERN"))
     )
       return;
     setSelectedTraineeId(requestedUserId);
@@ -302,8 +304,22 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     managers.find((m) => m.id === id)?.fullName ??
     id;
 
+  const viewedUser = directoryUsers.find(({ id, role }) =>
+    id === requestedUserId && (role === "APPRENTICE" || role === "INTERN"));
+  if (embedded && !viewedUser) return <p role="status">کاربر در دسترس نیست.</p>;
+
   return (
     <div className="space-y-5">
+      {embedded && viewedUser && (
+        <Card variant="default" title={viewedUser.fullName ?? viewedUser.phoneNumber}>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <Link className="underline" to={`/tracking/users?tab=${viewedUser.role === "APPRENTICE" ? "apprentices" : "researchers"}`}>بازگشت به کاربران</Link>
+            {viewedUser.role === "INTERN" && (
+              <Link className="underline" to={`/projects?researcherId=${encodeURIComponent(viewedUser.id)}`}>پژوهش‌های کاربر</Link>
+            )}
+          </div>
+        </Card>
+      )}
       {/* Section 1: User-Level Supervisor Assignments */}
       <Card
         variant="default"
@@ -316,7 +332,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
         subtitle="انتساب به کاربر، دسترسی مشاهده پروفایل فرد و پژوهش‌های او را فعال می‌کند."
       >
         <div className="space-y-4">
-          <label className="block max-w-xl text-xs font-medium text-[#162F48]">
+          {!embedded && <label className="block max-w-xl text-xs font-medium text-[#162F48]">
             انتخاب کاربر (کارآموز / کارورز)
             <select
               value={selectedTraineeId}
@@ -338,7 +354,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
 
           {selectedTraineeId && (
             <div className="space-y-3 border-t border-[#087674]/10 pt-3">
@@ -457,6 +473,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
         )}
       </Card>
 
+      {!embedded && <>
       {/* D-09: case assignments are read-only and must match the owner's single supervisor. */}
       <Card
         variant="default"
@@ -624,6 +641,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
           )}
         </div>
       </Card>
+      </>}
     </div>
   );
 };

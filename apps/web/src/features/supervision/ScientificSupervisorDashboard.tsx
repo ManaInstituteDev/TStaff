@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -13,11 +13,25 @@ import {
 } from "./scientific-dashboard.js";
 import "./scientific-dashboard.css";
 
-function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
+type WorkQueueRow = ScientificDashboardData["rows"][number] & {
+  managers?: { scientific: string | null; provincial: string | null };
+  assignmentPath?: string;
+};
+
+export function WorkQueue({ rows, action, tracking = false, description }: {
+  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean; description?: string | undefined;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const requestedPage = Number(searchParams.get("queuePage") ?? 1);
-  const pagination = paginateDashboardRows(rows, requestedPage);
+  const query = tracking ? searchParams.get("q") ?? "" : "";
+  const pendingOnly = tracking && searchParams.get("pending") === "1";
+  const filtered = rows.filter((row) =>
+    (!pendingOnly || row.count > 0) &&
+    [row.name, row.phoneNumber, row.group, row.managers?.scientific, row.managers?.provincial]
+      .join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const pagination = paginateDashboardRows(filtered, requestedPage);
   const returnTo = `${location.pathname}${location.search}`;
 
   useEffect(() => {
@@ -36,6 +50,16 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
     setSearchParams(next);
   };
 
+  const changeFilter = (value: string, pending: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    if (pending) next.set("pending", "1");
+    else next.delete("pending");
+    next.delete("queuePage");
+    setSearchParams(next, { replace: true });
+  };
+
   const pages = Array.from(
     { length: pagination.totalPages },
     (_, index) => index + 1,
@@ -45,13 +69,61 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
       className="scientific-dashboard__card scientific-dashboard__queue"
       aria-label="کارتابل مدیریت"
     >
-      <header className="scientific-dashboard__heading">
-        <h2>کارتابل مدیریت</h2>
-        <p>افراد نیازمند اقدام</p>
+      <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2>کارتابل مدیریت</h2>
+          <p>{description ?? (tracking ? "افراد و پرونده‌های پذیرش شبکه" : "افراد نیازمند اقدام")}</p>
+        </div>
+        {action}
       </header>
-      {rows.length ? (
+      {tracking && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input type="search" aria-label="جست‌وجوی کارتابل" placeholder="نام، شماره همراه یا نام مدیر"
+            className="min-w-40 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"
+            value={query} onChange={(event) => changeFilter(event.target.value, pendingOnly)} />
+          {[
+            { pending: false, label: "همهٔ افراد", count: rows.length },
+            { pending: true, label: "نیازمند اقدام", count: rows.filter(({ count }) => count > 0).length },
+          ].map(({ pending, label, count }) => (
+            <button type="button" key={label} aria-pressed={pendingOnly === pending}
+              className={`rounded-xl border border-[var(--line)] px-3 py-2 text-xs font-semibold ${pendingOnly === pending ? "bg-[var(--forest)] text-white" : ""}`}
+              onClick={() => changeFilter(query, pending)}>
+              {label} ({dashboardNumber.format(count)})
+            </button>
+          ))}
+        </div>
+      )}
+      {filtered.length ? (
+        <>
+        <ul className="scientific-dashboard__mobile-queue space-y-3">
+          {pagination.rows.map((row) => {
+            const date = formatDashboardFollowUp(row.date);
+            return (
+              <li key={row.to} className="space-y-2 rounded-xl border border-[var(--line)] p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Link to={row.to} state={{ returnTo }} className="min-w-0 break-words font-bold underline">
+                    {row.name}
+                  </Link>
+                  <span className="shrink-0 text-xs">{dashboardNumber.format(row.count)} اقدام</span>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                  <span>{row.group}</span>
+                  <bdi>{row.phoneNumber}</bdi>
+                  {date && row.date && <time dateTime={row.date}>{date}</time>}
+                </div>
+                {tracking && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                    <span>علمی · {row.managers?.scientific ?? "تعیین نشده"}</span>
+                    <span>استانی · {row.managers?.provincial ?? "تعیین نشده"}</span>
+                    {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         <div
-          className="overflow-x-auto overscroll-x-contain"
+          className="scientific-dashboard__desktop-queue overflow-x-auto overscroll-x-contain"
           role="region"
           aria-label="جدول کارتابل"
           tabIndex={0}
@@ -61,6 +133,7 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
               <tr>
                 <th scope="col">عضو</th>
                 <th scope="col">سمت</th>
+                {tracking && <th scope="col">مدیر علمی و مدیر استانی</th>}
                 <th scope="col">اقدام‌های مورد نیاز</th>
                 <th scope="col">تاریخ پیگیری</th>
               </tr>
@@ -84,6 +157,13 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
                       </Link>
                     </th>
                     <td>{row.group}</td>
+                    {tracking && (
+                      <td className="min-w-40">
+                        <div>علمی · {row.managers?.scientific ?? "تعیین نشده"}</div>
+                        <div>استانی · {row.managers?.provincial ?? "تعیین نشده"}</div>
+                        {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                      </td>
+                    )}
                     <td>
                       <span className="scientific-dashboard__count">
                         {dashboardNumber.format(row.count)}
@@ -102,6 +182,7 @@ function WorkQueue({ rows }: Pick<ScientificDashboardData, "rows">) {
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         <p className="scientific-dashboard__empty">
           موردی برای رسیدگی وجود ندارد.
@@ -359,6 +440,18 @@ function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
   );
 }
 
+export function ManagementDashboardPanels({ data, queueAction }: { data: ScientificDashboardData; queueAction?: ReactNode }) {
+  return (
+    <div className="scientific-dashboard__panels">
+      <WorkQueue rows={data.rows} action={queueAction} />
+      <div className="scientific-dashboard__charts">
+        <ResearchChart research={data.research} researchTotal={data.researchTotal} />
+        <PeopleChart groups={data.groups} />
+      </div>
+    </div>
+  );
+}
+
 export function ScientificSupervisorDashboard() {
   const dashboard = useScientificDashboard();
   if (!dashboard) return null;
@@ -372,16 +465,7 @@ export function ScientificSupervisorDashboard() {
       ) : state.status === "error" ? (
         <ErrorState message={state.message} onRetry={retry} />
       ) : (
-        <div className="scientific-dashboard__panels">
-          <WorkQueue rows={state.data.rows} />
-          <div className="scientific-dashboard__charts">
-            <ResearchChart
-              research={state.data.research}
-              researchTotal={state.data.researchTotal}
-            />
-            <PeopleChart groups={state.data.groups} />
-          </div>
-        </div>
+        <ManagementDashboardPanels data={state.data} />
       )}
     </div>
   );

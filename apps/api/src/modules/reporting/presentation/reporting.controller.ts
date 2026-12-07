@@ -22,6 +22,7 @@ import {
 } from "../../../platform/security/stage.guard.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { ProvincialPeopleService } from "../application/provincial-people.service.js";
+import { TrackingWorklistService } from "../application/tracking-worklist.service.js";
 
 @ApiTags("Reporting (داشبوردهای گزارش‌گیری و نظارت مدیریتی)")
 @Controller("reporting")
@@ -42,7 +43,21 @@ export class ReportingController {
     @Optional()
     @Inject(ProvincialPeopleService)
     private readonly provincialPeople?: ProvincialPeopleService,
+    @Optional() @Inject(TrackingWorklistService)
+    private readonly trackingWorklist?: TrackingWorklistService,
   ) {}
+
+  @Get("tracking-worklist")
+  @RequireRoles("TRACKING_DIRECTOR")
+  getTrackingWorklist() {
+    return this.trackingWorklist!.list();
+  }
+
+  @Get("executive-overdue-worklist")
+  @RequireRoles("EXECUTIVE_DIRECTOR")
+  getExecutiveOverdueWorklist() {
+    return this.trackingWorklist!.list(Date.now());
+  }
 
   @Get("provincial-coverage")
   @RequireRoles("PROVINCIAL_DIRECTOR")
@@ -53,8 +68,13 @@ export class ReportingController {
   @Get("provincial-people")
   @RequireRoles("PROVINCIAL_DIRECTOR")
   async getProvincialPeople(@Req() request: { user: { id: string } }) {
-    const people = await this.provincialPeople!.list(request.user.id);
-    return people.map((applicant) => applicant.toJSON());
+    return this.provincialPeople!.directory(request.user.id);
+  }
+
+  @Get("provincial-requests")
+  @RequireRoles("PROVINCIAL_DIRECTOR")
+  getProvincialRequests(@Req() request: { user: { id: string } }) {
+    return this.provincialPeople!.requests(request.user.id);
   }
 
   @Get("provincial-people/:id")
@@ -82,7 +102,7 @@ export class ReportingController {
       request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
     if (
       roles.includes("PROVINCIAL_DIRECTOR") &&
-      !roles.includes("TRACKING_DIRECTOR") &&
+      !roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR") &&
       !roles.includes("SYSTEM_ADMIN") &&
       this.organization
     ) {
@@ -130,7 +150,7 @@ export class ReportingController {
       request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
     if (
       roles.includes("SCIENTIFIC_SUPERVISOR") &&
-      !roles.includes("TRACKING_DIRECTOR") &&
+      !roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR") &&
       !roles.includes("SYSTEM_ADMIN") &&
       querySupervisorId &&
       querySupervisorId !== request.user?.id

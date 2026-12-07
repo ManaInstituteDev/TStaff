@@ -1,6 +1,6 @@
-import { isAccountProfileComplete } from "@tstaff/contracts";
+import { hasEffectiveRole, isAccountProfileComplete } from "@tstaff/contracts";
 import type { AccountProfileDetails } from "@tstaff/contracts";
-import { CreateStageSubmissionDtoSchema, SubmitReviewDecisionDtoSchema } from "@tstaff/contracts";
+import { CreateResearchCaseDtoSchema, CreateStageSubmissionDtoSchema, RollbackStageDtoSchema, SubmitReviewDecisionDtoSchema } from "@tstaff/contracts";
 import {
   IRAN_PROVINCES,
   provinceNameFromId,
@@ -101,6 +101,16 @@ export interface DemoState {
   provincialManagerAssignments: Record<string, DemoProvincialManagerAssignment>;
 }
 
+function resetLegacyDemoAdmission(applicant: DemoApplicant): DemoApplicant {
+  if (applicant.studyDocumentIds || !["PENDING", "IN_REVIEW", "REOPEN_REQUESTED"].includes(applicant.status) ||
+    !applicant.initialSupervisorId) return { ...applicant };
+  return {
+    ...applicant,
+    status: applicant.status === "IN_REVIEW" ? "PENDING" : applicant.status,
+    initialSupervisorId: null,
+  };
+}
+
 function initialState(): DemoState {
   return {
     version: 2,
@@ -113,7 +123,7 @@ function initialState(): DemoState {
       "20000000-0000-4000-8000-000000000002": DEMO_DOCUMENT_SEEDS.map(({ versionId }) => versionId),
     },
     evaluations: structuredClone([DEMO_PENDING_EVALUATION, ...DEMO_SCIENTIFIC_EVALUATIONS]),
-    applicants: DEMO_APPLICANTS.map((a) => ({ ...a })),
+    applicants: DEMO_APPLICANTS.map(resetLegacyDemoAdmission),
     archivedDocumentIds: [],
     researchCases: DEMO_RESEARCH_CASES.map((c) => ({ ...c, stages: c.stages.map((s) => ({ ...s })), supervisors: c.supervisors?.map((s) => ({ ...s })) })),
     changeRequests: DEMO_CHANGE_REQUESTS.map((r) => ({ ...r })),
@@ -153,9 +163,9 @@ export function readDemoState(): DemoState {
       readVersions: { ...seed.readVersions, ...parsed.readVersions },
       users: Array.isArray(parsed.users) ? addMissing(parsed.users.map((user) => ({
         ...user, userCode: user.userCode ?? seed.users.find(({ id }) => id === user.id)?.userCode,
-      })), seed.users.filter(({ id }) => sampleUserIds.has(id))) : seed.users,
+      })), seed.users.filter(({ id, role }) => sampleUserIds.has(id) || role === "EXECUTIVE_DIRECTOR")) : seed.users,
       applicants: Array.isArray(parsed.applicants)
-        ? addMissing(parsed.applicants.map((item) => ({ ...seed.applicants.find(({ id }) => id === item.id), ...item })),
+        ? addMissing(parsed.applicants.map((item) => resetLegacyDemoAdmission({ ...seed.applicants.find(({ id }) => id === item.id), ...item })),
           seed.applicants.filter(({ phoneNumber }) => seed.users.some((u) => sampleUserIds.has(u.id) && u.phoneNumber === phoneNumber)))
         : seed.applicants,
       evaluations: Array.isArray(parsed.evaluations) ? addMissing(parsed.evaluations, DEMO_SCIENTIFIC_EVALUATIONS) : seed.evaluations,
@@ -283,7 +293,7 @@ export function getDemoPublishedDocument(documentId: string): PublishedLibraryDo
 
 export function getDemoManagedDocuments() {
   const state = readDemoState();
-  if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") throw new Error("مدیریت کتابخانه فقط برای مدیر علمی است.");
+  if (!hasEffectiveRole([requireDemoSession(state).role], "SCIENTIFIC_SUPERVISOR")) throw new Error("دسترسی به مدیریت کتابخانه مجاز نیست.");
   return DEMO_MANAGED_DOCUMENTS.map((doc) => ({
     ...doc,
     archivedAt: state.archivedDocumentIds.includes(doc.id) ? "2026-11-08T09:00:00.000Z" : null,
@@ -346,24 +356,31 @@ export function requestDemoStudyEvaluation(notes?: string): StudyEvaluationStatu
 
 export function getDemoPendingEvaluations() {
   const state = readDemoState();
-  if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") throw new Error("کارتابل ارزیابی فقط برای مدیر علمی است.");
-  return state.evaluations.filter((e) => e.status === "PENDING").map((e) => {
+  const reviewer = requireDemoSession(state);
+  const delegated = hasEffectiveRole([reviewer.role], "TRACKING_DIRECTOR");
+  if (!hasEffectiveRole([reviewer.role], "SCIENTIFIC_SUPERVISOR")) throw new Error("دسترسی به کارتابل ارزیابی مجاز نیست.");
+  return state.evaluations.filter((e) => e.status === "PENDING").flatMap((e) => {
     const user = state.users.find((i) => i.id === e.userId);
-    return {
+    if (!user || (!delegated && assignedDemoSupervisor(state, user)?.id !== reviewer.id)) return [];
+    return [{
       ...e,
       completedDocuments: e.completedDocuments.map((d) => ({ ...d })),
       userFullName: user?.fullName ?? "کارآموز نمونه",
       userPhone: user?.phoneNumber ?? "",
-      user: user ? { id: user.id, fullName: user.fullName, phoneNumber: user.phoneNumber } : undefined,
-    };
+      user: { id: user.id, fullName: user.fullName, phoneNumber: user.phoneNumber },
+    }];
   });
 }
 
 export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" | "REVISION_REQUIRED", feedback: string): void {
   updateDemoState((state) => {
-    if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") throw new Error("این اقدام فقط برای مدیر علمی فعال است.");
+    const reviewer = requireDemoSession(state);
     const existing = state.evaluations.find((i) => i.id === evaluationId && i.status === "PENDING");
-    if (!existing) throw new Error("درخواست تغییر کرده یا قبلاً بررسی شده است.");
+    const apprentice = state.users.find((item) => item.id === existing?.userId);
+    if (!existing || !apprentice || !(hasEffectiveRole([reviewer.role], "TRACKING_DIRECTOR") ||
+      assignedDemoSupervisor(state, apprentice)?.id === reviewer.id)) {
+      throw new Error("این درخواست در کارتابل ارزیابی شما در دسترس نیست.");
+    }
     const evaluation = { ...existing, status: decision, feedback, updatedAt: new Date().toISOString() };
     const users = decision === "APPROVED"
       ? state.users.map((u) => (u.id === existing.userId ? { ...u, role: "INTERN" as const, roles: ["INTERN" as const], stage: "INTERN" as const } : u))
@@ -372,14 +389,82 @@ export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" 
   });
 }
 
+function assignedDemoSupervisor(state: DemoState, user: CurrentUser): CurrentUser | undefined {
+  const applicant = state.applicants.find((item) => item.phoneNumber === user.phoneNumber && item.status === "APPROVED");
+  const assignmentId = applicant?.initialSupervisorId ?? state.researchCases
+    .filter((item) => item.researcherId === user.id)
+    .flatMap((item) => item.supervisors ?? [])
+    .find((item) => item.isActive && item.role === "MAIN_SUPERVISOR")?.userId;
+  return state.users.find((item) => item.id === assignmentId && item.role === "SCIENTIFIC_SUPERVISOR" && !item.isSuspended);
+}
+
+export function createDemoResearchCase(body: unknown): ResearchCaseItem {
+  const dto = CreateResearchCaseDtoSchema.parse(body);
+  return updateDemoState((state) => {
+    const actor = requireDemoSession(state);
+    const trainee = state.users.find((user) => user.id === dto.researcherId && user.role === "INTERN" && !user.isSuspended);
+    const supervisor = trainee && assignedDemoSupervisor(state, trainee);
+    if (!trainee || !supervisor ||
+      !(supervisor.id === actor.id || hasEffectiveRole([actor.role], "TRACKING_DIRECTOR"))) {
+      throw new Error("تعریف پژوهش برای این کارورز مجاز نیست.");
+    }
+    const now = new Date().toISOString();
+    const prefix = trainee.userCode ?? "P-DEMO-";
+    const nextNumber = state.researchCases.filter((item) => item.researcherId === trainee.id).length + 1;
+    const project: ResearchCaseItem = {
+      id: crypto.randomUUID(), code: `${prefix}${nextNumber}`, title: dto.title, subject: dto.subject,
+      researcherId: trainee.id, status: "DRAFT", version: 1, createdAt: now, updatedAt: now,
+      supervisors: [{ id: crypto.randomUUID(), userId: supervisor.id, role: "MAIN_SUPERVISOR", isActive: true }],
+      stages: (["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"] as const).map((stageType) => ({
+        id: crypto.randomUUID(), stageType, status: stageType === "SOURCES" ? "IN_PROGRESS" : "PENDING", version: 1,
+      })),
+    };
+    return { state: { ...state, researchCases: [...state.researchCases, project] }, result: project };
+  });
+}
+
+export function rollbackDemoResearchCase(caseId: string, body: unknown): ResearchCaseItem {
+  const dto = RollbackStageDtoSchema.parse(body);
+  return updateDemoState((state) => {
+    const actor = requireDemoSession(state);
+    const project = state.researchCases.find((item) => item.id === caseId);
+    if (!project || !(hasEffectiveRole([actor.role], "TRACKING_DIRECTOR") ||
+      (actor.role === "SCIENTIFIC_SUPERVISOR" && project.supervisors?.some((item) => item.isActive && item.userId === actor.id)))) {
+      throw new Error("بازگشت مرحله برای این حساب مجاز نیست.");
+    }
+    const order = ["SOURCES", "EXPLANATION", "PRESCRIPTION", "SCENARIO"];
+    const target = order.indexOf(dto.targetStage);
+    const activeStatus = project.stages.find((stage) => stage.status === "IN_PROGRESS")?.stageType ?? project.status.replace("_STAGE", "");
+    const current = order.indexOf(activeStatus);
+    if (dto.expectedVersion !== project.version || (current >= 0 && target >= current)) {
+      throw new Error("نسخه یا مرحلهٔ مقصد معتبر نیست.");
+    }
+    const updated: ResearchCaseItem = {
+      ...project, status: `${dto.targetStage}_STAGE`, version: project.version + 1, updatedAt: new Date().toISOString(),
+      stages: project.stages.map((stage) => {
+        const index = order.indexOf(stage.stageType);
+        if (index === target) return { ...stage, version: stage.version + 1, status: "IN_PROGRESS" };
+        if (index > target && stage.status !== "PENDING") return { ...stage, version: stage.version + 1, status: "REVIEW_REQUIRED" };
+        return stage;
+      }),
+    };
+    return {
+      state: { ...state, researchCases: state.researchCases.map((item) => item.id === caseId ? updated : item) },
+      result: updated,
+    };
+  });
+}
+
 function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
   const supervisor = requireDemoSession(state);
-  if (supervisor.role !== "SCIENTIFIC_SUPERVISOR") throw new Error("این کارتابل فقط برای مدیر علمی است.");
-  const trainees = state.users.filter((u) => ["APPRENTICE", "INTERN"].includes(u.role));
+  if (!hasEffectiveRole([supervisor.role], "SCIENTIFIC_SUPERVISOR")) throw new Error("دسترسی به کارتابل علمی مجاز نیست.");
+  const delegated = hasEffectiveRole([supervisor.role], "TRACKING_DIRECTOR");
+  const trainees = state.users.filter((u) => ["APPRENTICE", "INTERN"].includes(u.role) &&
+    (delegated || assignedDemoSupervisor(state, u)?.id === supervisor.id));
   const users: SupervisorWorkspaceUser[] = trainees.map((u) => {
     const evalRow = state.evaluations.find((e) => e.userId === u.id && e.status === "PENDING");
     const cases = state.researchCases.filter(
-      (c) => c.researcherId === u.id && c.supervisors?.some((s) => s.userId === supervisor.id && s.isActive),
+      (c) => c.researcherId === u.id && (delegated || c.supervisors?.some((s) => s.userId === supervisor.id && s.isActive)),
     );
     const pendingReqs = state.changeRequests.filter((r) => r.status === "PENDING" && cases.some((c) => c.id === r.researchCaseId));
     const submittedStagesCount = cases.reduce((acc, c) => acc + c.stages.filter((s) => s.status === "SUBMITTED").length, 0);
@@ -416,7 +501,7 @@ function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
       oldestPendingAt,
       pendingStudyEvaluationId: evalRow?.id ?? null,
       changeRequests: pendingReqs,
-      canCreateResearch: true,
+      canCreateResearch: Boolean(assignedDemoSupervisor(state, u)),
       history: [
         ...DEMO_SUPERVISOR_HISTORY.filter(({ aggregateId }) => cases.some(({ id }) => id === aggregateId)),
         ...(applicantMatch && DEMO_SCIENTIFIC_EVALUATIONS.some(({ userId }) => userId === u.id)
@@ -450,9 +535,9 @@ export function getDemoTrainees() {
 export function getDemoSupervisorReviews() {
   const state = readDemoState();
   const supervisor = requireDemoSession(state);
-  if (supervisor.role !== "SCIENTIFIC_SUPERVISOR") return [];
+  if (!hasEffectiveRole([supervisor.role], "SCIENTIFIC_SUPERVISOR")) return [];
   return state.researchCases.flatMap((c) => {
-    if (!c.supervisors?.some(({ userId, isActive }) => userId === supervisor.id && isActive)) return [];
+    if (!hasEffectiveRole([supervisor.role], "TRACKING_DIRECTOR") && !c.supervisors?.some(({ userId, isActive }) => userId === supervisor.id && isActive)) return [];
     const researcher = state.users.find((u) => u.id === c.researcherId);
     return c.stages
       .filter((s) => s.status === "SUBMITTED" && s.stageType !== "SCENARIO")
@@ -476,8 +561,10 @@ export function getDemoSupervisorReviews() {
 
 export function getDemoSupervisorScenarios() {
   const state = readDemoState();
-  if (requireDemoSession(state).role !== "SCIENTIFIC_SUPERVISOR") return [];
-  return (state.caseScenarios ?? DEMO_CASE_SCENARIOS).filter((sc) => sc.status === "UNDER_REVIEW").map((sc) => {
+  const supervisor = requireDemoSession(state);
+  if (!hasEffectiveRole([supervisor.role], "SCIENTIFIC_SUPERVISOR")) return [];
+  return (state.caseScenarios ?? DEMO_CASE_SCENARIOS).filter((sc) => sc.status === "UNDER_REVIEW" && (hasEffectiveRole([supervisor.role], "TRACKING_DIRECTOR") ||
+    state.researchCases.some((item) => item.id === sc.researchCaseId && item.supervisors?.some(({ userId, isActive }) => userId === supervisor.id && isActive)))).map((sc) => {
     const researchCase = state.researchCases.find((c) => c.id === sc.researchCaseId);
     const intern = state.users.find((u) => u.id === researchCase?.researcherId);
     return {
@@ -499,11 +586,11 @@ export function getDemoSupervisorScenarios() {
 export function getDemoApplicants(): ApplicantItem[] {
   const state = readDemoState();
   const user = requireDemoSession(state);
-  if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(user.role)) {
+  if (!["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)) {
     throw new Error("فهرست پذیرش در دسترس این نقش نیست.");
   }
   return state.applicants
-    .filter((applicant) => user.role !== "SCIENTIFIC_SUPERVISOR" || applicant.initialSupervisorId === user.id)
+    .filter((applicant) => user.role !== "PROVINCIAL_DIRECTOR" || state.scopes.some((scope) => scope.managerId === user.id && !scope.revokedAt && scope.provinceId === applicant.provinceId))
     .map((applicant) => ({ ...applicant }));
 }
 
@@ -518,8 +605,10 @@ export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
     const user = requireDemoSession(state);
     const scopes = state.scopes.filter((scope) => scope.managerId === user.id && !scope.revokedAt);
     const provinceId = input.provinceId ?? (scopes.length === 1 ? scopes[0]?.provinceId : undefined);
-    const allowed = scopes.some((scope) => scope.provinceId === provinceId);
-    if (user.role !== "PROVINCIAL_DIRECTOR" || !allowed || !provinceId) throw new Error("ثبت پرونده در این استان مجاز نیست.");
+    const allowed = ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)
+      ? IRAN_PROVINCES.some(({ id }) => id === provinceId)
+      : user.role === "PROVINCIAL_DIRECTOR" && scopes.some((scope) => scope.provinceId === provinceId);
+    if (!allowed || !provinceId) throw new Error("ثبت پرونده در این استان مجاز نیست.");
     if (state.applicants.some((item) => item.phoneNumber === input.phoneNumber || (!!input.nationalId && item.nationalId === input.nationalId))) {
       throw new Error("پرونده‌ای با این شماره تماس یا کد ملی ثبت شده است.");
     }
@@ -542,60 +631,26 @@ export function createDemoApplicant(input: ApplicantIntake): ApplicantItem {
 export function updateDemoApplicantStatus(id: string, status: ApplicantStatus, reason?: string, studyDocumentIds?: string[]): void {
   updateDemoState((state) => {
     const actor = requireDemoSession(state);
-    const role = actor.role;
-    if (!["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"].includes(role)) {
-      throw new Error("تغییر پرونده پذیرش برای این نقش مجاز نیست.");
-    }
-    const now = new Date().toISOString();
-    const target = state.applicants.find((a) => a.id === id);
+    const target = state.applicants.find((applicant) => applicant.id === id);
     if (!target) throw new Error("پرونده نمونه پیدا نشد.");
-    if ((status === "APPROVED" || status === "REJECTED") &&
-        (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id || target.status !== "IN_REVIEW")) {
-      throw new Error("فقط مدیر علمی منتسب می‌تواند دربارهٔ این معرفی تصمیم بگیرد.");
-    }
-    if (status === "IN_REVIEW" &&
-        (role !== "SCIENTIFIC_SUPERVISOR" || target.initialSupervisorId !== actor.id ||
-          (target.status !== "PENDING" && target.status !== "REOPEN_REQUESTED"))) {
-      throw new Error("شروع بررسی در این وضعیت فقط برای مدیر علمی منتسب مجاز است.");
-    }
-    const applicants = state.applicants.map((a) =>
-      a.id === id ? {
-        ...a,
-        status,
-        updatedAt: now,
-        ...(status === "IN_REVIEW" ? { submittedForReviewAt: a.submittedForReviewAt ?? now } : {}),
-        ...(status === "REJECTED" && reason ? { rejectionReason: reason } : {}),
-      } : a,
-    );
-    const exists = state.users.some((u) => u.phoneNumber === target.phoneNumber);
-    const newUser = status === "APPROVED" && !exists
-      ? {
-        id: globalThis.crypto?.randomUUID?.() ?? "70000000-0000-4000-8000-000000000001",
-        phoneNumber: target.phoneNumber,
-        fullName: target.fullName,
-        role: "APPRENTICE" as const,
-        roles: ["APPRENTICE" as const],
-        stage: "APPRENTICE" as const,
-        isSuspended: false,
-        provinceId: target.provinceId,
-      }
-      : null;
-    const users = newUser ? [...state.users, newUser] : state.users;
-    const provincialManagerAssignments = newUser && target.createdById
-      ? {
-          ...state.provincialManagerAssignments,
-          [newUser.id]: {
-            managerId: target.createdById,
-            assignedById: target.createdById,
-            assignedAt: now,
-          },
-        }
-      : state.provincialManagerAssignments;
-    const studyDocumentIdsByUser = newUser && studyDocumentIds
-      ? { ...state.studyDocumentIdsByUser, [newUser.id]: studyDocumentIds }
-      : state.studyDocumentIdsByUser;
-    return { state: { ...state, users, applicants, provincialManagerAssignments,
-      ...(studyDocumentIdsByUser ? { studyDocumentIdsByUser } : {}) }, result: undefined };
+    const canReview = hasEffectiveRole([actor.role], "TRACKING_DIRECTOR");
+    const scopedProvince = state.scopes.some((scope) => scope.managerId === actor.id && !scope.revokedAt && scope.provinceId === target.provinceId);
+    const canReopen = canReview || actor.role === "SYSTEM_ADMIN" || (actor.role === "PROVINCIAL_DIRECTOR" && scopedProvince);
+    const valid =
+      (status === "IN_REVIEW" && canReview && ["PENDING", "REOPEN_REQUESTED"].includes(target.status)) ||
+      (["APPROVED", "REJECTED"].includes(status) && canReview && target.status === "IN_REVIEW") ||
+      (status === "REOPEN_REQUESTED" && canReopen && target.status === "REJECTED");
+    if (!valid) throw new Error("تغییر وضعیت پذیرش در این مرحله مجاز نیست.");
+    const now = new Date().toISOString();
+    const next: DemoApplicant = {
+      ...target, updatedAt: now,
+      status: status === "APPROVED" ? "APPROVED_PENDING_ASSIGNMENT" : status,
+      ...(status === "IN_REVIEW" ? { submittedForReviewAt: now } : {}),
+      ...(status === "APPROVED" ? { studyDocumentIds: [...(studyDocumentIds ?? [])] } : {}),
+      ...(status === "REJECTED" ? { rejectionReason: reason, archivedAt: now } : {}),
+      ...(status === "REOPEN_REQUESTED" ? { archivedAt: null, rejectionReason: reason } : {}),
+    };
+    return { state: { ...state, applicants: state.applicants.map((item) => item.id === id ? next : item) }, result: undefined };
   });
 }
 
@@ -610,14 +665,27 @@ function accessibleDemoCase(state: DemoState, caseId: string) {
   const user = requireDemoSession(state);
   const rc = state.researchCases.find((item) => item.id === caseId);
   if (!rc) return null;
-  if (rc.researcherId === user.id || ["TRACKING_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)) return rc;
+  if (rc.researcherId === user.id || ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(user.role)) return rc;
   if (user.role === "SCIENTIFIC_SUPERVISOR" && rc.supervisors?.some((s) => s.userId === user.id && s.isActive)) return rc;
+  if (user.role === "PROVINCIAL_DIRECTOR") {
+    const owner = state.users.find(({ id }) => id === rc.researcherId);
+    const hasScopedApplicant = owner && state.applicants.some((applicant) =>
+      applicant.status === "APPROVED" && applicant.phoneNumber === owner.phoneNumber &&
+      applicant.createdById === user.id && state.scopes.some(({ managerId, provinceId, revokedAt }) =>
+        managerId === user.id && provinceId === applicant.provinceId && !revokedAt,
+      ),
+    );
+    if (hasScopedApplicant) return rc;
+  }
   return null;
 }
 
 export function getDemoResearchCases(researcherId?: string | null) {
   const state = readDemoState();
   const user = requireDemoSession(state);
+  if (hasEffectiveRole([user.role], "TRACKING_DIRECTOR")) {
+    return state.researchCases.filter((item) => !researcherId || item.researcherId === researcherId).map((item) => ({ ...item, canReview: true }));
+  }
   if (user.role === "INTERN" || user.role === "APPRENTICE") {
     return state.researchCases.filter((rc) => rc.researcherId === user.id && (!researcherId || researcherId === user.id));
   }
@@ -636,8 +704,8 @@ export function getDemoResearchCase(caseId: string) {
   if (!rc) throw new Error("پرونده در این حساب نمایشی قابل مشاهده نیست.");
   return {
     ...rc,
-    canReview: user.role === "SCIENTIFIC_SUPERVISOR" &&
-      Boolean(rc.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)),
+    canReview: hasEffectiveRole([user.role], "TRACKING_DIRECTOR") || (user.role === "SCIENTIFIC_SUPERVISOR" &&
+      Boolean(rc.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive))),
   };
 }
 
@@ -669,7 +737,7 @@ export async function uploadDemoStageFeedback(file: File) {
     throw new Error("فایل باید PDF یا DOCX و حداکثر ۲۵ مگابایت باشد.");
   }
   const user = requireDemoSession(readDemoState());
-  if (user.role !== "SCIENTIFIC_SUPERVISOR" && user.role !== "SYSTEM_ADMIN") {
+  if (!hasEffectiveRole([user.role], "SCIENTIFIC_SUPERVISOR") && user.role !== "SYSTEM_ADMIN") {
     throw new Error("بارگذاری پیوست بازخورد برای این حساب مجاز نیست.");
   }
   const id = crypto.randomUUID();
@@ -682,7 +750,7 @@ export function submitDemoStageReview(submissionId: string, input: unknown) {
   const dto = SubmitReviewDecisionDtoSchema.parse(input);
   updateDemoState((state) => {
     const user = requireDemoSession(state);
-    if (user.role !== "SCIENTIFIC_SUPERVISOR" && user.role !== "SYSTEM_ADMIN") {
+    if (!hasEffectiveRole([user.role], "SCIENTIFIC_SUPERVISOR") && user.role !== "SYSTEM_ADMIN") {
       throw new Error("ثبت بازخورد برای این حساب مجاز نیست.");
     }
     const candidate = Object.entries(state.stageReports ?? {}).flatMap(([stageId, reports]) =>
@@ -696,7 +764,7 @@ export function submitDemoStageReview(submissionId: string, input: unknown) {
     if (!candidate) throw new Error("گزارش برای بررسی پیدا نشد.");
     const project = state.researchCases.find((item) => item.stages.some(({ id }) => id === candidate.stageId));
     const stage = project?.stages.find(({ id }) => id === candidate.stageId);
-    const assigned = project?.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive);
+    const assigned = hasEffectiveRole([user.role], "TRACKING_DIRECTOR") || project?.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive);
     if (!project || !stage || !assigned || !["EXPLANATION", "PRESCRIPTION"].includes(stage.stageType) ||
         stage.status !== "SUBMITTED" || candidate.report.status !== "SUBMITTED") {
       throw new Error("این گزارش برای این مدیر علمی قابل داوری نیست.");

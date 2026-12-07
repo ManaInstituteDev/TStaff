@@ -48,8 +48,10 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "allowed",
     );
     expect(routeAccess("TRACKING_DIRECTOR", "/admissions/applicant-1")).toBe(
-      "forbidden",
+      "allowed",
     );
+    expect(routeAccess("TRACKING_DIRECTOR", "/admissions/new")).toBe("allowed");
+    expect(routeAccess("APPRENTICE", "/admissions/new")).toBe("forbidden");
   });
   it("supports scientific user, library, messaging, support and stage deep links", () => {
     expect(
@@ -89,7 +91,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       true,
     );
     expect(isNavigationItemActive("/admissions/applicant-1", people!)).toBe(
-      true,
+      false,
     );
     expect(isNavigationItemActive("/supervision/dashboard", people!)).toBe(
       false,
@@ -98,13 +100,34 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "APPRENTICE",
       "INTERN",
       "PROVINCIAL_DIRECTOR",
-      "TRACKING_DIRECTOR",
       "SUPPORT_DIRECTOR",
       "SYSTEM_ADMIN",
     ] as const) {
       expect(routeAccess(role, "/supervision/dashboard")).toBe("forbidden");
       expect(routeAccess(role, "/supervision/research")).toBe("forbidden");
     }
+  });
+
+  it("keeps the tracking menu focused on users and research (FR-028, AT-11)", () => {
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/tracking/assignments");
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/tracking/audit");
+    expect(getNavigation("TRACKING_DIRECTOR").map(({ to }) => to)).not.toContain("/supervision/reviews");
+  });
+
+  it("shows a single users workspace and opens the executive dashboard first (FR-048, AT-40)", () => {
+    expect(getNavigation("EXECUTIVE_DIRECTOR").map(({ label }) => label)).toEqual([
+      "داشبورد", "بانک سناریو", "مدیران", "مسئله‌پژوهی‌ها", "کاربران",
+      "کتابخانه", "بانک منابع", "گفت‌وگو",
+    ]);
+  });
+
+  it("reserves executive approval for the executive role (D-11, FR-040, AT-16)", () => {
+    expect(routeAccess("TRACKING_DIRECTOR", "/supervision/reviews")).toBe("allowed");
+    expect(routeAccess("EXECUTIVE_DIRECTOR", "/supervision/reviews")).toBe("allowed");
+    expect(routeAccess("EXECUTIVE_DIRECTOR", "/executive/scenarios")).toBe("allowed");
+    expect(routeAccess("TRACKING_DIRECTOR", "/executive/scenarios")).toBe("forbidden");
+    expect(routeAccess("SYSTEM_ADMIN", "/executive/scenarios")).toBe("forbidden");
+    expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/admissions")).toBe("forbidden");
   });
   it("restricts management routes to their role and has no scenario bank", () => {
     expect(routeAccess("PROVINCIAL_DIRECTOR", "/management/settings")).toBe(
@@ -115,6 +138,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
       "allowed",
     );
     expect(routeAccess("SYSTEM_ADMIN", "/tracking/pipeline")).toBe("forbidden");
+    expect(routeAccess("TRACKING_DIRECTOR", "/tracking/users")).toBe("allowed");
+    expect(routeAccess("PROVINCIAL_DIRECTOR", "/tracking/users")).toBe("forbidden");
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map((item) => item.to),
     ).not.toContain("/scenarios/bank");

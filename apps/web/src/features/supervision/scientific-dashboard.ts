@@ -1,9 +1,7 @@
 import type {
-  ResearchCaseSnapshot,
-  SupervisorWorkspaceUser,
+  ProvincialDirectoryCase,
 } from "@tstaff/contracts";
 import type { ApplicantItem } from "../../shared/types.js";
-import { needsScientificAdmissionAction } from "../applicants/admissions-priority.js";
 
 const people = [
   { stage: "INTERN", label: "کارورز" },
@@ -51,7 +49,7 @@ export function formatDashboardFollowUp(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : followUpDate.format(date);
 }
 
-function currentResearchStage(project: ResearchCaseSnapshot) {
+function currentResearchStage(project: ProvincialDirectoryCase) {
   if (["COMPLETED", "SUSPENDED", "ARCHIVED"].includes(project.status))
     return null;
   const stage =
@@ -70,28 +68,53 @@ function currentResearchStage(project: ResearchCaseSnapshot) {
 }
 
 export function summarizeScientificDashboard(
-  users: SupervisorWorkspaceUser[],
+  users: {
+    id: string;
+    fullName: string;
+    phoneNumber: string;
+    stage: string;
+    pendingCount: number;
+    oldestPendingAt: string | null;
+    cases: (Omit<ProvincialDirectoryCase, "stages"> & {
+      canReview?: boolean;
+      stages: (ProvincialDirectoryCase["stages"][number] & { updatedAt?: string })[];
+    })[];
+  }[],
   applicants: ApplicantItem[],
-  supervisorId: string,
+  provincial = false,
 ) {
-  const admissions = applicants.filter((item) =>
-    needsScientificAdmissionAction(item, supervisorId),
-  );
+  const admissions = provincial ? applicants.filter((item) =>
+    item.status === "IN_REVIEW" || item.status === "REOPEN_REQUESTED"
+  ) : [];
   const pendingUsers = users.filter((user) => user.pendingCount > 0);
   const projects = new Map(
     users
       .flatMap((user) => user.cases)
-      .filter((project) => project.canReview)
+      .filter((project) => provincial || project.canReview)
       .map((project) => [project.id, currentResearchStage(project)]),
   );
   const activeProjects = [...projects.values()].filter(
     (stage): stage is NonNullable<typeof stage> => stage !== null,
   );
 
+  const actionPath = (user: (typeof users)[number]) => {
+    const memberId = encodeURIComponent(user.id);
+    if (provincial) return `/admissions/people/${memberId}`;
+    const actionable = user.cases
+      .filter((project) => project.canReview && !["SUSPENDED", "ARCHIVED"].includes(project.status))
+      .flatMap((project) => project.stages
+        .filter((stage) => stage.status === "SUBMITTED")
+        .map((stage) => ({ project, stage })))
+      .sort((left, right) => (left.stage.updatedAt ?? "9999").localeCompare(right.stage.updatedAt ?? "9999"))[0];
+    return actionable
+      ? `/projects/${encodeURIComponent(actionable.project.id)}/stages/${actionable.stage.stageType}?researcherId=${memberId}`
+      : `/supervision/users/${memberId}`;
+  };
+
   return {
     rows: [
       ...admissions.map((item) => ({
-        to: `/admissions/${encodeURIComponent(item.id)}`,
+        to: `/admissions/${provincial ? "people/" : ""}${encodeURIComponent(item.id)}`,
         name: item.fullName,
         phoneNumber: item.phoneNumber,
         group: "پذیرش علمی",
@@ -99,7 +122,7 @@ export function summarizeScientificDashboard(
         date: item.createdAt,
       })),
       ...pendingUsers.map((user) => ({
-        to: `/supervision/users/${encodeURIComponent(user.id)}`,
+        to: actionPath(user),
         name: user.fullName,
         phoneNumber: user.phoneNumber,
         group: user.stage === "INTERN" ? "کارورز" : "کارآموز",
@@ -118,11 +141,7 @@ export function summarizeScientificDashboard(
         total: users.filter((user) => user.stage === stage).length,
         pending: pendingUsers.filter((user) => user.stage === stage).length,
       })),
-      {
-        label: "پذیرش علمی",
-        total: admissions.length,
-        pending: admissions.length,
-      },
+      ...(provincial ? [{ label: "پذیرش علمی", total: admissions.length, pending: admissions.length }] : []),
     ],
   };
 }

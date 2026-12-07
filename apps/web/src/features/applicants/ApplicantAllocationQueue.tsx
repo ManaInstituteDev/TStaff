@@ -33,8 +33,11 @@ interface SupervisorOption {
   isActive: boolean;
 }
 
-export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
+export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingChange?: (pending: boolean) => void; applicantId?: string; onAllocated?: () => Promise<void> }> = ({
   onNotify,
+  onPendingChange,
+  applicantId,
+  onAllocated,
 }) => {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
@@ -42,6 +45,11 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hasPending = items.length > 0;
+
+  useEffect(() => {
+    onPendingChange?.(hasPending);
+  }, [hasPending, onPendingChange]);
 
   const load = useCallback(async (background = false) => {
     if (!background) setLoading(true);
@@ -51,7 +59,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
         apiClient.get<QueueItem[]>("/applicants/pending-supervisor-allocation"),
         apiClient.get<SupervisorOption[]>("/users/managers"),
       ]);
-      setItems(queue);
+      setItems(applicantId ? queue.filter(({ id }) => id === applicantId) : queue);
       setSupervisors(
         managers.filter(
           (manager) =>
@@ -70,7 +78,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
     } finally {
       if (!background) setLoading(false);
     }
-  }, []);
+  }, [applicantId]);
 
   useAutoRefresh(() => load(true), !loading && !busyId);
 
@@ -96,8 +104,9 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
       onNotify(
         "success",
         "مدیر علمی تخصیص یافت",
-        `پرونده ${item.fullName} به کارتابل مدیر علمی منتقل شد.`,
+        `پرونده ${item.fullName} نهایی شد و حساب کارآموز ایجاد شد.`,
       );
+      await onAllocated?.();
     } catch (err) {
       onNotify(
         "error",
@@ -116,7 +125,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice }> = ({
       title={
         <span className="flex items-center gap-2">
           <UserCheck className="h-4 w-4 text-[#087674]" />
-          متقاضیان نیازمند تخصیص مدیر علمی
+          {applicantId ? "انتساب مدیر علمی" : "متقاضیان نیازمند تخصیص مدیر علمی"}
         </span>
       }
     >

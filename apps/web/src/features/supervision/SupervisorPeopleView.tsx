@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
 import { SupervisorWorkspaceView } from "./SupervisorWorkspaceView.js";
+import { loadProvincialPeople, provincialProfilePath } from "./provincial-workspace.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -14,31 +15,39 @@ const tabs = [
   { id: "admissions", label: "پذیرش علمی" },
 ] as const;
 
-export function SupervisorPeopleView({ onNotify }: { onNotify: Notice }) {
+export function SupervisorPeopleView({ onNotify, provincial = false, tracking = false }: {
+  onNotify: Notice; provincial?: boolean; tracking?: boolean;
+}) {
   const [params] = useSearchParams();
-  const tab = params.get("tab") ?? "researchers";
+  const requestedTab = params.get("tab");
+  const tab = requestedTab === "admissions" && !provincial && !tracking ? "researchers"
+    : requestedTab ?? (provincial ? "admissions" : "researchers");
+  const loadPeople = provincial ? loadProvincialPeople : undefined;
+  const profilePath = provincial ? provincialProfilePath : undefined;
   const content =
     tab === "apprentices" ? (
-      params.get("view") === "evaluations" ? (
+      !provincial && params.get("view") === "evaluations" ? (
         <StudyEvaluationsView onNotify={onNotify} />
       ) : (
-        <SupervisorWorkspaceView onNotify={onNotify} stageFilter="APPRENTICE" />
+        <SupervisorWorkspaceView onNotify={onNotify} stageFilter="APPRENTICE"
+          readOnly={provincial} loadPeople={loadPeople} profilePath={profilePath} />
       )
     ) : tab === "admissions" ? (
       <ApplicantsView onNotify={onNotify} compact />
     ) : (
-      <SupervisorWorkspaceView onNotify={onNotify} stageFilter="INTERN" />
+      <SupervisorWorkspaceView onNotify={onNotify} stageFilter="INTERN"
+        readOnly={provincial} loadPeople={loadPeople} profilePath={profilePath} />
     );
 
   return (
     <div className="space-y-3">
       <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
-        {tabs.map(({ id, label }) => (
+        {tabs.filter(({ id }) => id !== "admissions" || provincial || tracking).map(({ id, label }) => (
           <Link
             key={id}
-            to={`/supervision/people?tab=${id}`}
+            to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >
             {label}
           </Link>

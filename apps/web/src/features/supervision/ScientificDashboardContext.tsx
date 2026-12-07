@@ -7,7 +7,6 @@ import {
 } from "react";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
-import type { ApplicantItem } from "../../shared/types.js";
 import {
   summarizeScientificDashboard,
   type ScientificDashboardData,
@@ -43,19 +42,13 @@ export function ScientificDashboardProvider({
     let active = true;
     async function load() {
       try {
-        const [workspace, applicants] = await Promise.all([
-          apiClient.get<{ users: SupervisorWorkspaceUser[] }>(
-            "/scientific-supervisors/me/workspace",
-          ),
-          apiClient.get<ApplicantItem[]>("/applicants"),
-        ]);
+        const workspace = await apiClient.get<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace");
         if (active) {
           setState({
             status: "ready",
             data: summarizeScientificDashboard(
               workspace.users,
-              applicants,
-              supervisorId,
+              [],
             ),
           });
         }

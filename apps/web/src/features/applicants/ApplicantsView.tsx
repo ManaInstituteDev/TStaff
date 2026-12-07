@@ -14,7 +14,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
-import { isDemoMode } from "../demo/demo-mode.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -22,13 +21,15 @@ import { Modal } from "../../shared/ui/Modal.js";
 import { StudyDocumentSelection } from "./StudyDocumentSelection.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { needsAdmissionAction, needsAdmissionInterview } from "./admissions-priority.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
-import { needsScientificAdmissionAction } from "./admissions-priority.js";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+
+const PEOPLE_PAGE_SIZE = 5;
 
 export interface ApplicantsViewProps {
   compact?: boolean;
@@ -41,26 +42,14 @@ export interface ApplicantsViewProps {
 
 export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compact = false }) => {
   const { currentUser } = useAuth();
-  const demoMode = isDemoMode();
   const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
-  const canCreate =
-    provincialPeople || (!demoMode && currentUser?.role === "SYSTEM_ADMIN");
-  const canDecide =
-    !demoMode &&
-    (currentUser?.role === "SCIENTIFIC_SUPERVISOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
-  const canProvinceAct =
-    !demoMode &&
-    (currentUser?.role === "PROVINCIAL_DIRECTOR" ||
-      currentUser?.role === "SYSTEM_ADMIN");
+  const trackingPeople = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
+  const canCreate = provincialPeople || trackingPeople || currentUser?.role === "SYSTEM_ADMIN";
+  const canDecide = trackingPeople;
+  const canProvinceAct = canCreate;
 
   const canStartReview = (applicant: ApplicantItem) =>
-    canDecide &&
-    Boolean(applicant.initialSupervisorId) &&
-    (applicant.status === "PENDING" ||
-      applicant.status === "REOPEN_REQUESTED") &&
-    (currentUser?.role === "SYSTEM_ADMIN" ||
-      applicant.initialSupervisorId === currentUser?.id);
+    canDecide && (applicant.status === "PENDING" || applicant.status === "REOPEN_REQUESTED");
 
   const [applicants, setApplicants] = useState<ApplicantItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +57,8 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const [searchParams, setSearchParams] = useSearchParams();
   const filterStatus = searchParams.get("status") ?? "ALL";
   const q = searchParams.get("q") ?? "";
+  const collapsibleSearch = provincialPeople;
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [decisionTarget, setDecisionTarget] = useState<{
     item: ApplicantItem;
@@ -87,7 +78,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.get<ApplicantItem[]>(
+      const data = await apiClient.get<typeof applicants>(
         provincialPeople ? "/reporting/provincial-people" : "/applicants",
       );
       setApplicants(data);
@@ -116,6 +107,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     else next.delete("status");
     if (nextQ.trim()) next.set("q", nextQ);
     else next.delete("q");
+    if (provincialPeople) next.delete("page");
     setSearchParams(next, { replace: true });
   };
 
@@ -166,8 +158,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         onNotify(
           "success",
           "تأیید علمی متقاضی",
-          "حساب کاربری کارآموز با موفقیت در ماژول هویت ایجاد شد.",
+          "اکنون مدیر علمی پرونده را تعیین کنید.",
         );
+        if (compact) setSelectedId(decisionTarget.item.id);
       } else {
         onNotify(
           "info",
@@ -238,13 +231,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           </Badge>
         );
       case "PENDING":
-        return applicant.initialSupervisorId ? (
-          <Badge variant="info">مدیر علمی تعیین شده · آماده ارسال</Badge>
-        ) : (
-          <Badge variant="warning" dot>
-            در انتظار تخصیص مدیر علمی
-          </Badge>
-        );
+        return <Badge variant="warning" dot>در صف پذیرش علمی</Badge>;
+      case "APPROVED_PENDING_ASSIGNMENT":
+        return <Badge variant="info" dot>پذیرفته‌شده، در انتظار تعیین مدیر علمی</Badge>;
       case "REJECTED":
         return (
           <Badge variant="danger">
@@ -275,19 +264,46 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     });
     if (!compact) return matches;
     return matches.sort((a, b) =>
-      Number(needsScientificAdmissionAction(b, currentUser?.id)) -
-      Number(needsScientificAdmissionAction(a, currentUser?.id)),
+      Number(needsAdmissionAction(b.status)) - Number(needsAdmissionAction(a.status)),
     );
-  }, [applicants, compact, currentUser?.id, filterStatus, q]);
+  }, [applicants, compact, filterStatus, q]);
+
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const pageCount = Math.max(1, Math.ceil(filteredApplicants.length / PEOPLE_PAGE_SIZE));
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.max(1, Math.min(requestedPage, pageCount))
+    : 1;
+  const firstItem = (page - 1) * PEOPLE_PAGE_SIZE;
+  const visibleApplicants = provincialPeople
+    ? filteredApplicants.slice(firstItem, firstItem + PEOPLE_PAGE_SIZE)
+    : filteredApplicants;
+  const pageNumbers = pageCount <= 7
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : [...new Set([1, page - 1, page, page + 1, pageCount])].filter(
+        (number) => number >= 1 && number <= pageCount,
+      );
+
+  const pageLink = (number: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (number === 1) next.delete("page");
+    else next.set("page", String(number));
+    return `?${next.toString()}`;
+  };
 
   const statusFilters = [
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
-    { key: "APPROVED", label: "تأییدشده (کارآموز)" },
-    { key: "PENDING", label: "در انتظار تکمیل یا بررسی" },
+    { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
+    { key: "PENDING", label: "در صف پذیرش علمی" },
+    { key: "APPROVED_PENDING_ASSIGNMENT", label: "در انتظار تعیین مدیر علمی" },
     { key: "REJECTED", label: "ردشده" },
     { key: "REOPEN_REQUESTED", label: "درخواست بازگشایی" },
   ];
+
+  const showInterviewQueue = compact && trackingPeople;
+  const interviewApplicants = showInterviewQueue
+    ? applicants.filter(({ status }) => needsAdmissionInterview(status))
+    : [];
 
   if (compact && selectedId) {
     const selectedApplicant = applicants.find(({ id }) => id === selectedId);
@@ -309,18 +325,19 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             { label: selectedApplicant?.fullName ?? "جزئیات پرونده" },
           ]} />
         </div>
-        <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} />
+        <ApplicantDetailPage key={selectedId} embeddedApplicantId={selectedId} onNotify={onNotify} provincialPerson={provincialPeople} />
       </section>
     );
   }
 
   return (
     <div className={compact ? "space-y-3" : "space-y-5"}>
-      {!compact && <PageHeader
-        title={provincialPeople ? "افراد" : "پذیرش و ارزیابی علمی متقاضیان"}
-        subtitle={provincialPeople ? "پرونده‌هایی که شما ثبت کرده‌اید" : "ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"}
+      {provincialPeople && <h1 className="sr-only">افراد</h1>}
+      {!compact && !provincialPeople && <PageHeader
+        title="پذیرش و ارزیابی علمی متقاضیان"
+        subtitle="ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"
         actions={
-          canCreate && !provincialPeople ? (
+          canCreate ? (
             <Link
               to="/admissions/new"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#087674] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
@@ -332,23 +349,76 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         }
       />}
 
-      {provincialPeople && (
+      {showInterviewQueue && (
+        <>
+          <Card variant="default" title="کاربران نیازمند مصاحبه">
+            {loading ? <LoadingState message="در حال دریافت پرونده‌ها…" /> : error ? (
+              <ErrorState message={error} onRetry={() => void loadApplicants()} />
+            ) : interviewApplicants.length ? (
+              <ul className="divide-y divide-[var(--line)]">
+                {interviewApplicants.map((applicant) => (
+                  <li key={applicant.id}>
+                    <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-start"
+                      onClick={() => setSelectedId(applicant.id)}>
+                      <span className="font-semibold">{applicant.fullName}</span>
+                      {getStatusBadge(applicant)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <EmptyState title="کاربری در انتظار مصاحبه نیست" />}
+          </Card>
+        </>
+      )}
+
+      {trackingPeople && (
+        <Link to="/admissions/new"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]">
+          <UserPlus aria-hidden="true" className="h-4 w-4" />
+          افزودن کاربر جدید
+        </Link>
+      )}
+      {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[var(--ink)]">ثبت عضو جدید</h2>
             <p className="mt-1 text-sm text-[var(--muted)]">برای فرد جدید یک پرونده پذیرش ثبت کنید.</p>
           </div>
-          <Link
-            to="/admissions/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
-          >
-            <UserPlus aria-hidden="true" className="h-4 w-4" />
-            ثبت پرونده
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/admissions/new"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
+            >
+              <UserPlus aria-hidden="true" className="h-4 w-4" />
+              ثبت پرونده
+            </Link>
+            <button
+              type="button"
+              aria-label={q || filterStatus !== "ALL" ? "جست‌وجو و فیلتر پرونده‌ها، فیلتر فعال است" : "جست‌وجو و فیلتر پرونده‌ها"}
+              aria-expanded={searchOpen}
+              aria-controls="provincial-admissions-search"
+              className={`relative inline-flex size-10 items-center justify-center rounded-xl border border-[#087674]/25 text-[#087674] hover:bg-[#087674]/10 ${searchOpen ? "bg-[#087674]/10" : ""}`}
+              onClick={() => {
+                restoreSearchFocus.current = !searchOpen;
+                setSearchOpen(!searchOpen);
+              }}
+            >
+              <Search aria-hidden="true" className="size-5" />
+              {(q || filterStatus !== "ALL") && (
+                <span aria-hidden="true" className="absolute end-1.5 top-1.5 size-2 rounded-full bg-[#087674]" />
+              )}
+            </button>
+          </div>
         </Card>
       )}
 
-      <Card variant="default" padding="sm" className="space-y-3">
+      <Card
+        id={collapsibleSearch ? "provincial-admissions-search" : undefined}
+        hidden={collapsibleSearch && !searchOpen}
+        variant="default"
+        padding="sm"
+        className="space-y-3"
+      >
         <div className="relative">
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
           <input
@@ -417,7 +487,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       ) : compact ? (
         <>
         <div className="space-y-3 min-[900px]:hidden">
-          {filteredApplicants.map((app) => (
+          {visibleApplicants.map((app) => (
             <button key={app.id} type="button"
               className="block w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
@@ -446,7 +516,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
-              {filteredApplicants.map((app) => (
+              {visibleApplicants.map((app) => (
                 <tr key={app.id}>
                   <th scope="row" className="p-3 text-start">
                     <button type="button" className="font-bold hover:underline" onClick={() => setSelectedId(app.id)}>
@@ -464,7 +534,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         </>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filteredApplicants.map((app) => (
+          {visibleApplicants.map((app) => (
             <Card
               key={app.id}
               variant="default"
@@ -567,7 +637,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                           setDecisionReason("");
                         }}
                       >
-                        تأیید علمی
+                        تأیید شخص و انتساب مدیر علمی
                       </Button>
                     </>
                   )}
@@ -592,12 +662,36 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         </div>
       )}
 
+      {provincialPeople && !loading && !error && pageCount > 1 && (
+        <nav aria-label="صفحه‌بندی افراد" className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
+          {page > 1 && (
+            <Link rel="prev" className="rounded-xl px-2 py-2 hover:bg-[var(--surface)]" to={pageLink(page - 1)}>قبلی</Link>
+          )}
+          {pageNumbers.map((number, index) => (
+            <React.Fragment key={number}>
+              {index > 0 && number - pageNumbers[index - 1]! > 1 && <span aria-hidden="true">…</span>}
+              <Link
+                to={pageLink(number)}
+                aria-label={`صفحهٔ ${number.toLocaleString("fa-IR")}`}
+                aria-current={page === number ? "page" : undefined}
+                className={`inline-flex size-10 items-center justify-center rounded-xl ${page === number ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)] hover:ring-1 hover:ring-[var(--forest)]"}`}
+              >
+                {number.toLocaleString("fa-IR")}
+              </Link>
+            </React.Fragment>
+          ))}
+          {page < pageCount && (
+            <Link rel="next" className="rounded-xl px-2 py-2 hover:bg-[var(--surface)]" to={pageLink(page + 1)}>بعدی</Link>
+          )}
+        </nav>
+      )}
+
       <Modal
         isOpen={!!decisionTarget}
         onClose={() => setDecisionTarget(null)}
         title={
           decisionTarget?.decision === "APPROVED"
-            ? "تأیید علمی متقاضی و ساخت حساب کارآموز"
+            ? "تأیید شخص و انتساب مدیر علمی"
             : "رد پرونده متقاضی"
         }
         subtitle={

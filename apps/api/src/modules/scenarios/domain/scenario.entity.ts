@@ -12,6 +12,8 @@ export interface ScenarioProps {
   content: string;
   version: number;
   status: ScenarioStatus;
+  submittedContentVersion?: number | null;
+  scientificPrerequisiteVersions?: string | null;
   createdAt: Date;
   updatedAt: Date;
   createdById?: string | null;
@@ -49,9 +51,10 @@ export class Scenario {
 
   startRevision(params: { title?: string | undefined; summary?: string | undefined; content?: string | undefined }, expectedVersion: number): Scenario {
     if (this.props.version !== expectedVersion) throw new StaleScenarioRevisionError(this.props.version, expectedVersion);
-    if (this.props.status !== "APPROVED_INTERNAL") throw new InvalidScenarioStatusTransitionError("فقط نسخه تأییدشده به گردش اصلاح بازمی‌گردد");
+    if (this.props.status !== "APPROVED_INTERNAL" && this.props.status !== "PENDING_EXECUTIVE_APPROVAL") throw new InvalidScenarioStatusTransitionError("فقط نسخه تأییدشده به گردش اصلاح بازمی‌گردد");
     return new Scenario({ ...this.props, title: params.title ?? this.props.title, summary: params.summary ?? this.props.summary,
-      content: params.content ?? this.props.content, status: "DRAFT", version: this.props.version + 1, updatedAt: new Date() });
+      content: params.content ?? this.props.content, status: "DRAFT", submittedContentVersion: null,
+      scientificPrerequisiteVersions: null, version: this.props.version + 1, updatedAt: new Date() });
   }
 
   update(
@@ -92,12 +95,13 @@ export class Scenario {
     return new Scenario({
       ...this.props,
       status: "UNDER_REVIEW",
+      submittedContentVersion: this.props.version + 1,
       version: this.props.version + 1,
       updatedAt: new Date(),
     });
   }
 
-  approveInternal(expectedVersion: number): Scenario {
+  approveScientifically(expectedVersion: number, prerequisiteVersions?: string): Scenario {
     if (this.props.version !== expectedVersion) {
       throw new StaleScenarioRevisionError(this.props.version, expectedVersion);
     }
@@ -108,10 +112,20 @@ export class Scenario {
     }
     return new Scenario({
       ...this.props,
-      status: "APPROVED_INTERNAL",
+      status: "PENDING_EXECUTIVE_APPROVAL",
+      submittedContentVersion: this.submittedContentVersion ?? this.version,
+      scientificPrerequisiteVersions: prerequisiteVersions ?? null,
       version: this.props.version + 1,
       updatedAt: new Date(),
     });
+  }
+
+  approveInternal(expectedVersion: number): Scenario {
+    if (this.version !== expectedVersion) throw new StaleScenarioRevisionError(this.version, expectedVersion);
+    if (this.status !== "PENDING_EXECUTIVE_APPROVAL" || !this.submittedContentVersion) {
+      throw new InvalidScenarioStatusTransitionError("تأیید اجرایی به تأیید علمی همان نسخه نیاز دارد");
+    }
+    return new Scenario({ ...this.props, status: "APPROVED_INTERNAL", version: this.version + 1, updatedAt: new Date() });
   }
 
   requestChanges(expectedVersion: number): Scenario {
@@ -126,6 +140,7 @@ export class Scenario {
     return new Scenario({
       ...this.props,
       status: "DRAFT",
+      submittedContentVersion: null,
       version: this.props.version + 1,
       updatedAt: new Date(),
     });
@@ -169,6 +184,9 @@ export class Scenario {
     return this.props.version;
   }
 
+  get submittedContentVersion(): number | null { return this.props.submittedContentVersion ?? null; }
+  get scientificPrerequisiteVersions(): string | null { return this.props.scientificPrerequisiteVersions ?? null; }
+
   get status(): ScenarioStatus {
     return this.props.status;
   }
@@ -190,6 +208,7 @@ export class Scenario {
       summary: this.props.summary,
       content: this.props.content,
       version: this.props.version,
+      submittedContentVersion: this.submittedContentVersion,
       status: this.props.status,
       createdAt: this.props.createdAt.toISOString(),
       updatedAt: this.props.updatedAt.toISOString(),

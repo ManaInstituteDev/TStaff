@@ -1,4 +1,4 @@
-import type { SystemRole } from "@tstaff/contracts";
+import { hasEffectiveRole, type SystemRole } from "@tstaff/contracts";
 
 export interface NavigationItem {
   to: string;
@@ -14,6 +14,7 @@ export const ROLE_LABELS: Record<SystemRole, string> = {
   TRACKING_DIRECTOR: "مدیر پیگیری",
   SUPPORT_DIRECTOR: "مدیر پشتیبانی",
   SYSTEM_ADMIN: "مدیر سامانه",
+  EXECUTIVE_DIRECTOR: "مدیر اجرایی",
 };
 
 export function getRoleLabel(role: string): string {
@@ -39,7 +40,6 @@ const menus: Record<SystemRole, NavigationItem[]> = {
       relatedPaths: [
         "/supervision/users",
         "/supervision/evaluations",
-        "/admissions",
         "/projects",
       ],
     },
@@ -52,12 +52,23 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/messages", label: "چت آنلاین" },
     { to: "/resource-bank", label: "بانک منابع" },
   ],
+  EXECUTIVE_DIRECTOR: [
+    { to: "/tracking/pipeline", label: "داشبورد" },
+    { to: "/executive/scenarios", label: "بانک سناریو" },
+    { to: "/tracking/managers", label: "مدیران" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
+    { to: "/tracking/users", label: "کاربران" },
+    { to: "/library", label: "کتابخانه" },
+    { to: "/resource-bank", label: "بانک منابع" },
+    { to: "/messages", label: "گفت‌وگو" },
+  ],
   TRACKING_DIRECTOR: [
     { to: "/tracking/pipeline", label: "پایش شبکه" },
+    { to: "/tracking/users", label: "کاربران" },
     { to: "/tracking/managers", label: "مدیران" },
-    { to: "/tracking/assignments", label: "انتساب‌ها" },
     { to: "/resource-bank", label: "بانک منابع" },
-    { to: "/tracking/audit", label: "تاریخچه نظارت" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
+    { to: "/library", label: "کتابخانه" },
     { to: "/messages", label: "گفت‌وگو" },
   ],
   SUPPORT_DIRECTOR: [
@@ -95,6 +106,7 @@ const researchers: SystemRole[] = [
   "SYSTEM_ADMIN",
 ];
 const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
+  { pattern: /^\/executive\/scenarios\/?$/, roles: ["EXECUTIVE_DIRECTOR"] },
   {
     pattern: /^\/projects\/new\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"],
@@ -106,21 +118,22 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   },
   {
     pattern:
-      /^\/supervision\/(?:dashboard|research|people|users(?:\/[^/]+)?|evaluations)\/?$/,
+      /^\/supervision\/(?:dashboard|research|reviews|people|users(?:\/[^/]+)?|evaluations)\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR"],
   },
   {
     pattern: /^\/admissions\/new\/?$/,
-    roles: ["PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN"],
+    roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"],
   },
   {
     pattern: /^\/admissions\/people\/[^/]+\/?$/,
     roles: ["PROVINCIAL_DIRECTOR"],
   },
   {
-    pattern: /^\/admissions(?:\/[^/]+)?\/?$/,
-    roles: ["SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR", "SYSTEM_ADMIN"],
+    pattern: /^\/admissions\/[^/]+\/?$/,
+    roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"],
   },
+  { pattern: /^\/admissions\/?$/, roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN"] },
   {
     pattern: /^\/resource-bank(?:\/[^/]+)?\/?$/,
     roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR"],
@@ -147,7 +160,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["TRACKING_DIRECTOR", "SYSTEM_ADMIN"],
   },
   {
-    pattern: /^\/tracking\/(?:pipeline|managers|audit)\/?$/,
+    pattern: /^\/tracking\/(?:pipeline|users|managers|audit)\/?$/,
     roles: ["TRACKING_DIRECTOR"],
   },
   {
@@ -165,7 +178,7 @@ export function routeAccess(
 ): "allowed" | "forbidden" | "not-found" {
   const rule = routeRules.find((item) => item.pattern.test(pathname));
   return rule
-    ? rule.roles.includes(role)
+    ? rule.roles.some((required) => hasEffectiveRole([role], required))
       ? "allowed"
       : "forbidden"
     : "not-found";

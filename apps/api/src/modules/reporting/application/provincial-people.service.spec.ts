@@ -29,7 +29,9 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       queryEvents: vi.fn(),
     };
     const identity = {
-      getUsersByApplicantIds: vi.fn().mockResolvedValue([{ id: "member" }]),
+      getUsersByApplicantIds: vi.fn().mockResolvedValue([{ id: "member", applicantId: "own" }]),
+      getById: vi.fn(),
+      getStudyEvaluationForUser: vi.fn(),
     };
     const research = {
       listCasesForResearchers: vi
@@ -42,14 +44,16 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       organization,
       resourceBank,
     );
+    const changes = { list: vi.fn() };
     const service = new ProvincialPeopleService(
       applicants,
       scope,
       audit,
       identity,
       research,
+      changes,
     );
-    return { service, applicants, audit, research, scope, resourceBank, own };
+    return { service, applicants, audit, identity, research, changes, scope, resourceBank, own };
   }
 
   it("counts a submitted file after approval and only counts current reviews in the review KPI", async () => {
@@ -86,5 +90,30 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       status: 403,
     });
     expect(audit.queryEvents).not.toHaveBeenCalled();
+  });
+
+  it("only reports requests for accounts linked to the manager's scoped applicants (AT-15)", async () => {
+    const { service, identity, research, changes } = setup();
+    identity.getUsersByApplicantIds.mockResolvedValueOnce([
+      { id: "member", applicantId: "own" },
+      { id: "unrelated", applicantId: "other" },
+    ]);
+    research.listCasesForResearchers.mockResolvedValueOnce([
+      {
+        id: "case", researcherId: "member", title: "پژوهش",
+        toJSON: () => ({
+          title: "پژوهش", status: "ACTIVE", updatedAt: "2026-12-04",
+          stages: [{ id: "stage", stageType: "SOURCES", status: "SUBMITTED" }],
+        }),
+      },
+      { id: "other-case", researcherId: "unrelated", title: "پژوهش دیگر" },
+    ]);
+    changes.list.mockResolvedValueOnce([{ id: "request", status: "APPROVED", createdAt: "2026-12-05" }]);
+    await expect(service.requests("manager")).resolves.toEqual([
+      expect.objectContaining({ id: "request", applicantId: "own", status: "APPROVED" }),
+      expect.objectContaining({ id: "stage", applicantId: "own", status: "SUBMITTED" }),
+    ]);
+    expect(identity.getUsersByApplicantIds).toHaveBeenCalledWith(["own"]);
+    expect(changes.list.mock.calls).toEqual([["case", "member"]]);
   });
 });

@@ -1,4 +1,4 @@
-import { CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, ReviewDecisionDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
+import { hasEffectiveRole, CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, ReviewDecisionDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
 import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
 import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
@@ -43,8 +43,8 @@ export function demoSources(method: string, path: string, body: unknown) {
       const research = state.researchCases.find(({ id }) => id === review[1]);
       if (!research) throw new Error("پرونده در حساب نمایشی پیدا نشد.");
       const current = research.stages.find(({ stageType }) => stageType === "SOURCES");
-      if (user.role !== "SCIENTIFIC_SUPERVISOR" ||
-          !research.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive)) {
+      if (!hasEffectiveRole([user.role], "TRACKING_DIRECTOR") && (user.role !== "SCIENTIFIC_SUPERVISOR" ||
+          !research.supervisors?.some(({ userId, isActive }) => userId === user.id && isActive))) {
         throw new Error("فقط مدیر علمی پرونده می‌تواند منابع را بررسی کند.");
       }
       if (!current || current.status !== "SUBMITTED" || decision.expectedVersion !== research.version) {

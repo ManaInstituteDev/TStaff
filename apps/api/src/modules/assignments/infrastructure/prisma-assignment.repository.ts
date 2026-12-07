@@ -83,20 +83,20 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
     ResearchAssignment.validateCanAssign(input.role, []);
     if (!(await this.isScientificSupervisor(input.userId)))
       throw new InvalidScientificSupervisorError();
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.researchCaseId}))`;
-      const researchCase = await tx.researchCase.findUnique({
+    await this.prisma.runInTransaction(async () => {
+      await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext(${input.researchCaseId}))`;
+      const researchCase = await this.prisma.researchCase.findUnique({
         where: { id: input.researchCaseId },
         select: { researcherId: true },
       });
       if (!researchCase) throw new Error("Research case not found");
       if (!researchCase.researcherId) throw new ResearchOwnerRequiredError();
-      const ownerAssignment = await tx.scientificSupervisorAssignment.findFirst(
+      const ownerAssignment = await this.prisma.scientificSupervisorAssignment.findFirst(
         { where: { userId: researchCase.researcherId } },
       );
       if (ownerAssignment?.supervisorId !== input.userId)
         throw new DifferentLifetimeSupervisorError();
-      const rows = await tx.researchAssignment.findMany({
+      const rows = await this.prisma.researchAssignment.findMany({
         where: { researchCaseId: input.researchCaseId, isActive: true },
       });
       if (
@@ -109,7 +109,7 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
         input.role,
         rows.map((row) => ResearchAssignment.reconstruct(row)),
       );
-      await tx.researchAssignment.create({
+      await this.prisma.researchAssignment.create({
         data: { id: crypto.randomUUID(), ...input },
       });
     });
@@ -121,19 +121,19 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
   ): Promise<void> {
     if (!(await this.isScientificSupervisor(supervisorId)))
       throw new InvalidScientificSupervisorError();
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${caseId}))`;
-      const researchCase = await tx.researchCase.findUnique({
+    await this.prisma.runInTransaction(async () => {
+      await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext(${caseId}))`;
+      const researchCase = await this.prisma.researchCase.findUnique({
         where: { id: caseId },
         select: { researcherId: true },
       });
       if (!researchCase?.researcherId) throw new ResearchOwnerRequiredError();
-      const ownerAssignment = await tx.scientificSupervisorAssignment.findFirst(
+      const ownerAssignment = await this.prisma.scientificSupervisorAssignment.findFirst(
         { where: { userId: researchCase.researcherId } },
       );
       if (ownerAssignment?.supervisorId !== supervisorId)
         throw new DifferentLifetimeSupervisorError();
-      const current = await tx.researchAssignment.findFirst({
+      const current = await this.prisma.researchAssignment.findFirst({
         where: {
           researchCaseId: caseId,
           role: "MAIN_SUPERVISOR",
@@ -142,7 +142,7 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
       });
       if (current?.userId === supervisorId) return;
       if (current) throw new DifferentLifetimeSupervisorError();
-      await tx.researchAssignment.create({
+      await this.prisma.researchAssignment.create({
         data: {
           id: crypto.randomUUID(),
           researchCaseId: caseId,
@@ -212,20 +212,20 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
       throw new InvalidTraineeAssignmentTargetError();
 
     // Serialize assignments per trainee, including historical revoked assignments.
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
+    await this.prisma.runInTransaction(async () => {
+      await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext(${input.userId}))`;
       const differentSupervisor =
-        await tx.scientificSupervisorAssignment.findFirst({
+        await this.prisma.scientificSupervisorAssignment.findFirst({
           where: {
             userId: input.userId,
             supervisorId: { not: input.supervisorId },
           },
         });
       if (differentSupervisor) throw new DifferentLifetimeSupervisorError();
-      const activeCount = await tx.scientificSupervisorAssignment.count({
+      const activeCount = await this.prisma.scientificSupervisorAssignment.count({
         where: { userId: input.userId, revokedAt: null },
       });
-      const existing = await tx.scientificSupervisorAssignment.findUnique({
+      const existing = await this.prisma.scientificSupervisorAssignment.findUnique({
         where: {
           userId_supervisorId: {
             userId: input.userId,
@@ -235,7 +235,7 @@ export class PrismaAssignmentRepository implements AssignmentRepositoryPort {
       });
       const isPrimary =
         existing?.revokedAt === null ? existing.isPrimary : activeCount === 0;
-      await tx.scientificSupervisorAssignment.upsert({
+      await this.prisma.scientificSupervisorAssignment.upsert({
         where: {
           userId_supervisorId: {
             userId: input.userId,

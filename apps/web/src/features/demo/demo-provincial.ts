@@ -1,6 +1,7 @@
-import type {
-  ProvincialCoverage,
-  ProvincialPersonActivity,
+import {
+  provincialStageFollowUps,
+  type ProvincialCoverage,
+  type ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import type { CurrentUser } from "../../shared/types.js";
 import { DEMO_SUPERVISOR_ID } from "./demo-seed.js";
@@ -31,7 +32,23 @@ function currentProvincial(state: DemoState) {
 
 export function getDemoProvincialPeople() {
   const state = readDemoState();
-  return registeredPeople(state, currentProvincial(state).id);
+  return registeredPeople(state, currentProvincial(state).id).map((applicant) => ({
+    ...applicant,
+    accountStage: applicant.status === "APPROVED"
+      ? state.users.find(({ phoneNumber }) => phoneNumber === applicant.phoneNumber)?.stage ?? null
+      : null,
+    cases: applicant.status === "APPROVED"
+      ? state.researchCases.filter(({ researcherId }) => researcherId && state.users.some(
+          ({ id, phoneNumber }) => id === researcherId && phoneNumber === applicant.phoneNumber,
+        )).map(({ id, code, title, status, stages }) => ({ id, code, title, status, stages }))
+      : [],
+  }));
+}
+
+export function getDemoProvincialRequests() {
+  return getDemoProvincialPeople().flatMap(({ id, fullName }) =>
+    (getDemoProvincialPerson(id).activity.requests ?? []).map((request) => ({ ...request, applicantId: id, fullName })),
+  );
 }
 
 export function getDemoProvincialCoverage(): ProvincialCoverage {
@@ -84,19 +101,40 @@ export function getDemoProvincialPerson(id: string) {
         },
       ]
     : [];
+  const cases = user ? state.researchCases.filter(({ researcherId }) => researcherId === user.id) : [];
   const activity: ProvincialPersonActivity = {
+    supervisorName: applicant.initialSupervisorId
+      ? state.users.find(({ id: userId }) => userId === applicant.initialSupervisorId)?.fullName ?? null
+      : null,
+    requests: user ? [...state.evaluations.filter(({ userId }) => userId === user.id).map((evaluation) => ({
+      id: evaluation.id,
+      title: "درخواست ارزیابی مطالعه و ارتقا",
+      status: evaluation.status,
+      createdAt: evaluation.createdAt,
+    })),
+    ...state.changeRequests.flatMap((request) => {
+      const research = cases.find(({ id: caseId }) => caseId === request.researchCaseId);
+      return research ? [{
+        id: request.id,
+        title: `درخواست بازگشایی مرحله · ${research.title}`,
+        status: request.status,
+        createdAt: request.createdAt,
+      }] : [];
+    }),
+    ...cases.flatMap((research) => provincialStageFollowUps({
+      ...research,
+      updatedAt: research.updatedAt ?? research.createdAt ?? applicant.updatedAt!,
+    }))] : [],
     admission,
     account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
-    research: user
-      ? state.researchCases
-          .filter(({ researcherId }) => researcherId === user.id)
-          .map(({ id, title, status, updatedAt, createdAt }) => ({
+    research: cases.map(({ id, code, title, subject, status, version, stages, updatedAt, createdAt }) => ({
             id,
             title,
             status,
+            stages,
+            snapshot: { id, code, title, subject, status, version, stages },
             updatedAt: updatedAt ?? createdAt ?? applicant.updatedAt!,
-          }))
-      : [],
+          })),
   };
   return { applicant, activity };
 }

@@ -1,8 +1,9 @@
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
+import { getDemoTrackingWorklist } from "./demo-tracking-worklist.js";
 import { AccountProfileDetailsSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
-import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson } from "./demo-provincial.js";
+import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson, getDemoProvincialRequests } from "./demo-provincial.js";
 import {
   demoAllocationQueue,
   assignDemoProvincialManager,
@@ -35,6 +36,7 @@ import {
 } from "./demo-admin-store.js";
 import {
   createDemoApplicant,
+  createDemoResearchCase,
   decideDemoEvaluation,
   getDemoApplicant,
   getDemoApplicants,
@@ -64,6 +66,7 @@ import {
   logoutDemo,
   markDemoDocumentRead,
   requestDemoStudyEvaluation,
+  rollbackDemoResearchCase,
   updateDemoApplicantStatus,
 } from "./demo-store.js";
 
@@ -209,10 +212,20 @@ export async function requestDemo<T>(
     result = createDemoApplicant(ApplicantIntakeSchema.parse(body));
   } else if (method === "GET" && path === "/reporting/provincial-coverage") {
     result = getDemoProvincialCoverage();
+  } else if (method === "GET" && path === "/reporting/tracking-worklist") {
+    result = getDemoTrackingWorklist();
+  } else if (method === "GET" && path === "/reporting/executive-overdue-worklist") {
+    result = getDemoTrackingWorklist(Date.now());
   } else if (method === "GET" && path === "/reporting/provincial-people") {
     result = getDemoProvincialPeople();
+  } else if (method === "GET" && path === "/reporting/provincial-requests") {
+    result = getDemoProvincialRequests();
   } else if (method === "GET" && /^\/reporting\/provincial-people\/[^/]+$/.test(path)) {
     result = getDemoProvincialPerson(decodeURIComponent(path.split("/").at(-1)!));
+  } else if (method === "POST" && /^\/research-cases\/[^/]+\/rollback-stage$/.test(path)) {
+    result = rollbackDemoResearchCase(decodeURIComponent(path.split("/")[2]!), body);
+  } else if (method === "POST" && path === "/research-cases") {
+    result = createDemoResearchCase(body);
   } else if (method === "GET" && path === "/research-cases") {
     result = getDemoResearchCases(query.get("researcherId"));
   } else if (method === "GET" && path === "/research-cases/directory") {

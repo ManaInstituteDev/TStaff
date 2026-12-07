@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { hasEffectiveRole } from "@tstaff/contracts";
 import type { SupervisorHistoryEvent, SupervisorTraineeProfile, SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
@@ -21,27 +22,32 @@ export class SupervisorWorkspaceService {
     @Inject(ChangeRequestsService) private readonly changes: ChangeRequestsService,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService) {}
 
-  async list(supervisorId: string): Promise<{ users: SupervisorWorkspaceUser[]; total: number }> {
-    const userIds = await this.research.getAssignedUserIds(supervisorId);
-    const users = prioritizeWorkspaceUsers(await Promise.all(userIds.map((userId) => this.detail(supervisorId, userId, false))));
+  async list(supervisorId: string, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]): Promise<{ users: SupervisorWorkspaceUser[]; total: number }> {
+    const userIds = hasEffectiveRole(roles, "TRACKING_DIRECTOR")
+      ? (await this.identity.getDirectoryUsers()).filter((user) => user.role === "APPRENTICE" || user.role === "INTERN").map(({ id }) => id)
+      : await this.research.getAssignedUserIds(supervisorId);
+    const users = prioritizeWorkspaceUsers(await Promise.all(userIds.map((userId) => this.detail(supervisorId, userId, false, roles))));
     return { users, total: users.length };
   }
 
-  async detail(supervisorId: string, userId: string, includeHistory = true): Promise<SupervisorTraineeProfile> {
-    if (!(await this.research.getAssignedUserIds(supervisorId)).includes(userId)) throw new UnauthorizedSupervisorError(supervisorId, userId);
+  async detail(supervisorId: string, userId: string, includeHistory = true, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]): Promise<SupervisorTraineeProfile> {
+    const delegated = hasEffectiveRole(roles, "TRACKING_DIRECTOR");
+    if (!delegated && !(await this.research.getAssignedUserIds(supervisorId)).includes(userId)) throw new UnauthorizedSupervisorError(supervisorId, userId);
     const user = await this.identity.getById(userId);
-    const cases = await this.research.listAccessibleCases(supervisorId, ["SCIENTIFIC_SUPERVISOR"], userId);
+    const cases = await this.research.listAccessibleCases(supervisorId, roles, userId);
     const evaluation = await this.identity.getStudyEvaluationForUser(userId);
-    const canCreateResearch = await this.assignments.isSupervisorAssignedToUser(userId, supervisorId);
+    const canCreateResearch = delegated
+      ? (await this.assignments.getSupervisorsForUser(userId)).some((item) => !item.revokedAt)
+      : await this.assignments.isSupervisorAssignedToUser(userId, supervisorId);
     const applicantDetails = canCreateResearch ? await this.identity.getUserApplicantDetails(userId) : null;
     const pendingEvaluation = canCreateResearch && evaluation?.status === "PENDING" ? evaluation : null;
     const dates: string[] = pendingEvaluation ? [pendingEvaluation.createdAt.toISOString()] : [];
     const changeRequests = [];
     const snapshots = [];
     for (const item of cases) {
-      const canReview = await this.research.isSupervisorAssignedToCase(item.id, supervisorId);
+      const canReview = delegated || await this.research.isSupervisorAssignedToCase(item.id, supervisorId);
       snapshots.push({ ...item.toJSON(), canReview });
-      const requests = await this.changes.list(item.id, supervisorId, ["SCIENTIFIC_SUPERVISOR"]);
+      const requests = await this.changes.list(item.id, supervisorId, roles);
       changeRequests.push(...requests);
       if (canReview) {
         dates.push(...item.stages.filter((stage) => stage.status === "SUBMITTED").map((stage) => stage.toJSON().updatedAt));

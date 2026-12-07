@@ -52,7 +52,7 @@ describe("dashboard queue pagination", () => {
 });
 
 describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-048, AT-24, AT-40)", () => {
-  it("links actionable assigned admissions and users to their existing files", () => {
+  it("links research and study follow-ups without including admission files", () => {
     const data = summarizeScientificDashboard(
       [user, { ...user, id: "no-action", pendingCount: 0 }],
       [
@@ -60,20 +60,25 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
         { ...applicant, id: "foreign", initialSupervisorId: "other" },
         { ...applicant, id: "approved", status: "APPROVED" },
       ],
-      "supervisor",
     );
 
     expect(
       data.rows.map(({ to, count, date }) => ({ to, count, date })),
     ).toEqual([
-      { to: "/admissions/applicant%2Fone", count: 1, date: pendingAt },
       { to: "/supervision/users/assigned%2Fuser", count: 2, date: pendingAt },
     ]);
     expect(data.groups.map(({ total, pending }) => [total, pending])).toEqual([
       [2, 1],
       [0, 0],
-      [1, 1],
     ]);
+  });
+
+  it("opens the submitted stage rather than the member profile (FR-027, AT-24)", () => {
+    const data = summarizeScientificDashboard([{ ...user, cases: [{
+      id: "pending-case", code: "R-1", title: "پژوهش", status: "IN_PROGRESS",
+      canReview: true, stages: [{ stageType: "SCENARIO", status: "SUBMITTED" }],
+    }] }], []);
+    expect(data.rows[0]?.to).toBe("/projects/pending-case/stages/SCENARIO?researcherId=assigned%2Fuser");
   });
 
   it("counts each authorized research case once and represents an empty dashboard", () => {
@@ -153,12 +158,11 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
         },
       ],
       [],
-      "supervisor",
     );
 
     expect(data.research.map(({ count }) => count)).toEqual([1, 1, 0, 1]);
     expect(data.researchTotal).toBe(3);
-    const empty = summarizeScientificDashboard([], [], "supervisor");
+    const empty = summarizeScientificDashboard([], []);
     expect(empty.rows).toEqual([]);
     expect(empty.researchTotal).toBe(0);
   });
