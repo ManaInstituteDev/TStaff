@@ -18,7 +18,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "apple-btn rounded-apple-md font-medium inline-flex items-center justify-center gap-2 motion-control focus:outline-none focus:ring-2 focus:ring-[#087674]/35 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]";
+    "apple-btn min-h-11 min-w-0 max-w-full rounded-apple-md font-medium inline-flex items-center justify-center gap-2 motion-control focus:outline-none focus:ring-2 focus:ring-[#087674]/35 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] sm:min-h-0";
 
   const variantClasses = {
     primary:
@@ -46,7 +46,8 @@ export const Button: React.FC<ButtonProps> = ({
     >
       {loading ? (
         <svg
-          className="animate-spin -ml-1 mr-1 h-4 w-4 text-current"
+          className="animate-spin h-4 w-4 shrink-0 text-current"
+          aria-hidden="true"
           fill="none"
           viewBox="0 0 24 24"
         >
@@ -67,7 +68,7 @@ export const Button: React.FC<ButtonProps> = ({
       ) : icon ? (
         <span className="inline-flex shrink-0">{icon}</span>
       ) : null}
-      <span>{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
     </button>
   );
 };

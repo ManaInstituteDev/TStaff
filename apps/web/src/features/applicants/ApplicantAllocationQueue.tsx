@@ -6,6 +6,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { ResponsiveDisclosure } from "../../shared/ui/ResponsiveDisclosure.js";
 import {
   EmptyState,
   ErrorState,
@@ -31,6 +32,100 @@ interface SupervisorOption {
   roles?: string[];
   role?: string | null;
   isActive: boolean;
+}
+
+interface AllocationQueueRowsProps {
+  items: QueueItem[];
+  supervisors: SupervisorOption[];
+  selected: Record<string, string>;
+  busyId: string | null;
+  onSelect: (id: string, value: string) => void;
+  onAllocate: (item: QueueItem) => void;
+}
+
+export function AllocationQueueRows({
+  items, supervisors, selected, busyId, onSelect, onAllocate,
+}: AllocationQueueRowsProps) {
+  function controls(item: QueueItem, controlId: string) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2 min-[1100px]:flex-row">
+        <select
+          id={controlId}
+          aria-label={`مدیر علمی برای ${item.fullName}`}
+          value={selected[item.id] ?? ""}
+          onChange={(event) => onSelect(item.id, event.target.value)}
+          className="min-h-11 w-full min-w-0 flex-1 rounded-lg border border-[#087674]/20 bg-white px-2 py-2 text-base text-[#162F48] focus-visible:outline min-[1100px]:text-xs"
+        >
+          <option value="">انتخاب مدیر علمی فعال...</option>
+          {supervisors.map((manager) => (
+            <option key={manager.id} value={manager.id}>
+              {manager.fullName || manager.phoneNumber}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          size="sm"
+          loading={busyId === item.id}
+          disabled={!selected[item.id] || busyId !== null}
+          onClick={() => onAllocate(item)}
+        >
+          تخصیص
+        </Button>
+      </div>
+    );
+  }
+
+  function waiting(item: QueueItem) {
+    return (
+      <Badge variant={item.waitingDays >= 7 ? "warning" : "neutral"} size="sm">
+        <span className="inline-flex items-center gap-1">
+          <Clock aria-hidden="true" className="h-3 w-3" />
+          {item.waitingDays.toLocaleString("fa-IR")} روز
+        </span>
+      </Badge>
+    );
+  }
+
+  return (
+    <>
+      <ul className="grid gap-2 min-[900px]:hidden">
+        {items.map((item) => (
+          <li key={item.id}>
+            <ResponsiveDisclosure title={item.fullName} subtitle="در انتظار انتساب" status={waiting(item)}>
+                <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <div><dt className="text-[var(--muted)]">استان</dt><dd>{provinceNameFromId(item.provinceId ?? null) ?? "—"}</dd></div>
+                  <div><dt className="text-[var(--muted)]">تاریخ ثبت</dt><dd>{new Date(item.createdAt).toLocaleDateString("fa-IR")}</dd></div>
+                </dl>
+                {controls(item, `allocate-mobile-${item.id}`)}
+            </ResponsiveDisclosure>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto overscroll-x-contain min-[900px]:block" role="region" aria-label="جدول صف انتساب" tabIndex={0}>
+        <table className="w-full border-collapse text-start text-xs">
+          <thead>
+            <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+              {["متقاضی", "استان", "تاریخ ثبت", "انتظار", "تخصیص"].map((label) => (
+                <th scope="col" key={label} className="px-3 py-2 text-start font-semibold">{label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--line)]">
+            {items.map((item) => (
+              <tr key={item.id} className="align-middle hover:bg-[#EAF3FA]/35">
+                <td className="px-3 py-3"><a className="font-semibold hover:underline" href={`#allocate-${item.id}`}>{item.fullName}</a></td>
+                <td className="px-3 py-3">{provinceNameFromId(item.provinceId ?? null) ?? "—"}</td>
+                <td className="px-3 py-3">{new Date(item.createdAt).toLocaleDateString("fa-IR")}</td>
+                <td className="px-3 py-3">{waiting(item)}</td>
+                <td className="w-2/5 px-3 py-3">{controls(item, `allocate-${item.id}`)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 
 export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingChange?: (pending: boolean) => void; applicantId?: string; onAllocated?: () => Promise<void> }> = ({
@@ -139,101 +234,14 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingCha
           description="متقاضی تازه‌ای در انتظار تعیین مدیر علمی نیست."
         />
       ) : (
-        <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول صف انتساب" tabIndex={0}>
-          <table className="w-full min-w-[760px] border-collapse text-right text-xs">
-            <thead>
-              <tr className="border-b border-[#087674]/15 text-[#496479]">
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  متقاضی
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  استان
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  تاریخ ثبت
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  انتظار
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  تخصیص
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#087674]/10">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="align-middle hover:bg-[#EAF3FA]/35"
-                >
-                  <td className="px-3 py-3">
-                    <a
-                      className="font-semibold text-[#162F48] hover:underline"
-                      href={`#allocate-${item.id}`}
-                    >
-                      {item.fullName}
-                    </a>
-                  </td>
-                  <td data-label="استان" className="px-3 py-3 text-[#496479]">
-                    {provinceNameFromId(item.provinceId ?? null) ?? "—"}
-                  </td>
-                  <td
-                    data-label="تاریخ ثبت"
-                    className="px-3 py-3 text-[#496479]"
-                  >
-                    {new Date(item.createdAt).toLocaleDateString("fa-IR")}
-                  </td>
-                  <td data-label="انتظار" className="px-3 py-3">
-                    <Badge
-                      variant={item.waitingDays >= 7 ? "warning" : "neutral"}
-                      size="sm"
-                    >
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {item.waitingDays.toLocaleString("fa-IR")} روز
-                      </span>
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex min-w-[300px] items-center gap-2">
-                      <select
-                        id={`allocate-${item.id}`}
-                        aria-label={`مدیر علمی برای ${item.fullName}`}
-                        value={selected[item.id] ?? ""}
-                        onChange={(event) =>
-                          setSelected((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        className="min-w-0 flex-1 rounded-lg border border-[#087674]/20 bg-[#FFFFFF] px-2 py-2 text-xs text-[#162F48] focus-visible:outline"
-                      >
-                        <option value="">انتخاب مدیر علمی فعال...</option>
-                        {supervisors.map((manager) => (
-                          <option key={manager.id} value={manager.id}>
-                            {manager.fullName || manager.phoneNumber}
-                          </option>
-                        ))}
-                      </select>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        loading={busyId === item.id}
-                        disabled={!selected[item.id] || busyId !== null}
-                        onClick={() => void allocate(item)}
-                      >
-                        تخصیص
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="mt-3 flex justify-end">
-
-          </div>
-        </div>
+        <AllocationQueueRows
+          items={items}
+          supervisors={supervisors}
+          selected={selected}
+          busyId={busyId}
+          onSelect={(id, value) => setSelected((current) => ({ ...current, [id]: value }))}
+          onAllocate={(item) => void allocate(item)}
+        />
       )}
     </Card>
   );

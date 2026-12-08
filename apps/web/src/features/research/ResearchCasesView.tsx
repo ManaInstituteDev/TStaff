@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { FolderGit2, Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronLeft, FolderGit2, Plus, RotateCcw, Search } from "lucide-react";
 import type {
   ResearchChangeRequestDto,
   StageStatus,
@@ -848,7 +848,10 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   return (
     <div className="space-y-5">
       {currentUser?.role === "INTERN" ? (
-        <DailyCalendar title="مسئله‌پژوهی" />
+        <div className="research-home-header">
+          <h1 className="text-xl font-bold sm:text-2xl">مسئله‌پژوهی</h1>
+          <DailyCalendar title="مسئله‌پژوهی" showTitle={false} />
+        </div>
       ) : (
         <PageHeader
           title="پرونده‌های پژوهش"
@@ -929,6 +932,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         </Card>
       )}
 
+      <div className={isIntern ? "grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : undefined}>
       {!ownerId && canManage ? (
         <EmptyState
           title="پژوهشگری انتخاب نشده است"
@@ -962,7 +966,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
           variant="default"
         >
           {isIntern && (
-            <ul className="grid gap-3 sm:hidden">
+            <ul className="grid gap-3">
               {filteredCases.map(({ item, state }) => {
                 const current =
                   item.stages.find(
@@ -978,9 +982,22 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
                   <li key={item.id} className="min-w-0">
                     <Link
                       to={casePath(item.id)}
-                      className="motion-control block space-y-3 rounded-xl border border-[var(--line)] p-3 hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
+                      className="motion-control grid min-w-0 gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-muted)] p-3 hover:border-[var(--forest)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)] sm:p-4"
                     >
-                      <h4 className="break-words font-bold">{item.title}</h4>
+                      <div className="flex items-start gap-2">
+                        <FolderGit2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--forest)]" />
+                        <h4 className="min-w-0 break-words font-bold">{item.title}</h4>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {current && label && (
+                          <span className="text-sm text-[var(--muted)]">{label} · {statusLabel[current.status]}</span>
+                        )}
+                        {state !== "waiting" && (
+                          <Badge size="sm" variant={caseStates[state].tone}>{caseStates[state].label}</Badge>
+                        )}
+                      </div>
+                      <ResearchStageProgress stages={item.stages} className="w-full" />
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       {item.createdAt && (
                         <p className="text-xs text-[var(--muted)]">
                           تاریخ تخصیص ·{" "}
@@ -991,27 +1008,17 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
                           </time>
                         </p>
                       )}
-                      {current && label && (
-                        <p className="text-sm text-[var(--muted)]">
-                          {label} <strong aria-hidden="true">•</strong>{" "}
-                          {statusLabel[current.status]}
-                        </p>
-                      )}
-                      {state !== "waiting" && (
-                        <Badge size="sm" variant={caseStates[state].tone}>
-                          {caseStates[state].label}
-                        </Badge>
-                      )}
-                      <ResearchStageProgress stages={item.stages} className="w-full" />
+                        <span className="ms-auto flex min-h-8 items-center gap-1 text-sm font-bold text-[var(--forest)]">
+                          مشاهدهٔ پژوهش <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                        </span>
+                      </div>
                     </Link>
                   </li>
                 );
               })}
             </ul>
           )}
-          <div
-            className={`min-w-0 sm:overflow-x-auto ${isIntern ? "hidden sm:block" : ""}`}
-          >
+          {!isIntern && <div className="min-w-0 sm:overflow-x-auto">
             <table
               className="workspace-table workspace-table--research"
               role="table"
@@ -1075,7 +1082,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
         </Card>
       )}
       {isIntern && !loading && !loadError && (
@@ -1110,6 +1117,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
           )}
         </Card>
       )}
+      </div>
     </div>
   );
 };

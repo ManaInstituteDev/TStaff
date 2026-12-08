@@ -48,7 +48,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
             key={id}
             to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
+            className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold sm:min-h-9 ${tab === id ? "bg-[var(--forest)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"}`}
           >
             {label}
           </Link>

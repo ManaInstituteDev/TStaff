@@ -82,7 +82,7 @@ export const Modal: React.FC<ModalProps> = ({
       />
 
       <div
-        className={`relative z-10 w-full ${maxWidthClasses} motion-pop flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-4 sm:p-6 text-[#162F48] shadow-apple-elevated`}
+        className={`relative z-10 w-full min-w-0 ${maxWidthClasses} motion-pop flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-apple-2xl border border-[#087674]/20 bg-[#FFFFFF] p-3 sm:max-h-[calc(100dvh-2rem)] sm:p-6 text-[#162F48] shadow-apple-elevated`}
         ref={dialogRef}
         tabIndex={-1}
         aria-labelledby={title ? titleId : undefined}
@@ -90,7 +90,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
       >
         <div className="mb-3 flex shrink-0 items-start justify-between gap-4 border-b border-[#087674]/12 pb-3">
-          <div>
+          <div className="min-w-0 break-words">
             {title && (
               <h3
                 id={titleId}
@@ -113,7 +113,7 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
 
-        <div className="-mr-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+        <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain pe-1">
           {children}
         </div>
       </div>

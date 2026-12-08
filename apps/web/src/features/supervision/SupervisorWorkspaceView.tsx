@@ -6,6 +6,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
+import { ResponsiveDisclosure } from "../../shared/ui/ResponsiveDisclosure.js";
 import {
   EmptyState,
   ErrorState,
@@ -134,8 +135,60 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
   const navigate = useNavigate();
   const apprentices = stageFilter === "APPRENTICE";
   const researchers = stageFilter === "INTERN";
+  function projects(user: WorkspaceListPerson, personPath: string) {
+    if (apprentices) return startDate(user.apprenticeshipStartedAt);
+    const activeCases = user.cases.filter(({ status }) =>
+      status !== "ARCHIVED" && status !== "SUSPENDED" && status !== "COMPLETED",
+    );
+    if (activeCases.length === 0) {
+      return <span className="text-xs text-[var(--muted)]">پژوهش فعالی ندارد</span>;
+    }
+    return (
+      <ul className="flex flex-wrap gap-1.5">
+        {activeCases.map((project) => (
+          <li key={project.id} className="min-w-0 max-w-full">
+            <Link
+              to={readOnly ? personPath : `/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
+              className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs text-[var(--forest)] hover:underline max-sm:min-h-11"
+            >
+              <FolderGit2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{project.title}</span>
+              <ResearchStageProgress stages={project.stages} className="w-20 shrink-0" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
-    <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
+    <>
+    <ul className="grid gap-2 min-[900px]:hidden">
+      {users.map((user) => {
+        const personPath = profilePath(user.id);
+        return (
+          <li key={user.id}>
+            <ResponsiveDisclosure
+              title={user.fullName}
+              subtitle={location(user)}
+              status={user.pendingCount > 0 ? <PendingActionDot /> : undefined}
+            >
+              {!readOnly && !user.canCreateResearch && <Badge variant="neutral" size="sm">فقط انتساب پژوهش</Badge>}
+              <dl className="grid gap-2 text-sm">
+                <div>
+                  <dt className="text-xs text-[var(--muted)]">{apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}</dt>
+                  <dd>{projects(user, personPath)}</dd>
+                </div>
+                {apprentices && <div><dt className="text-xs text-[var(--muted)]">نمره کارآموزی</dt><dd>{grade(user.apprenticeshipScore)}</dd></div>}
+                {researchers && <div><dt className="text-xs text-[var(--muted)]">نمره پژوهشگر · از ۲۰</dt><dd>{researcherGrade(user.researcherScore)}</dd></div>}
+              </dl>
+              <Link to={personPath} className="flex min-h-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-muted)] px-3 text-sm font-semibold text-[var(--forest)]">مشاهدهٔ پرونده</Link>
+            </ResponsiveDisclosure>
+          </li>
+        );
+      })}
+    </ul>
+    <div className="hidden overflow-x-auto overscroll-x-contain min-[900px]:block" role="region" aria-label="جدول افراد" tabIndex={0}>
       <table className="w-full text-start text-sm">
         <thead className="text-xs text-[var(--muted)]">
           <tr>
@@ -152,9 +205,6 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
         <tbody className="divide-y divide-[var(--line)]">
           {users.map((user) => {
             const personPath = profilePath(user.id);
-            const activeCases = user.cases.filter(({ status }) =>
-              status !== "ARCHIVED" && status !== "SUSPENDED" && status !== "COMPLETED",
-            );
             return (
               <tr
                 key={user.id}
@@ -177,29 +227,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                     </Badge>
                   )}
                 </th>
-                <td className="p-3">
-                  {apprentices ? startDate(user.apprenticeshipStartedAt) : activeCases.length > 0 ? (
-                    <ul className="flex flex-wrap gap-1.5">
-                      {activeCases.map((project) => (
-                        <li key={project.id}>
-                          <Link
-                            to={readOnly ? personPath : `/projects/${encodeURIComponent(project.id)}?researcherId=${encodeURIComponent(user.id)}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs text-[var(--forest)] hover:underline"
-                          >
-                            <FolderGit2
-                              className="h-3 w-3"
-                              aria-hidden="true"
-                            />
-                            {project.title}
-                            <ResearchStageProgress stages={project.stages} className="w-20" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className="text-xs text-[var(--muted)]">پژوهش فعالی ندارد</span>
-                  )}
-                </td>
+                <td className="p-3">{projects(user, personPath)}</td>
                 {apprentices && <td className="p-3">{grade(user.apprenticeshipScore)}</td>}
                 {researchers && <td className="p-3"><span className="font-semibold">{researcherGrade(user.researcherScore)}</span></td>}
               </tr>
@@ -208,6 +236,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

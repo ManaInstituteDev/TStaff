@@ -533,8 +533,8 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             </button>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2.5">
               {app.resumeFileId ? <Button type="button" variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void downloadResume(app)}>دانلود رزومه</Button> : <span className="text-xs text-[var(--muted)]">رزومه ثبت نشده</span>}
-              {canCreate && <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs hover:bg-[var(--surface)]">
-                <FileUp className="h-3.5 w-3.5" />{app.resumeFileId ? "جایگزینی رزومه" : "آپلود رزومه"}
+              {canCreate && <label className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-3 text-xs hover:bg-[var(--surface)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--forest)]">
+                <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{app.resumeFileId ? "جایگزینی رزومه" : "آپلود رزومه"}
                 <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={resumeBusyId === app.id} onChange={(event) => { void uploadResume(app, event.target.files?.[0]); event.currentTarget.value = ""; }} />
               </label>}
             </div>

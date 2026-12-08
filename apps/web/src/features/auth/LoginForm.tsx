@@ -79,14 +79,14 @@ export const LoginForm: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-8 bg-[#F3EBDD]">
-      <div className="w-full max-w-md space-y-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#F3EBDD] px-3 py-5 sm:px-6 sm:py-8">
+      <div className="w-full min-w-0 max-w-md space-y-6">
         <Card variant="elevated" className="w-full animate-scale-up">
           <div className="text-center mb-6">
             <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#214E3A] text-[#FFFCF5] flex items-center justify-center shadow-sm">
               <ShieldCheck className="w-8 h-8" />
             </div>
-            <h1 className="text-xl font-bold text-[#214031] tracking-tight">
+            <h1 className="break-words text-lg font-bold tracking-tight text-[#214031] sm:text-xl">
               {demoMode ? "بازبینی نسخه‌ی نمایشی TStaff" : "ورود به سامانه مدیریت پژوهش TStaff"}
             </h1>
             <p className="text-xs text-[#4F6659] mt-1.5 leading-relaxed">

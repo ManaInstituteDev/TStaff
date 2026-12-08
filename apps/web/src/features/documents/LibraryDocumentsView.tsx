@@ -8,6 +8,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { Card } from "../../shared/ui/Card.js";
+import { ResponsiveDisclosure } from "../../shared/ui/ResponsiveDisclosure.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { getStudyProgress } from "./study-progress.js";
@@ -194,6 +195,20 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   }
 
   const pending = evaluation?.status === "PENDING";
+  function documentActions(document: PublishedLibraryDocumentDto) {
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
+        {isApprentice && (
+          <Button variant="ghost" size="sm" disabled={document.currentVersion.isRead || busyVersionId !== null} loading={busyVersionId === document.currentVersion.id} onClick={() => void markRead(document)}>
+            مطالعه شد
+          </Button>
+        )}
+        <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} aria-hidden="true" />} onClick={() => void download(document)}>
+          دریافت فایل
+        </Button>
+      </div>
+    );
+  }
   const approved = evaluation?.status === "APPROVED";
 
   return (
@@ -222,7 +237,20 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
               درخواست بررسی
             </Button>
         )}>
-          <div className="overflow-x-auto" role="region" aria-label="جدول منابع آموزشی" tabIndex={0}>
+          <ul className="grid gap-2 min-[900px]:hidden">
+            {documents.map((document) => (
+              <li key={document.id}>
+                <ResponsiveDisclosure
+                  title={document.currentVersion.title}
+                  subtitle={<RecordedAt value={document.currentVersion.publishedAt} />}
+                  status={isApprentice && document.currentVersion.isRead ? <span className="text-xs text-[var(--muted)]">مطالعه شده</span> : undefined}
+                >
+                  {documentActions(document)}
+                </ResponsiveDisclosure>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto min-[900px]:block" role="region" aria-label="جدول منابع آموزشی" tabIndex={0}>
           <table className="w-full text-start text-sm">
             <thead><tr><th scope="col" className="p-3 text-start">عنوان</th><th scope="col" className="p-3 text-end">فایل</th></tr></thead>
             <tbody className="divide-y divide-[var(--line)]">
@@ -233,8 +261,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
                     <span className="block text-xs font-normal text-[var(--muted)]"><RecordedAt value={document.currentVersion.publishedAt} /></span>
                   </th>
                   <td className="p-3 text-end">
-                    {isApprentice && <Button variant="ghost" size="sm" disabled={document.currentVersion.isRead || busyVersionId !== null} loading={busyVersionId === document.currentVersion.id} onClick={() => void markRead(document)}>مطالعه شد</Button>}
-                    <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} />} onClick={() => void download(document)}>دریافت فایل</Button>
+                    {documentActions(document)}
                   </td>
                 </tr>
               ))}
