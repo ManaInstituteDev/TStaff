@@ -77,6 +77,8 @@ export const ApplicantStatusSchema = z.enum([
 ]);
 export type ApplicantStatus = z.infer<typeof ApplicantStatusSchema>;
 
+const CitySchema = z.string().trim().min(1, "شهر را وارد کنید").max(120);
+
 export const CreateApplicantDtoSchema = z
   .object({
     fullName: z.string().min(3, "نام و نام خانوادگی باید حداقل ۳ کاراکتر باشد"),
@@ -86,6 +88,7 @@ export const CreateApplicantDtoSchema = z
       .regex(/^09\d{9}$/, "شماره همراه باید با 09 آغاز شده و ۱۱ رقم باشد"),
     age: IntegerAgeSchema,
     provinceId: z.string().uuid("شناسه استان نامعتبر است"),
+    city: CitySchema.optional(),
     education: z.string().min(2, "مقطع تحصیلی الزامی است"),
     fieldOfStudy: z.string().min(2, "رشته تحصیلی الزامی است"),
     notes: z.string().optional(),
@@ -97,6 +100,7 @@ export const ApplicantReferralSchema = z.object({
   lastName: z.string().trim().min(1).max(100),
   phoneNumber: z.string().regex(/^09\d{9}$/),
   provinceId: z.string().uuid().optional(),
+  city: CitySchema.optional(),
 }).strict();
 export const ApplicantIntakeSchema = z.union([
   CreateApplicantDtoSchema,
@@ -106,6 +110,13 @@ export const ApplicantIntakeSchema = z.union([
   })),
 ]);
 export type ApplicantIntake = z.infer<typeof ApplicantIntakeSchema>;
+
+export const BulkApplicantIntakeSchema = z.object({
+  rows: z.array(z.object({ rowNumber: z.number().int().min(2), applicant: ApplicantIntakeSchema }).strict()).min(1, "حداقل یک ردیف لازم است").max(100, "حداکثر ۱۰۰ ردیف در هر بار ثبت مجاز است"),
+}).strict();
+export type BulkApplicantIntakeRequest = z.infer<typeof BulkApplicantIntakeSchema>;
+
+export const AttachApplicantResumeSchema = z.object({ fileId: z.string().uuid() }).strict();
 
 export const AllocateApplicantSupervisorDtoSchema = z.object({
   supervisorId: z.string().uuid("شناسه مدیر علمی نامعتبر است"),
@@ -323,6 +334,7 @@ export const StudyEvaluationStatusSchema = z.object({
   status: z.enum(["PENDING", "APPROVED", "REVISION_REQUIRED"]),
   notes: z.string().nullable().optional(),
   feedback: z.string().nullable().optional(),
+  score: z.number().finite().nonnegative().nullable().optional(),
   completedDocuments: z.array(StudyDocumentSnapshotSchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -332,6 +344,7 @@ export type StudyEvaluationStatus = z.infer<typeof StudyEvaluationStatusSchema>;
 export const EvaluateStudyDtoSchema = z.object({
   decision: z.enum(["APPROVED", "REVISION_REQUIRED"]),
   feedback: z.string().min(5, "ثبت بازخورد یا توضیحات ارزیابی الزامی است"),
+  score: z.number().finite().nonnegative().optional(),
 });
 export type EvaluateStudyDto = z.infer<typeof EvaluateStudyDtoSchema>;
 
@@ -452,6 +465,8 @@ export type AssignScientificSupervisorToUserDto = z.infer<
   typeof AssignScientificSupervisorToUserDtoSchema
 >;
 
+export const RESOURCE_PERSON_POSITIONS = ["معلم", "معاون پرورشی", "معاون آموزشی", "معاون (سایر)", "مدیر", "مشاور", "مربی"] as const;
+
 export const CreateResourceDtoSchema = z
   .object({
     type: ResourceTypeSchema,
@@ -463,12 +478,14 @@ export const CreateResourceDtoSchema = z
       .string()
       .max(2000, "توضیحات حداکثر ۲۰۰۰ کاراکتر است")
       .optional(),
+    qualitativeNotes: z.string().trim().max(2000, "ملاحظات کیفی حداکثر ۲۰۰۰ کاراکتر است").optional(),
     contactInfo: z
       .string()
       .max(255, "اطلاعات تماس حداکثر ۲۵۵ کاراکتر است")
       .optional(),
     personAge: IntegerAgeSchema.optional(),
     position: z.string().min(2).max(255).optional(),
+    specialty: z.string().trim().max(255).optional(),
     provinceId: z.string().uuid("شناسه استان نامعتبر است").optional(),
     province: z.string().max(120).optional(),
     county: z.string().max(120).optional(),
@@ -498,9 +515,11 @@ export const UpdateResourceDtoSchema = z
   .object({
     title: z.string().min(2).max(255).optional(),
     description: z.string().max(2000).optional(),
+    qualitativeNotes: z.string().trim().max(2000).optional(),
     contactInfo: z.string().max(255).optional(),
     personAge: IntegerAgeSchema.optional(),
     position: z.string().min(2).max(255).optional(),
+    specialty: z.string().trim().max(255).optional(),
     provinceId: z.string().uuid("شناسه استان نامعتبر است").optional(),
     province: z.string().max(120).optional(),
     county: z.string().max(120).optional(),
@@ -631,7 +650,6 @@ export type CreateStageSubmissionDto = z.infer<
 >;
 
 export const SubmitReviewDecisionDtoSchema = z.object({
-  feedbackFileId: z.string().uuid().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   reason: z
     .string()
@@ -642,6 +660,7 @@ export const SubmitReviewDecisionDtoSchema = z.object({
     .int()
     .positive("نسخه مورد انتظار باید عدد صحیح مثبت باشد"),
   caseVersion: z.number().int().positive("نسخه پرونده باید عدد صحیح مثبت باشد"),
+  feedbackFileId: z.string().uuid().optional(),
   idempotencyKey: z
     .string()
     .min(10, "کلید یکتایی حداقل ۱۰ کاراکتر است")
@@ -747,6 +766,7 @@ export const SubmitScenarioDtoSchema = z.object({
 export type SubmitScenarioDto = z.infer<typeof SubmitScenarioDtoSchema>;
 
 export const ReviewScenarioDtoSchema = z.object({
+  feedbackFileId: z.string().uuid().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   reason: z
     .string()
@@ -818,10 +838,10 @@ export type CreateConversationDto = z.input<typeof CreateConversationDtoSchema>;
 export const SendMessageDtoSchema = z.object({
   content: z
     .string()
-    .min(1, "متن پیام الزامی است")
+    .trim()
     .max(5000, "متن پیام حداکثر ۵۰۰۰ کاراکتر است"),
   attachmentId: z.string().uuid("شناسه پیوست نامعتبر است").optional(),
-});
+}).refine(({ content, attachmentId }) => !!content || !!attachmentId, "متن پیام یا پیوست الزامی است");
 export type SendMessageDto = z.infer<typeof SendMessageDtoSchema>;
 
 export const MessageDtoSchema = z.object({
@@ -1038,8 +1058,10 @@ export const ProvincialPersonActivitySchema = z.object({
     occurredAt: z.string(),
   })),
   account: z.object({
+    city: z.string().nullable().optional(),
     stage: z.enum(["APPRENTICE", "INTERN"]),
     isActive: z.boolean(),
+    researcherScore: z.number().finite().min(0).max(20).nullable().optional(),
   }).nullable(),
   research: z.array(z.object({
     id: z.string(),
@@ -1253,6 +1275,7 @@ export const ScenarioDecisionDtoSchema = z.object({
   id: z.string(),
   reviewerId: z.string(),
   reviewerName: z.string().nullable().optional(),
+  feedbackFileId: z.string().uuid().nullable().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   expectedVersion: z.number().int().positive(),
   actualVersion: z.number().int().positive(),
@@ -1280,6 +1303,7 @@ export const AccountProfileDetailsSchema = z.object({
   maritalStatus: z.enum(["", "SINGLE", "MARRIED", "OTHER"]),
   gender: z.enum(["", "FEMALE", "MALE", "OTHER"]),
   birthPlace: z.string().trim().max(150),
+  city: CitySchema.optional(),
   landline: z.string().trim().regex(/^[0-9+ ()-]{0,25}$/),
   address: z.string().trim().max(500),
   childrenCount: z.number().int().min(0).max(99).nullable(),

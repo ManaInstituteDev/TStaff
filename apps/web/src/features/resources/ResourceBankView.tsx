@@ -1,5 +1,7 @@
+import { ResourcePersonDetails } from "./ResourceReadOnlyStep.js";
+import { ResourceSummaryRow } from "./ResourceSummaryRow.js";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Building2, Database, MapPin, Phone, Search, Send, Trash2, UserPlus, UserRound } from "lucide-react";
+import { ArrowLeft, Database, Search, Send, Trash2, UserPlus, UserRound } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { IRAN_PROVINCES, type ResourceBankItem, type ResourceBankPage } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
@@ -57,6 +59,13 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const effectiveProvinceId = isProvincial
+    ? allowedProvinceIds.length === 1
+      ? allowedProvinceIds[0]!
+      : allowedProvinceIds.includes(provinceId)
+        ? provinceId
+        : ""
+    : provinceId;
 
   const loadScopesAndManagers = useCallback(async () => {
     try {
@@ -92,7 +101,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
       } else {
         const params = new URLSearchParams({ page: String(page), limit: "12" });
         if (q.trim()) params.set("q", q.trim());
-        if (provinceId) params.set("provinceId", provinceId);
+        if (effectiveProvinceId) params.set("provinceId", effectiveProvinceId);
         const list = await apiClient.get<ResourceBankPage>(`/resource-bank?${params.toString()}`);
         setPageData(list);
         setDetail(null);
@@ -104,7 +113,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
     } finally {
       setLoading(false);
     }
-  }, [resourceId, page, q, provinceId, onNotify]);
+  }, [resourceId, page, q, effectiveProvinceId, onNotify]);
 
   useEffect(() => {
     void loadData();
@@ -161,7 +170,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
 
   const provinceFilterOptions = isTracking
     ? IRAN_PROVINCES
-    : IRAN_PROVINCES.filter((p) => allowedProvinceIds.length === 0 || allowedProvinceIds.includes(p.id));
+    : IRAN_PROVINCES.filter((p) => allowedProvinceIds.includes(p.id));
 
   if (resourceId) {
     if (loading) return <LoadingState message="در حال بارگذاری مشخصات منبع..." />;
@@ -224,44 +233,12 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
             )}
           </div>
 
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">نام و نام خانوادگی</dt>
-              <dd className="mt-1 font-bold text-[#162F48]">{detail.fullName}</dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">سن (عدد صحیح)</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">{detail.age ? `${detail.age} سال` : "ثبت نشده"}</dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">شغل / سمت</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">{detail.position || "ثبت نشده"}</dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">راه ارتباطی</dt>
-              <dd dir="ltr" className="mt-1 text-right font-mono font-semibold text-[#162F48]">
-                {detail.contactInfo || "ثبت نشده"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">موقعیت جغرافیایی</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">
-                {[detail.province, detail.county].filter(Boolean).join(" · ") || "ثبت نشده"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">مجموعه وابسته</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">
-                {detail.organization
-                  ? `${detail.organization.name} (${[detail.organization.organizationType, detail.organization.educationLevel].filter(Boolean).join(" / ") || "ثبت‌شده"})`
-                  : "ثبت نشده"}
-              </dd>
-            </div>
-          </dl>
-
-          <p className="rounded-xl border border-[#087674]/15 bg-[#FFFFFF] p-3 text-xs text-[#496479]">
-            دسترسی به بانک منابع صرفاً شامل مشخصات فرد، مجموعه، تماس، موقعیت و وضعیت معرفی است و دسترسی به گزارش‌ها یا فایل‌های پژوهشی را شامل نمی‌شود.
-          </p>
+          <ResourcePersonDetails resource={detail} />
+          {detail.canDownloadReport && (
+            <Button type="button" size="sm" variant="secondary" onClick={() => void apiClient.download(
+              `/resource-bank/${encodeURIComponent(detail.id)}/report`, "گزارش مصاحبه",
+            ).catch(() => onNotify("error", "دریافت گزارش انجام نشد"))}>دانلود فایل گزارش</Button>
+          )}
         </Card>
 
         {isTracking && !convertedReferral && !demoMode && (
@@ -371,19 +348,31 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
           className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
         />
       </div>
-      <select
-        aria-label="فیلتر استان"
-        value={provinceId}
-        onChange={(e) => updateFilter(q, e.target.value, 1)}
-        className={`${isProvincial ? "max-w-40" : "w-full"} rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none`}
-      >
-        <option value="">همه استان‌های مجاز</option>
-        {provinceFilterOptions.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      {isProvincial && allowedProvinceIds.length === 1 ? (
+        <span className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48]">
+          {provinceFilterOptions.find((p) => p.id === allowedProvinceIds[0])?.name ?? "استان تخصیص‌یافته"}
+        </span>
+      ) : (
+        <select
+          aria-label="فیلتر استان"
+          value={isProvincial ? effectiveProvinceId : provinceId}
+          onChange={(e) => updateFilter(q, e.target.value, 1)}
+          disabled={isProvincial && allowedProvinceIds.length === 0}
+          className={`${isProvincial ? "max-w-40" : "w-full"} rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none disabled:opacity-60`}
+        >
+          {(!isProvincial || allowedProvinceIds.length > 1) && (
+            <option value="">{isTracking ? "همه استان‌ها" : "همه استان‌های تخصیص‌یافته"}</option>
+          )}
+          {isProvincial && allowedProvinceIds.length === 0 && (
+            <option value="">استانی برای حساب شما ثبت نشده</option>
+          )}
+          {provinceFilterOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 
@@ -413,61 +402,17 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-2">
-            {pageData.items.map((item) => {
-              const converted = item.referrals.find((r) => r.applicantId);
-              const activeReferral = item.referrals.find((r) => isActiveReferral(r.status));
-              return (
-                <Card key={item.id} variant="default" className="flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h2 className="text-base font-bold text-[#162F48]">{item.fullName}</h2>
-                        <p className="mt-0.5 text-xs text-[#496479]">
-                          {item.position || "بدون سمت"} {item.age ? `· ${item.age} سال` : ""}
-                        </p>
-                      </div>
-                      {converted ? (
-                        <Badge variant="success" size="sm">ثبت‌شده در پذیرش</Badge>
-                      ) : activeReferral ? (
-                        <Badge variant="warning" size="sm">ارجاع‌شده</Badge>
-                      ) : (
-                        <Badge variant="neutral" size="sm">قابل معرفی</Badge>
-                      )}
-                    </div>
-
-                    <div className="space-y-1 rounded-xl bg-[#EAF3FA]/55 p-3 text-xs text-[#162F48]">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-3.5 w-3.5 text-[#087674]" />
-                        <span>{[item.province, item.county].filter(Boolean).join(" · ") || "موقعیت نامشخص"}</span>
-                      </div>
-                      {item.organization && (
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-3.5 w-3.5 text-[#087674]" />
-                          <span>{item.organization.name}</span>
-                        </div>
-                      )}
-                      {item.contactInfo && (
-                        <div className="flex items-center gap-2">
-                          <Phone className="h-3.5 w-3.5 text-[#087674]" />
-                          <span dir="ltr" className="font-mono">{item.contactInfo}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-[#087674]/10 pt-2">
-                    <span className="text-[11px] text-[#496479]">{new Date(item.createdAt).toLocaleDateString("fa-IR")}</span>
-                    <Link
-                      to={`/resource-bank/${encodeURIComponent(item.id)}`}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#087674] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
-                    >
-                      <span>مشاهده و اقدام</span>
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </Card>
-              );
-            })}
+            {pageData.items.map((item) => (
+              <ResourceSummaryRow key={item.id} name={item.fullName}
+                report={item.canDownloadReport ? { endpoint: `/resource-bank/${encodeURIComponent(item.id)}/report`, filename: "گزارش مصاحبه" } : undefined}
+                onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")}>
+                <ResourcePersonDetails resource={item} />
+                <Link to={`/resource-bank/${encodeURIComponent(item.id)}`}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#087674] px-3 py-2 text-xs font-semibold text-white">
+                  مشاهده و اقدام <ArrowLeft className="h-3.5 w-3.5" />
+                </Link>
+              </ResourceSummaryRow>
+            ))}
           </div>
 
           {totalPages > 1 && (

@@ -35,6 +35,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
   const [loading, setLoading] = useState(true);
   const [selectedEvaluation, setSelectedEvaluation] = useState<PendingEvaluationItem | null>(null);
   const [feedbackNotes, setFeedbackNotes] = useState("");
+  const [score, setScore] = useState("");
   const [isDeciding, setIsDeciding] = useState(false);
 
   const fetchEvaluations = useCallback(async (background = false) => {
@@ -63,6 +64,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
     try {
       await apiClient.post(`/users/study-evaluations/${selectedEvaluation.id}/decide`, {
         decision,
+        ...(score.trim() ? { score: Number(score) } : {}),
         feedback:
           feedbackNotes.trim() ||
           (decision === "APPROVED"
@@ -77,6 +79,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
       );
       setSelectedEvaluation(null);
       setFeedbackNotes("");
+      setScore("");
       await fetchEvaluations();
     } catch (err: unknown) {
       onNotify("error", "خطا در ثبت تصمیم", err instanceof Error ? err.message : "امکان ثبت تصمیم وجود ندارد");
@@ -149,6 +152,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                   onClick={() => {
                     setSelectedEvaluation(ev);
                     setFeedbackNotes("");
+                    setScore("");
                   }}
                 >
                   بررسی و تصمیم‌گیری
@@ -184,6 +188,10 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
               </div>
             </div>
 
+            <label className="block text-sm">نمره کارآموزی (اختیاری)
+              <input type="number" min={0} step="any" value={score} onChange={(event) => setScore(event.target.value)}
+                className="mt-1 block rounded-xl border border-[#087674]/20 bg-white p-2" />
+            </label>
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-[#162F48]">
                 بازخورد علمی به پژوهشگر (اختیاری)

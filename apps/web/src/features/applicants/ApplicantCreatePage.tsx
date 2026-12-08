@@ -48,6 +48,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [ageRaw, setAgeRaw] = useState("25");
   const [provinceId, setProvinceId] = useState("");
+  const [city, setCity] = useState("");
   const [education, setEducation] = useState("کارشناسی ارشد");
   const [fieldOfStudy, setFieldOfStudy] = useState("");
   const [notes, setNotes] = useState("");
@@ -141,6 +142,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
         const created = await apiClient.post<{ id: string }>("/applicants", {
           firstName: fullName.trim(), lastName: lastName.trim(), phoneNumber: phoneNumber.trim(),
           ...(allowedProvinceIds.length !== 1 ? { provinceId } : {}),
+          city: city.trim(),
         });
         onNotify("success", "معرفی برای مدیر پیگیری ثبت شد");
         setSavedPath(`/admissions/people/${encodeURIComponent(created.id)}`);
@@ -193,6 +195,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
         phoneNumber: phoneNumber.trim(),
         age,
         provinceId,
+        city: city.trim(),
         education: education.trim(),
         fieldOfStudy: fieldOfStudy.trim(),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -308,6 +311,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
           </div>
 
           )}
+          <Input label="شهر محل سکونت" required maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {!minimal && <Input
               label="کد ملی (۱۰ رقم)"

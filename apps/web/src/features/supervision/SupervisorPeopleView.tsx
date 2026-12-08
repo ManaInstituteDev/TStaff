@@ -10,18 +10,19 @@ type Notice = (
   message?: string,
 ) => void;
 const tabs = [
-  { id: "researchers", label: "پژوهشگران" },
-  { id: "apprentices", label: "کارآموزان" },
   { id: "admissions", label: "پذیرش علمی" },
+  { id: "apprentices", label: "کارآموز" },
+  { id: "researchers", label: "پژوهشگران" },
 ] as const;
 
 export function SupervisorPeopleView({ onNotify, provincial = false, tracking = false }: {
   onNotify: Notice; provincial?: boolean; tracking?: boolean;
 }) {
   const [params] = useSearchParams();
+  const visibleTabs = tabs.filter(({ id }) => id !== "admissions" || provincial || tracking);
   const requestedTab = params.get("tab");
-  const tab = requestedTab === "admissions" && !provincial && !tracking ? "researchers"
-    : requestedTab ?? (provincial ? "admissions" : "researchers");
+  const tab = visibleTabs.find(({ id }) => id === requestedTab)?.id
+    ?? (provincial ? "admissions" : "researchers");
   const loadPeople = provincial ? loadProvincialPeople : undefined;
   const profilePath = provincial ? provincialProfilePath : undefined;
   const content =
@@ -42,7 +43,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
   return (
     <div className="space-y-3">
       <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
-        {tabs.filter(({ id }) => id !== "admissions" || provincial || tracking).map(({ id, label }) => (
+        {visibleTabs.map(({ id, label }) => (
           <Link
             key={id}
             to={`${tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people"}?tab=${id}`}

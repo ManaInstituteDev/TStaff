@@ -53,6 +53,7 @@ function mapStudyEvaluation(
     status: raw.status,
     notes: raw.notes,
     feedback: raw.feedback,
+    score: raw.score,
     completedDocuments: parsedDocuments.success ? parsedDocuments.data : [],
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
@@ -142,13 +143,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
   async getAccountProfile(userId: string): Promise<AccountProfile> {
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { profile: true, applicant: { select: { nationalId: true, educationLevel: true } } },
+      select: { profile: true, applicant: { select: { nationalId: true, educationLevel: true, city: true } } },
     });
     const details = AccountProfileDetailsSchema.safeParse(row.profile?.accountDetails);
     return {
       reportedNationalId: "", birthDate: "", maritalStatus: "", gender: "", birthPlace: "", landline: "",
       address: "", childrenCount: null, experience: "", skills: "",
       education: row.applicant?.educationLevel ?? "",
+      ...(row.applicant?.city ? { city: row.applicant.city } : {}),
       ...(details.success ? details.data : {}),
       firstName: row.profile?.firstName ?? "",
       lastName: row.profile?.lastName ?? "",
@@ -503,6 +505,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
     supervisorId: string,
     decision: "APPROVED" | "REVISION_REQUIRED",
     feedback: string,
+    score?: number,
   ): Promise<StudyEvaluationRecord> {
     const raw = await this.prisma.apprenticeEvaluation.update({
       where: { id },
@@ -510,6 +513,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
         supervisorId,
         status: decision,
         feedback,
+        ...(score !== undefined ? { score } : {}),
       },
       include: {
         user: {

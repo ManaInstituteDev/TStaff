@@ -39,6 +39,7 @@ model Applicant {
   phoneNumber     String          @map("phone_number")
   age             Int?            @map("age") // D-01, FR-056: Strict positive integer, never derived
   provinceId      String?         @map("province_id")
+  city            String?
   initialSupervisorId String?     @map("initial_supervisor_id")
   initialSupervisorAssignedById String? @map("initial_supervisor_assigned_by_id")
   initialSupervisorAssignedAt DateTime? @map("initial_supervisor_assigned_at")
@@ -49,6 +50,7 @@ model Applicant {
   notes           String?         @db.Text
   rejectionReason String?         @map("rejection_reason")
   studyDocumentIds String[]       @default([]) @map("study_document_ids")
+  resumeFileId    String?         @unique @map("resume_file_id")
   archivedAt      DateTime?       @map("archived_at")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
@@ -56,6 +58,7 @@ model Applicant {
   admissionReviews AdmissionReview[]
   user             User?
   initialSupervisor User? @relation("ApplicantInitialSupervisor", fields: [initialSupervisorId], references: [id], onDelete: Restrict)
+  resumeFile       StoredObject? @relation("ApplicantResume", fields: [resumeFileId], references: [id], onDelete: Restrict)
 
   @@map("applicants")
 }
@@ -98,6 +101,8 @@ model User {
   sessions  UserSession[]
   userRoles UserRole[]
   apprenticeEvaluations ApprenticeEvaluation[]
+  researcherScore ResearcherScore? @relation("ResearcherScoreTrainee")
+  givenResearcherScores ResearcherScore[] @relation("ResearcherScoreSupervisor")
   supportTickets        SupportTicket[]
   supervisedResearchers ScientificSupervisorAssignment[] @relation("ScientificSupervisorTrainee")
   supervisedUsers       ScientificSupervisorAssignment[] @relation("ScientificSupervisorManager")
@@ -149,6 +154,7 @@ model ApprenticeEvaluation {
   status       String   @default("PENDING") // PENDING, APPROVED, REVISION_REQUIRED
   notes        String?  @db.Text
   feedback     String?  @db.Text
+  score        Float?
   completedDocuments Json? @map("completed_documents")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -156,6 +162,20 @@ model ApprenticeEvaluation {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("apprentice_evaluations")
+}
+
+model ResearcherScore {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  supervisorId String   @map("supervisor_id")
+  score        Float
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User @relation("ResearcherScoreTrainee", fields: [userId], references: [id], onDelete: Cascade)
+  supervisor User @relation("ResearcherScoreSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+
+  @@map("researcher_scores")
 }
 
 model SupportTicket {
@@ -372,9 +392,11 @@ model Resource {
   type           ResourceType
   title          String
   description    String?        @db.Text
+  qualitativeNotes String?      @map("qualitative_notes") @db.Text
   contactInfo    String?        @map("contact_info")
   personAge      Int?           @map("person_age")
   position       String?
+  specialty      String?
   province       String?
   provinceId     String?        @map("province_id")
   county         String?
@@ -550,6 +572,7 @@ model StoredObject {
   reviewFeedbackFiles ReviewDecision[]
   interviewReports InterviewReport[] @relation("InterviewReportObject")
   libraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentObject")
+  applicantResume Applicant? @relation("ApplicantResume")
 
   @@map("stored_objects")
 }

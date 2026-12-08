@@ -4,6 +4,11 @@ import { ResearchService } from "../../research/application/research.service.js"
 import { ResourcesService } from "../../resources/application/resources.service.js";
 import { ReviewsService } from "../../reviews/application/reviews.service.js";
 import { AttachedFileAccessPolicy } from "./attached-file-access.policy.js";
+import { ScenariosService } from "../../scenarios/application/scenarios.service.js";
+
+vi.mock("../../scenarios/application/scenarios.service.js", () => ({
+  ScenariosService: class ScenariosService {},
+}));
 
 vi.mock("../../research/application/research.service.js", () => ({
   ResearchService: class ResearchService {},
@@ -16,13 +21,14 @@ vi.mock("../../reviews/application/reviews.service.js", () => ({
 }));
 
 describe("CHG-FILES actual attached-parent permission (FR-014 / AT-18)", () => {
-  const setup = (parents: string[], permitted: string[]) => {
+  const setup = (parents: string[], permitted: string[], scenarioCases: string[] = []) => {
     const canUserAccessCase = vi.fn(async (caseId: string) =>
       permitted.includes(caseId),
     );
     const services = new Map<unknown, unknown>([
       [ResourcesService, { getFileCaseIds: vi.fn(async () => parents) }],
       [ReviewsService, { getFileCaseIds: vi.fn(async () => []) }],
+      [ScenariosService, { getFileCaseIds: vi.fn(async () => scenarioCases) }],
       [ResearchService, { canUserAccessCase }],
     ]);
     const policy = new AttachedFileAccessPolicy({
@@ -51,6 +57,13 @@ describe("CHG-FILES actual attached-parent permission (FR-014 / AT-18)", () => {
     expect(canUserAccessCase).toHaveBeenCalledWith("case-a", "collaborator", [
       "SCIENTIFIC_SUPERVISOR",
     ]);
+  });
+
+  it("checks case access for scenario feedback (FR-040 / AT-16)", async () => {
+    const { policy } = setup([], ["case-a"], ["case-a"]);
+    expect(await policy.canDownload("feedback", "owner", ["INTERN"])).toBe(true);
+    const unrelated = setup([], [], ["case-a"]);
+    expect(await unrelated.policy.canDownload("feedback", "other", ["INTERN"])).toBe(false);
   });
 
   it("does not grant access to an unattached upload even to a manager", async () => {

@@ -32,6 +32,7 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       getUsersByApplicantIds: vi.fn().mockResolvedValue([{ id: "member", applicantId: "own" }]),
       getById: vi.fn(),
       getStudyEvaluationForUser: vi.fn(),
+      getRecordedAccountDetails: vi.fn(),
     };
     const research = {
       listCasesForResearchers: vi
@@ -55,6 +56,23 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
     );
     return { service, applicants, audit, identity, research, changes, scope, resourceBank, own };
   }
+
+  it("returns current city, photo and apprenticeship data for scoped accounts (AT-15, AT-24)", async () => {
+    const { service, applicants, identity, research, own } = setup();
+    applicants.list.mockResolvedValue([{ ...own, city: "ساوه", toJSON: () => ({ id: own.id }) }]);
+    identity.getUsersByApplicantIds.mockResolvedValue([{
+      id: "member", applicantId: "own", stage: "APPRENTICE",
+      avatarUrl: "data:image/jpeg;base64,AAAA", createdAt: new Date("2026-11-02T00:00:00Z"),
+    }]);
+    identity.getRecordedAccountDetails.mockResolvedValue({ city: "اراک" });
+    identity.getStudyEvaluationForUser.mockResolvedValue({ score: 0 });
+    research.listCasesForResearchers.mockResolvedValue([]);
+    await expect(service.directory("manager")).resolves.toMatchObject([{
+      id: "own", city: "اراک", accountStage: "APPRENTICE",
+      avatarUrl: "data:image/jpeg;base64,AAAA",
+      apprenticeshipStartedAt: "2026-11-02T00:00:00.000Z", apprenticeshipScore: 0,
+    }]);
+  });
 
   it("counts a submitted file after approval and only counts current reviews in the review KPI", async () => {
     const { service, applicants, audit, research } = setup();

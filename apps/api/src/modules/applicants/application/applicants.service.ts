@@ -1,3 +1,6 @@
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { FilesService } from "../../files/application/files.service.js";
+import { IdentityService } from "../../identity/application/identity.service.js";
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import {
   ApplicantIntake,
@@ -51,6 +54,9 @@ export class ApplicantsService {
     @Optional()
     @Inject(TRANSACTION_RUNNER)
     private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(IdentityService) private readonly identity?: IdentityService,
+    @Optional() @Inject(FilesService) private readonly files?: FilesService,
   ) {}
 
   async createDraft(
@@ -89,6 +95,7 @@ export class ApplicantsService {
       phoneNumber: dto.phoneNumber,
       age: dto.age,
       provinceId: dto.provinceId ?? null,
+      city: dto.city ?? null,
       initialSupervisorId: null,
       createdById: createdById ?? null,
       educationLevel: dto.education ?? null,
@@ -98,6 +105,13 @@ export class ApplicantsService {
     });
 
     await this.applicantRepo.save(applicant);
+    await this.auditService?.recordEvent({
+      aggregateType: "Applicant",
+      aggregateId: id,
+      action: "APPLICANT_DRAFT_CREATED",
+      actorId: createdById,
+      payload: { provinceId: dto.provinceId ?? null },
+    });
     return applicant;
   }
 
@@ -176,6 +190,21 @@ export class ApplicantsService {
         aggregateType: "Applicant", aggregateId: previous.id, action, actorId,
         payload: { ...(actorRole ? { actorRole } : {}), ...(next.archivedAt ? { archivedAt: next.archivedAt.toISOString() } : {}) },
       });
+      const notifications = this.notifications;
+      if (notifications && this.identity && ["APPLICANT_SUBMITTED_FOR_REVIEW", "APPLICANT_REOPEN_REQUESTED"].includes(action)) {
+        const managers = (await this.identity.getDirectoryUsers()).filter((user) => user.isActive && user.id !== actorId &&
+          user.roles.some((role) => role === "TRACKING_DIRECTOR" || role === "EXECUTIVE_DIRECTOR"));
+        await Promise.all(managers.map(({ id }) => notifications.createNotification({
+          userId: id, type: "ADMISSION_REVIEW_REQUESTED",
+          title: action === "APPLICANT_REOPEN_REQUESTED" ? "درخواست بازگشایی پروندهٔ پذیرش" : "پروندهٔ پذیرش در انتظار بررسی",
+          body: "یک پروندهٔ تازه در کارتابل پذیرش علمی ثبت شد.", isCritical: false,
+        })));
+      } else if (notifications && ["APPLICANT_SCIENTIFIC_APPROVED", "APPLICANT_REJECTED_AND_ARCHIVED"].includes(action) && previous.createdById && previous.createdById !== actorId) {
+        await notifications.createNotification({
+          userId: previous.createdById, type: "ADMISSION_REVIEW_DECIDED", title: "نتیجهٔ بررسی پذیرش",
+          body: "تصمیم پذیرش علمی را در پروندهٔ متقاضی ببینید.", isCritical: false,
+        });
+      }
       return next;
     };
     return this.transactions ? this.transactions.run(persist) : persist();
@@ -200,6 +229,20 @@ export class ApplicantsService {
       throw new ApplicantNotFoundError(id);
     }
     return applicant;
+  }
+
+  async attachResume(id: string, fileId: string, actorId: string): Promise<Applicant> {
+    if (!this.files) throw new Error("Resume file storage is unavailable");
+    const applicant = await this.getById(id);
+    const file = await this.files.assertReadyForUse(fileId, actorId, "document");
+    const updated = applicant.attachResume(file.id, file.originalName);
+    await this.applicantRepo.save(updated);
+    await this.auditService?.recordEvent({ aggregateType: "Applicant", aggregateId: id, action: "APPLICANT_RESUME_ATTACHED", actorId, payload: { fileId } });
+    return updated;
+  }
+
+  async getByResumeFileId(fileId: string): Promise<Applicant | null> {
+    return this.applicantRepo.findByResumeFileId?.(fileId) ?? null;
   }
 
   async list(filter?: ApplicantFilter): Promise<Applicant[]> {

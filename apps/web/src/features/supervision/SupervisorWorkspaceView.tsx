@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, FolderGit2, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
+import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -14,6 +14,7 @@ import {
 import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { PendingActionDot } from "./PendingActionDot.js";
+import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -21,10 +22,35 @@ type Notice = (
   message?: string,
 ) => void;
 
-export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt"> & {
+export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
   canCreateResearch?: boolean;
-  cases: Pick<SupervisorWorkspaceUser["cases"][number], "id" | "code" | "title" | "status">[];
+  cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
+    stages?: SupervisorWorkspaceUser["cases"][number]["stages"];
+  }>;
 };
+
+const apprenticeshipDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeZone: "Asia/Tehran" });
+
+function startDate(value?: string | null) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? <time dateTime={value}>{apprenticeshipDate.format(date)}</time> : "-";
+}
+
+function grade(value?: number | null) {
+  return value == null ? "-" : dashboardNumber.format(value);
+}
+
+function researcherGrade(value?: number | null) {
+  if (value == null) return "-";
+  const level = getResearcherScoreLevel(value);
+  const index = RESEARCHER_SCORE_LEVELS.findIndex((item) => item.key === level);
+  return `${dashboardNumber.format(value)} · سطح ${dashboardNumber.format(index + 1)}`;
+}
+
+function location(person: WorkspaceListPerson) {
+  return [person.provinceName, person.city || "شهر ثبت نشده"].filter(Boolean).join(" · ");
+}
 
 function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
@@ -45,13 +71,18 @@ export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = wor
           >
             <div className="flex items-center gap-3">
               <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6">
-                <ProfileAvatar large />
+                <ProfileAvatar src={user.avatarUrl ?? null} large />
               </span>
               <div className="min-w-0 flex-1">
                 <strong className="flex items-center gap-2 break-words text-sm"><span>{user.fullName}</span>{user.pendingCount > 0 && <PendingActionDot />}</strong>
-                <p className="text-xs text-[var(--muted)]">
-                  <bdi dir="ltr">{user.phoneNumber}</bdi>
-                </p>
+                <p className="text-xs text-[var(--muted)]">{location(user)}</p>
+                {user.stage === "APPRENTICE" && (
+                  <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                    <div className="flex gap-1"><dt>تاریخ شروع کارآموزی</dt><dd>{startDate(user.apprenticeshipStartedAt)}</dd></div>
+                    <div className="flex gap-1"><dt>نمره کارآموزی</dt><dd>{grade(user.apprenticeshipScore)}</dd></div>
+                  </dl>
+                )}
+                {user.stage === "INTERN" && <p className="mt-1 text-xs text-[var(--muted)]">نمره پژوهشگر: <strong className="text-[var(--ink)]">{researcherGrade(user.researcherScore)}</strong></p>}
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
             </div>
@@ -94,12 +125,15 @@ function WorkspacePagination({ page, total, onPageChange }: {
   );
 }
 
-export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false }: {
+export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false, stageFilter }: {
   users: WorkspaceListPerson[];
   profilePath?: (id: string) => string;
   readOnly?: boolean;
+  stageFilter?: "APPRENTICE" | "INTERN" | undefined;
 }) {
   const navigate = useNavigate();
+  const apprentices = stageFilter === "APPRENTICE";
+  const researchers = stageFilter === "INTERN";
   return (
     <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
       <table className="w-full text-start text-sm">
@@ -109,8 +143,10 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               نام و مشخصات
             </th>
             <th scope="col" className="p-3 text-start">
-              مسئله‌پژوهی
+              {apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}
             </th>
+            {apprentices && <th scope="col" className="p-3 text-start">نمره کارآموزی</th>}
+            {researchers && <th scope="col" className="p-3 text-start">نمره پژوهشگر · از ۲۰</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
@@ -130,12 +166,11 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               >
                 <th scope="row" className="p-3 text-start">
                   <Link to={personPath} className="inline-flex items-center gap-2 font-bold hover:underline">
+                    <ProfileAvatar src={user.avatarUrl ?? null} />
                     {user.fullName}
                     {user.pendingCount > 0 && <PendingActionDot />}
                   </Link>
-                  <bdi className="block text-xs font-normal text-[var(--muted)]">
-                    {user.phoneNumber}
-                  </bdi>
+                  <p className="text-xs font-normal text-[var(--muted)]">{location(user)}</p>
                   {!readOnly && !user.canCreateResearch && (
                     <Badge variant="neutral" size="sm">
                       فقط انتساب پژوهش
@@ -143,7 +178,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                   )}
                 </th>
                 <td className="p-3">
-                  {activeCases.length > 0 ? (
+                  {apprentices ? startDate(user.apprenticeshipStartedAt) : activeCases.length > 0 ? (
                     <ul className="flex flex-wrap gap-1.5">
                       {activeCases.map((project) => (
                         <li key={project.id}>
@@ -155,7 +190,8 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                               className="h-3 w-3"
                               aria-hidden="true"
                             />
-                            {project.code} · {project.title}
+                            {project.title}
+                            <ResearchStageProgress stages={project.stages} className="w-20" />
                           </Link>
                         </li>
                       ))}
@@ -164,6 +200,8 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                     <span className="text-xs text-[var(--muted)]">پژوهش فعالی ندارد</span>
                   )}
                 </td>
+                {apprentices && <td className="p-3">{grade(user.apprenticeshipScore)}</td>}
+                {researchers && <td className="p-3"><span className="font-semibold">{researcherGrade(user.researcherScore)}</span></td>}
               </tr>
             );
           })}
@@ -232,7 +270,7 @@ export const SupervisorWorkspaceView: React.FC<{
   const filtered = (pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
     if (!needle) return true;
     const searchable =
-      `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => `${project.title} ${project.code}`).join(" ")}`.toLowerCase();
+      `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => project.title).join(" ")}`.toLowerCase();
     return searchable.includes(needle);
   });
   const showResults = !loading && !loadError && filtered.length > 0;
@@ -292,6 +330,7 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
           </div>
         </div>
+        {stageFilter === "INTERN" && <p className="mt-3 text-[11px] leading-5 text-[var(--muted)]">سطح‌بندی نمره: ۰ تا کمتر از ۵ · ۵ تا کمتر از ۱۰ · ۱۰ تا کمتر از ۱۵ · ۱۵ تا ۲۰</p>}
         <div className={`mt-3 border-t border-[var(--line)] pt-1 ${showResults ? (stageFilter ? "hidden min-[900px]:block" : "hidden") : ""}`}>
           {loading ? (
             <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
@@ -318,7 +357,7 @@ export const SupervisorWorkspaceView: React.FC<{
               }
             />
           ) : (
-            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} />
+            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} stageFilter={stageFilter} />
           )}
         </div>
       </Card>

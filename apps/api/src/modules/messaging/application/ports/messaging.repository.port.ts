@@ -9,6 +9,7 @@ export interface MessagingRepositoryPort {
     userB: string,
   ): Promise<Conversation | null>;
   findConversationsByUserId(userId: string): Promise<Conversation[]>;
+  findMessageById(id: string): Promise<Message | null>;
   saveMessage(message: Message): Promise<void>;
   findMessagesByConversationId(
     conversationId: string,

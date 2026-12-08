@@ -1,10 +1,11 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
-import { ResourceReadOnlyStep } from "./ResourceReadOnlyStep.js";
+import { ResourceSummaryRow } from "./ResourceSummaryRow.js";
+import { ResourcePersonDetails, ResourceReadOnlyStep } from "./ResourceReadOnlyStep.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Building2, FileCheck2, Mic, Plus, RotateCcw, UserRound } from "lucide-react";
-import { IRAN_PROVINCES, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
+import { Building2, Mic, Plus, RotateCcw, UserRound } from "lucide-react";
+import { IRAN_PROVINCES, RESOURCE_PERSON_POSITIONS, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
 import { apiClient } from "../../shared/api-client.js";
@@ -107,10 +108,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const [personName, setPersonName] = useState("");
   const [personAge, setPersonAge] = useState("");
   const [position, setPosition] = useState("");
+  const [specialty, setSpecialty] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [county, setCounty] = useState("");
   const [contactInfo, setContactInfo] = useState("");
   const [personDescription, setPersonDescription] = useState("");
+  const [qualitativeNotes, setQualitativeNotes] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [organizationEducation, setOrganizationEducation] = useState("");
   const [organizationType, setOrganizationType] = useState("");
@@ -182,10 +185,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     setPersonName("");
     setPersonAge("");
     setPosition("");
+    setSpecialty("");
     setProvinceId("");
     setCounty("");
     setContactInfo("");
     setPersonDescription("");
+    setQualitativeNotes("");
     setOrganizationName("");
     setOrganizationEducation("");
     setOrganizationType("");
@@ -208,10 +213,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     setPersonName(resource.title);
     setPersonAge(String(resource.personAge ?? ""));
     setPosition(resource.position ?? "");
+    setSpecialty(resource.specialty ?? "");
     setProvinceId(resource.provinceId || provinceIdFromName(resource.province) || "");
     setCounty(resource.county ?? "");
     setContactInfo(resource.contactInfo ?? "");
     setPersonDescription(resource.description ?? "");
+    setQualitativeNotes(resource.qualitativeNotes ?? "");
     setOrganizationName(resource.organization?.name ?? "");
     setOrganizationEducation(resource.organization?.educationLevel ?? "");
     setOrganizationType(resource.organization?.organizationType ?? "");
@@ -264,10 +271,12 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
         title: personName.trim(),
         personAge: Number(personAge),
         position: position.trim(),
+        specialty: specialty.trim(),
         ...(provinceId ? { provinceId, province: resolvedProvinceName } : {}),
         county: county.trim() || undefined,
         contactInfo: contactInfo.trim() || undefined,
         description: personDescription.trim() || undefined,
+        qualitativeNotes: qualitativeNotes.trim() || undefined,
       };
       const resource = selectedResource
         ? await apiClient.patch<ResourceItem>(`/resources/${selectedResource.id}`, data)
@@ -488,66 +497,73 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
           <EmptyState title="هنوز منبعی ثبت نشده است" description="برای شروع، روی دکمه «افزودن منبع» کلیک کنید." />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {resources.map((resource) => (
-              <Card key={resource.id} variant="default" className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <UserRound className="mt-0.5 h-4 w-4 text-[#087674]" />
-                    <div>
-                      <h4 className="font-bold text-[#162F48]">{resource.title}</h4>
-                      <p className="mt-1 text-xs text-[#496479]">
-                        {resource.position || "سمت ثبت نشده"}
-                        {resource.personAge ? ` · ${resource.personAge} سال` : ""}
-                        {resource.province ? ` · ${resource.province}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge variant={resource.interview?.hasReport ? "success" : resource.interview ? "warning" : "neutral"} size="sm">
-                    {resource.interview?.hasReport ? "تکمیل" : resource.interview ? "گزارش ناقص" : "در حال تکمیل"}
-                  </Badge>
-                </div>
-
-                {resource.organization && (
-                  <div className="flex items-center gap-2 text-xs text-[#496479]">
-                    <Building2 className="h-3.5 w-3.5 text-[#087674]" />
-                    <span>
-                      {resource.organization.name} · {resource.organization.educationLevel || resource.organization.organizationType || ""}
-                    </span>
-                  </div>
-                )}
-
-                {resource.interview && (
-                  <div className="flex items-center gap-2 text-xs text-[#496479]">
-                    <Mic className="h-3.5 w-3.5 text-[#087674]" />
-                    <span>
-                      مصاحبه {resource.interview.hasReport ? "و گزارش ثبت شده" : "ثبت شده؛ گزارش در انتظار"}
-                      {resource.interview.latestReport?.createdAt && <> · <RecordedAt value={resource.interview.latestReport.createdAt} /></>}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2 border-t border-[#087674]/10 pt-2">
-                  {resource.interview?.latestReport?.storedObjectId && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<FileCheck2 className="h-3.5 w-3.5" />}
-                      onClick={() =>
-                        void apiClient.download(
-                          `/files/${resource.interview!.latestReport!.storedObjectId}/download`,
-                          resource.interview!.latestReport!.title,
-                        )
-                      }
-                    >
-                      دانلود گزارش
+            {resources.map((resource) => {
+              const report = resource.interview?.latestReport;
+              if (resource.interview?.hasReport && report?.storedObjectId) {
+                return (
+                  <ResourceSummaryRow key={resource.id} name={resource.title}
+                    report={{ endpoint: `/files/${report.storedObjectId}/download`, filename: report.title }}
+                    onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")}>
+                    <ResourcePersonDetails resource={resource} />
+                    <Button type="button" size="sm" variant="secondary" onClick={() => resume(resource)}>
+                      {canEdit ? "ویرایش / نسخه جدید" : "مشاهدهٔ مصاحبه و گزارش"}
                     </Button>
+                  </ResourceSummaryRow>
+                );
+              }
+              return (
+                <Card key={resource.id} variant="default" className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2">
+                      <UserRound className="mt-0.5 h-4 w-4 text-[#087674]" />
+                      <div>
+                        <h4 className="font-bold text-[#162F48]">{resource.title}</h4>
+                        <p className="mt-1 text-xs text-[#496479]">
+                          {resource.position || "سمت ثبت نشده"}
+                          {resource.personAge ? ` · ${resource.personAge} سال` : ""}
+                          {resource.province ? ` · ${resource.province}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant={resource.interview?.hasReport ? "success" : resource.interview ? "warning" : "neutral"} size="sm">
+                      {resource.interview?.hasReport ? "تکمیل" : resource.interview ? "گزارش ناقص" : "در حال تکمیل"}
+                    </Badge>
+                  </div>
+
+                  {resource.organization && (
+                    <div className="flex items-center gap-2 text-xs text-[#496479]">
+                      <Building2 className="h-3.5 w-3.5 text-[#087674]" />
+                      <span>
+                        {resource.organization.name} · {resource.organization.educationLevel || resource.organization.organizationType || ""}
+                      </span>
+                    </div>
                   )}
-                  <Button variant="secondary" size="sm" onClick={() => resume(resource)}>
-                    {!canEdit ? "مشاهده منبع" : resource.interview?.hasReport ? "ویرایش / نسخه جدید" : "ادامه فرم"}
-                  </Button>
-                </div>
-              </Card>
-            ))}
+
+                  {resource.qualitativeNotes && (
+                    <p className="text-sm leading-6 text-[#496479]">
+                      <strong className="text-[#162F48]">ملاحظات کیفی: </strong>
+                      {resource.qualitativeNotes}
+                    </p>
+                  )}
+
+                  {resource.interview && (
+                    <div className="flex items-center gap-2 text-xs text-[#496479]">
+                      <Mic className="h-3.5 w-3.5 text-[#087674]" />
+                      <span>
+                        مصاحبه {resource.interview.hasReport ? "و گزارش ثبت شده" : "ثبت شده؛ گزارش در انتظار"}
+                        {resource.interview.latestReport?.createdAt && <> · <RecordedAt value={resource.interview.latestReport.createdAt} /></>}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2 border-t border-[#087674]/10 pt-2">
+                    <Button variant="secondary" size="sm" onClick={() => resume(resource)}>
+                      {!canEdit ? "مشاهده منبع" : resource.interview?.hasReport ? "ویرایش / نسخه جدید" : "ادامه فرم"}
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         )
       )}
@@ -608,7 +624,18 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
             <form onSubmit={savePerson} className="grid gap-3 text-right md:grid-cols-2">
               <Input label="نام و نام خانوادگی" required value={personName} onChange={(event) => setPersonName(event.target.value)} />
               <Input label="سن (عدد صحیح مثبت)" required type="number" min="1" step="1" value={personAge} onChange={(event) => setPersonAge(event.target.value)} />
-              <Input label="سمت / شغل" required value={position} onChange={(event) => setPosition(event.target.value)} placeholder="مثلاً معلم ریاضی" />
+              <label className="block text-xs font-medium text-[#162F48]">
+                سمت
+                <select required value={position} onChange={(event) => setPosition(event.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-white px-3 py-2.5 text-sm">
+                  <option value="">انتخاب سمت</option>
+                  {selectedResource?.position && !RESOURCE_PERSON_POSITIONS.some((item) => item === selectedResource.position) && (
+                    <option value={selectedResource.position}>{selectedResource.position}</option>
+                  )}
+                  {RESOURCE_PERSON_POSITIONS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <Input label="تخصص" value={specialty} maxLength={255} onChange={(event) => setSpecialty(event.target.value)} placeholder="مثلاً معلم ریاضی" />
               <label className="block text-xs font-medium text-[#162F48]">
                 استان
                 <select
@@ -632,6 +659,18 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   rows={3}
                   value={personDescription}
                   onChange={(event) => setPersonDescription(event.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
+                />
+              </label>
+              <label className="block text-xs font-medium text-[#162F48] md:col-span-2">
+                ملاحظات کیفی
+                <span className="mt-1 block font-normal text-[#496479]">مختصری از سوابق، تجربه‌ها و نکات مرتبط با منبع</span>
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={qualitativeNotes}
+                  onChange={(event) => setQualitativeNotes(event.target.value)}
+                  placeholder="مثلاً سوابق آموزشی، تجربه‌های مرتبط یا نکات کیفی مصاحبه..."
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>

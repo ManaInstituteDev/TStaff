@@ -144,6 +144,7 @@ export class UsersController {
       validated.decision,
       validated.feedback,
       request.user.roles ?? [request.user.role],
+      validated.score,
     );
   }
 

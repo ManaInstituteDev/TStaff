@@ -13,6 +13,7 @@ export interface CurrentUser {
   phoneNumber: string;
   fullName: string;
   avatarUrl?: string | null;
+  createdAt?: string | undefined;
   stage: UserStage;
   isSuspended: boolean;
   provinceId?: string | null;
@@ -37,6 +38,7 @@ export interface ApplicantItem {
   phoneNumber: string;
   age: number | null;
   provinceId: string;
+  city?: string | null;
   initialSupervisorId?: string | null;
   education?: string;
   educationLevel?: string | null;
@@ -45,6 +47,8 @@ export interface ApplicantItem {
   rejectionReason?: string | null;
   archivedAt?: string | null;
   notes?: string | null;
+  resumeFileId?: string | null;
+  resumeFileName?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -105,9 +109,11 @@ export interface ResourceItem {
   type: "INDIVIDUAL" | "ORGANIZATION";
   title: string;
   description?: string;
+  qualitativeNotes?: string | null;
   contactInfo?: string | null;
   personAge?: number | null;
   position?: string | null;
+  specialty?: string | null;
   provinceId?: string | null;
   province?: string | null;
   county?: string | null;

@@ -19,6 +19,7 @@ import {
 } from "../domain/research-errors.js";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { ResourcesService } from "../../resources/application/resources.service.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import { IncompleteSourcesStageError } from "../../resources/domain/resource-errors.js";
 import type {
@@ -41,6 +42,7 @@ export class ResearchService {
     @Optional() @Inject(IdentityService) private readonly identity?: IdentityService,
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
 
   async createCase(dto: CreateResearchCaseDto, actorId?: string, roles: string[] = []): Promise<ResearchCase> {
@@ -158,6 +160,18 @@ export class ResearchService {
     });
   }
 
+  async notifyScientificReview(caseId: string, ownerId: string, title: string) {
+    if (!this.notifications) return;
+    const assignments = await this.assignmentsService.getSupervisorsForUser(ownerId);
+    const supervisor = assignments?.find(({ revokedAt }) => !revokedAt);
+    if (!supervisor || supervisor.supervisorId === ownerId ||
+        !await this.isSupervisorAssignedToCase(caseId, supervisor.supervisorId)) return;
+    await this.notifications.createNotification({
+      userId: supervisor.supervisorId, type: "RESEARCH_REVIEW_REQUESTED", title,
+      body: "مورد تازه در کارتابل افراد نیازمند اقدام قرار گرفت.", isCritical: false,
+    });
+  }
+
   async submitSourcesForReview(caseId: string, ownerId: string, expectedVersion: number): Promise<ResearchCase> {
     await this.assertOwnerCanEditStage(caseId, "SOURCES", ownerId);
     await this.resourcesService.assertSourcesStageCompleteness(caseId);
@@ -169,6 +183,7 @@ export class ResearchService {
         aggregateType: "ResearchCase", aggregateId: caseId, action: "SOURCES_SUBMITTED",
         actorId: ownerId, payload: { stageType: "SOURCES", expectedVersion },
       });
+      await this.notifyScientificReview(caseId, ownerId, "منابع پژوهش در انتظار بررسی");
     };
     if (this.transactions) await this.transactions.run(save); else await save();
     return updated;
@@ -182,6 +197,7 @@ export class ResearchService {
     if (researchCase.researcherId !== ownerId) throw new UnauthorizedSupervisorError(ownerId, caseId);
     const updated = researchCase.submitStageForReview(stageType, expectedVersion);
     await this.researchRepo.saveWithVersionCheck(updated, expectedVersion);
+    await this.notifyScientificReview(caseId, ownerId, "گزارش پژوهش در انتظار بررسی");
     return updated;
   }
 
@@ -190,6 +206,7 @@ export class ResearchService {
     const researchCase = await this.getCase(caseId);
     const updated = researchCase.submitStageForReview("SCENARIO", researchCase.version);
     await this.researchRepo.saveWithVersionCheck(updated, researchCase.version);
+    await this.notifyScientificReview(caseId, ownerId, "سناریو در انتظار بررسی علمی");
     return updated;
   }
 
@@ -229,21 +246,31 @@ export class ResearchService {
       dto.expectedVersion,
     );
 
-    await this.researchRepo.saveWithVersionCheck(updated, dto.expectedVersion);
-    await this.audit?.recordEvent({
-      aggregateType: "ResearchCase",
-      aggregateId: id,
-      action: "STAGE_REVIEW_DECIDED",
-      actorId: supervisorUserId,
-      payload: {
-        stageType,
-        ...(roles[0] ? { actorRole: roles[0] } : {}),
-        decision: dto.decision,
-        expectedVersion: dto.expectedVersion,
-        ...(dto.notes ? { notes: dto.notes } : {}),
-      },
-    });
-    return updated;
+    const save = async () => {
+      await this.researchRepo.saveWithVersionCheck(updated, dto.expectedVersion);
+      await this.audit?.recordEvent({
+        aggregateType: "ResearchCase",
+        aggregateId: id,
+        action: "STAGE_REVIEW_DECIDED",
+        actorId: supervisorUserId,
+        payload: {
+          stageType,
+          ...(roles[0] ? { actorRole: roles[0] } : {}),
+          decision: dto.decision,
+          expectedVersion: dto.expectedVersion,
+          ...(dto.notes ? { notes: dto.notes } : {}),
+        },
+      });
+      if (rCase.researcherId && rCase.researcherId !== supervisorUserId) {
+        await this.notifications?.createNotification({
+          userId: rCase.researcherId, type: "RESEARCH_REVIEW_DECIDED", title: "نتیجهٔ بررسی پژوهش",
+          body: dto.decision === "APPROVED" ? "مرحلهٔ پژوهش تأیید شد." : "بازخورد مدیر را در پروندهٔ پژوهش ببینید.",
+          isCritical: false,
+        });
+      }
+      return updated;
+    };
+    return this.transactions ? this.transactions.run(save) : save();
   }
 
   async listCases(): Promise<ResearchCase[]> {

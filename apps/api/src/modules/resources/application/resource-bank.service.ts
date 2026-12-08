@@ -1,10 +1,14 @@
 import { ConflictException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
-import type { CreateApplicantDto, ResourceBankQuery } from "@tstaff/contracts";
-import { RESOURCE_BANK_REPOSITORY, type ResourceBankRepositoryPort } from "./ports/resource-bank.repository.port.js";
+import type { CreateApplicantDto, ResourceBankItem, ResourceBankQuery } from "@tstaff/contracts";
+import { RESOURCE_BANK_REPOSITORY, type BankResource, type ResourceBankRepositoryPort } from "./ports/resource-bank.repository.port.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { ApplicantsService } from "../../applicants/application/applicants.service.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
+
+import { ResearchService } from "../../research/application/research.service.js";
+import { FilesService } from "../../files/application/files.service.js";
 
 export interface BankActor { id: string; roles: string[] }
 @Injectable()
@@ -13,11 +17,34 @@ export class ResourceBankService {
     @Inject(RESOURCE_BANK_REPOSITORY) private readonly repository: ResourceBankRepositoryPort,
     @Inject(OrganizationService) private readonly organization: OrganizationService,
     @Inject(forwardRef(() => ApplicantsService)) private readonly applicants: ApplicantsService,
+    @Inject(forwardRef(() => ResearchService)) private readonly research: ResearchService,
+    @Inject(FilesService) private readonly files: FilesService,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
-  async list(actor: BankActor, query: ResourceBankQuery) { return this.repository.list(await this.scope(actor), query); }
+  async list(actor: BankActor, query: ResourceBankQuery) {
+    const page = await this.repository.list(await this.scope(actor), query);
+    return { ...page, items: await Promise.all(page.items.map((item) => this.visibleItem(item, actor))) };
+  }
   async get(id: string, actor: BankActor) {
+    return this.visibleItem(await this.scopedItem(id, actor), actor);
+  }
+  async getReport(id: string, actor: BankActor) {
+    const item = await this.scopedItem(id, actor);
+    if (!item.reportFileId || !(await this.canReadReport(item, actor))) {
+      throw new NotFoundException("گزارش در محدوده دسترسی یافت نشد");
+    }
+    return this.files.getReadyFileForLibrary(item.reportFileId);
+  }
+  private async visibleItem({ researchCaseId, reportFileId, ...item }: BankResource, actor: BankActor): Promise<ResourceBankItem> {
+    return { ...item, canDownloadReport: await this.canReadReport({ researchCaseId, reportFileId }, actor) };
+  }
+  private async canReadReport(item: Pick<BankResource, "reportFileId" | "researchCaseId">, actor: BankActor) {
+    return !!item.reportFileId && await this.research.canUserAccessCase(item.researchCaseId, actor.id, actor.roles)
+      && await this.files.isAvailable(item.reportFileId);
+  }
+  private async scopedItem(id: string, actor: BankActor) {
     const item = await this.repository.find(id, await this.scope(actor));
     if (!item) throw new NotFoundException("منبع در محدوده دسترسی یافت نشد");
     return item;
@@ -37,6 +64,10 @@ export class ResourceBankService {
       const referral = await this.repository.refer(id, recipientId, actor.id, source, notes);
       if (referral.revokedAt) throw new ConflictException("ارجاع قبلی لغو شده است؛ ابتدا دامنه دسترسی را بررسی کنید");
       await this.audit?.recordEvent({ aggregateType: "ResourceReferral", aggregateId: referral.id, actorId: actor.id, action: "RESOURCE_REFERRED", payload: { resourceId: id, recipientId } });
+      if (!existing && actor.id !== recipientId) await this.notifications?.createNotification({
+        userId: recipientId, type: "RESOURCE_REFERRED", title: "ارجاع ویژهٔ منبع",
+        body: "یک منبع برای بررسی به بانک منابع شما ارجاع شد.", isCritical: true,
+      });
       return referral;
     });
   }

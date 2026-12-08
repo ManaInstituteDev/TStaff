@@ -10,6 +10,7 @@ export interface ApplicantRepositoryPort {
   findById(id: string): Promise<Applicant | null>;
   findByPhoneNumber(phoneNumber: string): Promise<Applicant | null>;
   findByNationalId(nationalId: string): Promise<Applicant | null>;
+  findByResumeFileId?(fileId: string): Promise<Applicant | null>;
   save(applicant: Applicant): Promise<void>;
   saveTransition?(next: Applicant, previous: Applicant): Promise<boolean>;
   assignInitialSupervisor?(

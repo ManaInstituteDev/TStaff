@@ -7,6 +7,9 @@ import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.fil
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
 import { DOCUMENTS_REPOSITORY } from "../src/modules/documents/application/ports/documents.ports.js";
 import { FilesService } from "../src/modules/files/application/files.service.js";
+import { ASSIGNMENT_REPOSITORY } from "../src/modules/assignments/application/assignments.service.js";
+import { NOTIFICATION_REPOSITORY } from "../src/modules/notifications/application/notifications.service.js";
+import { TRANSACTION_RUNNER, type TransactionRunner } from "../src/platform/transactions/transaction-runner.js";
 import { User } from "../src/modules/identity/domain/user.entity.js";
 
 class MockUserRepository {
@@ -26,6 +29,8 @@ class MockUserRepository {
     });
     this.users.set(apprentice.id, apprentice);
   }
+
+  async findAllDirectoryUsers() { return []; }
 
   async findById(id: string) {
     return this.users.get(id) || null;
@@ -98,6 +103,12 @@ describe("Study Evaluations & Support Tickets E2E Integration", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideProvider(TRANSACTION_RUNNER)
+      .useValue({ run: (operation) => operation() } satisfies TransactionRunner)
+      .overrideProvider(ASSIGNMENT_REPOSITORY)
+      .useValue({ listSupervisorsForUser: async () => [] })
+      .overrideProvider(NOTIFICATION_REPOSITORY)
+      .useValue({ save: async () => {} })
       .overrideProvider(USER_REPOSITORY)
       .useValue(mockRepo)
       .overrideProvider(DOCUMENTS_REPOSITORY)

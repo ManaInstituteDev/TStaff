@@ -2,6 +2,8 @@ import { Injectable, Inject, Optional } from "@nestjs/common";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 import { FilesService } from "../../files/application/files.service.js";
 import { hasEffectiveRole, ScenarioStructuredContentSchema } from "@tstaff/contracts";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { IdentityService } from "../../identity/application/identity.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import type {
   ApproveScenarioExecutiveDto,
@@ -39,6 +41,8 @@ export class ScenariosService {
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
     @Optional() @Inject(FilesService) private readonly files?: FilesService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(IdentityService) private readonly identity?: IdentityService,
   ) {}
 
   /**
@@ -149,6 +153,7 @@ export class ScenariosService {
 
     // Rule D-05 / FR-061 / AT-33:
     // Assert prerequisite stages are valid and none are in REVIEW_REQUIRED
+    if (dto.feedbackFileId) await this.assertReadyAttachment(dto.feedbackFileId, reviewerId);
     const updated = dto.decision === "APPROVED"
       ? scenario.approveScientifically(dto.expectedVersion, this.researchService.scenarioPrerequisiteVersions(
           await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId),
@@ -185,7 +190,7 @@ export class ScenariosService {
   private async recordDecision(
     scenario: Scenario, updated: Scenario, reviewerId: string, roles: string[],
     phase: NonNullable<ScenarioReviewDecisionRecord["phase"]>,
-    dto: ApproveScenarioExecutiveDto & Pick<ReviewScenarioDto, "decision">,
+    dto: ApproveScenarioExecutiveDto & Pick<ReviewScenarioDto, "decision" | "feedbackFileId">,
   ): Promise<void> {
     await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
     const contentVersion = updated.submittedContentVersion ?? scenario.submittedContentVersion ?? scenario.version;
@@ -193,6 +198,7 @@ export class ScenariosService {
       id: crypto.randomUUID(), scenarioId: scenario.id, reviewerId, decision: dto.decision,
       phase, contentVersion, expectedVersion: dto.expectedVersion, actualVersion: scenario.version,
       reason: dto.reason, idempotencyKey: dto.idempotencyKey, decidedAt: new Date(),
+      ...(phase === "SCIENTIFIC" && dto.feedbackFileId ? { feedbackFileId: dto.feedbackFileId } : {}),
     });
     const payload = {
       scenarioId: scenario.id, phase, contentVersion, decision: dto.decision,
@@ -203,7 +209,21 @@ export class ScenariosService {
       action: phase === "EXECUTIVE" ? "SCENARIO_EXECUTIVE_APPROVED" : "SCENARIO_REVIEWED",
       actorId: reviewerId, payload,
     });
+    const notifications = this.notifications;
+    if (phase === "SCIENTIFIC" && dto.decision === "APPROVED" && notifications && this.identity) {
+      const recipients = (await this.identity.getDirectoryUsers()).filter((user) =>
+        user.isActive && user.roles.includes("EXECUTIVE_DIRECTOR"));
+      await Promise.all(recipients.map(({ id }) => notifications.createNotification({
+        userId: id, type: "SCENARIO_EXECUTIVE_REVIEW_REQUESTED", title: "سناریو در انتظار تأیید اجرایی",
+        body: "یک سناریوی تازه در کارتابل انتشار سناریو آمادهٔ بررسی است.", isCritical: false,
+      })));
+    }
     if (phase === "EXECUTIVE") {
+      const ownerId = notifications ? (await this.researchService.getCase(scenario.researchCaseId)).researcherId : null;
+      if (ownerId && ownerId !== reviewerId) await notifications?.createNotification({
+        userId: ownerId, type: "SCENARIO_PUBLISHED_INTERNAL", title: "انتشار سناریو",
+        body: "سناریوی شما در بانک داخلی منتشر شد.", isCritical: false,
+      });
       await this.audit?.recordEvent({
         aggregateType: "ResearchCase", aggregateId: scenario.researchCaseId,
         action: "SCENARIO_PUBLISHED_INTERNAL", actorId: reviewerId, payload,
@@ -246,6 +266,10 @@ export class ScenariosService {
     return visible;
   }
 
+  async getFileCaseIds(fileId: string): Promise<string[]> {
+    return this.scenarioRepo.findCaseIdsByFeedbackFileId(fileId);
+  }
+
   async getScenarioById(id: string): Promise<Scenario> {
     const scenario = await this.scenarioRepo.findById(id);
     if (!scenario) {
@@ -256,7 +280,10 @@ export class ScenariosService {
 
   private async validateAttachment(content: string, authorId: string) {
     const fileId = this.attachmentId(content);
-    if (!fileId) return;
+    if (fileId) await this.assertReadyAttachment(fileId, authorId);
+  }
+
+  private async assertReadyAttachment(fileId: string, authorId: string) {
     if (!this.files) throw new ScenariosDomainError("فایل سناریو در دسترس نیست", "BAD_REQUEST");
     await this.files.assertReadyForUse(fileId, authorId);
   }

@@ -1,9 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { hasEffectiveRole } from "@tstaff/contracts";
 import type { CreateResearchChangeRequestDto, DecideResearchChangeRequestDto, ResearchChangeRequestDto } from "@tstaff/contracts";
 import { ResearchService } from "./research.service.js";
 import { CHANGE_REQUEST_REPOSITORY, type ChangeRequestRepositoryPort } from "./ports/change-request.repository.port.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import { InvalidStageTransitionError, ResearchCaseNotFoundError, StaleRevisionError, UnauthorizedSupervisorError } from "../domain/research-errors.js";
 
@@ -12,7 +13,8 @@ export class ChangeRequestsService {
   constructor(@Inject(CHANGE_REQUEST_REPOSITORY) private readonly repository: ChangeRequestRepositoryPort,
     @Inject(ResearchService) private readonly research: ResearchService,
     @Inject(TRANSACTION_RUNNER) private readonly transactions: TransactionRunner,
-    @Inject(AuditService) private readonly audit: AuditService) {}
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService) {}
 
   async list(caseId: string, actorId: string, roles: string[] = []) {
     if (!(await this.research.canUserAccessCase(caseId, actorId, roles))) throw new UnauthorizedSupervisorError(actorId, caseId);
@@ -29,6 +31,7 @@ export class ChangeRequestsService {
       const request: ResearchChangeRequestDto = { ...dto, id: crypto.randomUUID(), researchCaseId: caseId, authorId, status: "PENDING", version: 1, reviewerId: null, decisionReason: null, createdAt: new Date().toISOString(), decidedAt: null };
       await this.repository.create(request);
       await this.audit.recordEvent({ aggregateType: "ResearchCase", aggregateId: caseId, action: "CHANGE_REQUESTED", actorId: authorId, payload: { requestId: request.id, targetStage: dto.targetStage, expectedVersion: dto.expectedVersion } });
+      await this.research.notifyScientificReview(caseId, authorId, "درخواست بازگشایی مرحلهٔ پژوهش");
       return request;
     });
   }
@@ -45,6 +48,10 @@ export class ChangeRequestsService {
       await this.repository.decide(decided, dto.expectedVersion);
       if (dto.decision === "APPROVED") await this.research.rollbackStage(caseId, { targetStage: request.targetStage, reason: dto.reason, expectedVersion: dto.caseVersion }, reviewerId);
       await this.audit.recordEvent({ aggregateType: "ResearchCase", aggregateId: caseId, action: "CHANGE_REQUEST_DECIDED", actorId: reviewerId, payload: { requestId, decision: dto.decision, targetStage: request.targetStage, reason: dto.reason } });
+      if (request.authorId !== reviewerId) await this.notifications?.createNotification({
+        userId: request.authorId, type: "RESEARCH_CHANGE_DECIDED", title: "نتیجهٔ درخواست بازگشایی",
+        body: "تصمیم مدیر را در پروندهٔ پژوهش ببینید.", isCritical: false,
+      });
       return decided;
     });
   }

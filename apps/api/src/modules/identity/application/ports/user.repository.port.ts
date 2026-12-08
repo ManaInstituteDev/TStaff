@@ -22,6 +22,7 @@ export interface StudyEvaluationRecord {
   status: string;
   notes?: string | null | undefined;
   feedback?: string | null | undefined;
+  score?: number | null;
   completedDocuments: StudyDocumentSnapshot[];
   createdAt: Date;
   updatedAt: Date;
@@ -84,6 +85,7 @@ export interface UserRepositoryPort {
     supervisorId: string,
     decision: "APPROVED" | "REVISION_REQUIRED",
     feedback: string,
+    score?: number,
   ): Promise<StudyEvaluationRecord>;
 
   // Support Tickets

@@ -80,6 +80,7 @@ export function demoScenarioRequest(method: string, path: string, body: unknown)
           submittedContentVersion: approved ? existing.submittedContentVersion ?? existing.version : null, decisions: [{
           id: crypto.randomUUID(), reviewerId: actor.id, reviewerName: actor.fullName, decision: decision.decision,
           phase: "SCIENTIFIC", contentVersion: existing.submittedContentVersion ?? existing.version,
+          ...(decision.feedbackFileId ? { feedbackFileId: decision.feedbackFileId } : {}),
           expectedVersion: existing.version, actualVersion: existing.version, reason: decision.reason, decidedAt: now,
         }, ...existing.decisions] };
       }

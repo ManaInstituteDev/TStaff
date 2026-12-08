@@ -1,8 +1,11 @@
+import { Readable } from "node:stream";
+import { FilesService } from "../src/modules/files/application/files.service.js";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import { INestApplication, HttpStatus } from "@nestjs/common";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
+import { TRANSACTION_RUNNER, type TransactionRunner } from "../src/platform/transactions/transaction-runner.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
 
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
@@ -131,6 +134,10 @@ class MockMessagingRepository {
       c.hasParticipant(userId),
     );
   }
+  async findMessageById(id: string) {
+    return this.msgs.get(id) ?? null;
+  }
+
   async saveMessage(m: Message) {
     this.msgs.set(m.id, m);
   }
@@ -328,10 +335,20 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
     })
       .overrideProvider(USER_REPOSITORY)
       .useValue(userRepo)
+      .overrideProvider(TRANSACTION_RUNNER)
+      .useValue({ run: (operation) => operation() } satisfies TransactionRunner)
       .overrideProvider(NOTIFICATION_REPOSITORY)
       .useValue(notifRepo)
       .overrideProvider(AUDIT_REPOSITORY)
       .useValue(auditRepo)
+      .overrideProvider(FilesService)
+      .useValue({
+        upload: async () => ({ id: "87000000-0000-4000-8000-000000000001", scanStatus: "AVAILABLE" }),
+        assertReadyForUse: async () => {},
+        getReadyFileForLibrary: async () => ({
+          stream: Readable.from([Buffer.from("%PDF-test")]), name: "test.pdf", mimeType: "application/pdf",
+        }),
+      })
       .overrideProvider(MESSAGING_REPOSITORY)
       .useValue(msgRepo)
       .overrideProvider(ARCHIVE_JOB_REPOSITORY)
@@ -454,9 +471,9 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
     // Step A: Create critical notification
     const criticalNotifRes = await request(app.getHttpServer())
       .post("/notifications")
-      .set("x-user-id", supervisorId)
+      .set("x-user-id", trackingDirectorId)
       .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
+      .set("x-user-role", "TRACKING_DIRECTOR")
       .send({
         userId: traineeId,
         type: "USER_SUSPENDED",
@@ -581,6 +598,50 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
       .set("x-user-id", strangerId);
 
     expect(strangerRes.status).toBe(HttpStatus.FORBIDDEN);
+
+    const inbox = await request(app.getHttpServer())
+      .get(`/notifications?userId=${traineeId}`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-id", supervisorId);
+    expect(inbox.status).toBe(HttpStatus.OK);
+    const notification = inbox.body.find((item: any) => item.type === "PRIVATE_MESSAGE");
+    expect(notification).toMatchObject({ userId: supervisorId, isCritical: false, isRead: false });
+    expect(notification.body).not.toContain(msgRes.body.content);
+    const unauthorizedRead = await request(app.getHttpServer())
+      .patch(`/notifications/${notification.id}/read?userId=${supervisorId}`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-id", strangerId);
+    expect(unauthorizedRead.status).toBe(HttpStatus.FORBIDDEN);
+
+    const upload = (actor: string) => request(app.getHttpServer())
+      .post(`/conversations/${convId}/attachments`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "INTERN")
+      .set("x-user-id", actor)
+      .attach("file", Buffer.from("%PDF-test"), { filename: "test.pdf", contentType: "application/pdf" });
+    expect((await upload(strangerId)).status).toBe(HttpStatus.FORBIDDEN);
+    const uploaded = await upload(traineeId);
+    expect(uploaded.status).toBe(HttpStatus.CREATED);
+
+    const attachmentMessage = await request(app.getHttpServer())
+      .post(`/conversations/${convId}/messages`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "INTERN")
+      .set("x-user-id", traineeId)
+      .send({ content: "", attachmentId: uploaded.body.id });
+    expect(attachmentMessage.status).toBe(HttpStatus.CREATED);
+    expect(attachmentMessage.body.attachmentId).toBe(uploaded.body.id);
+
+    const download = (actor: string, role: string) => request(app.getHttpServer())
+      .get(`/conversations/${convId}/messages/${attachmentMessage.body.id}/attachment`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", role)
+      .set("x-user-id", actor);
+    const downloaded = await download(supervisorId, "SCIENTIFIC_SUPERVISOR");
+    expect(downloaded.status).toBe(HttpStatus.OK);
+    expect(downloaded.headers["content-disposition"]).toContain("test.pdf");
+    expect(downloaded.body).toEqual(Buffer.from("%PDF-test"));
+    expect((await download(strangerId, "INTERN")).status).toBe(HttpStatus.FORBIDDEN);
   });
 
   it("4. Persistent Archival Snapshot without physical deletion (FR-025, FR-039, AT-14, AT-27, BR-19)", async () => {

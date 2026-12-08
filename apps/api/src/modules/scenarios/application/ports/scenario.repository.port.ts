@@ -10,12 +10,14 @@ export interface ScenarioReviewDecisionRecord {
   actualVersion: number;
   phase?: "SCIENTIFIC" | "EXECUTIVE";
   contentVersion?: number | null;
+  feedbackFileId?: string | null;
   reason: string;
   idempotencyKey: string;
   decidedAt: Date;
 }
 
 export interface ScenarioRepositoryPort {
+  findCaseIdsByFeedbackFileId(fileId: string): Promise<string[]>;
   findVersions?(scenarioId: string): Promise<ScenarioVersionDto[]>;
   findDecisions?(scenarioId: string): Promise<ScenarioDecisionDto[]>;
   create(scenario: Scenario): Promise<void>;

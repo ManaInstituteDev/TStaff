@@ -12,14 +12,24 @@ import {
   BadRequestException,
   Inject,
   Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from "@nestjs/swagger";
 import {
   CreateConversationDtoSchema,
   SendMessageDtoSchema,
+  z,
 } from "@tstaff/contracts";
 import { MessagingService } from "../application/messaging.service.js";
 import { StageGuard } from "../../../platform/security/stage.guard.js";
+
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
+import { sendPrivateFile } from "../../../platform/http/private-file-response.js";
+
+const maxFileSize = Number(process.env.FILE_MAX_BYTES) || 25 * 1024 * 1024;
 
 @ApiTags("Messaging (پیام‌رسان دونفره FR-024, AT-10)")
 @Controller("conversations")
@@ -137,6 +147,18 @@ export class MessagingController {
       parsedLimit,
     );
     return messages.map((m) => m.toJSON());
+  }
+
+  @Post(":id/attachments")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: maxFileSize, files: 1 } }))
+  uploadAttachment(@Param("id") id: string, @UploadedFile() file: Parameters<MessagingService["uploadAttachment"]>[2], @Req() request: any) {
+    return this.messagingService.uploadAttachment(z.string().uuid().parse(id), request.user.id, file);
+  }
+
+  @Get(":id/messages/:messageId/attachment")
+  async downloadAttachment(@Param("id") id: string, @Param("messageId") messageId: string, @Req() request: any, @Res() response: Response) {
+    const uuid = z.string().uuid();
+    sendPrivateFile(response, await this.messagingService.getAttachment(uuid.parse(id), uuid.parse(messageId), request.user.id));
   }
 
   @Post(":id/messages")

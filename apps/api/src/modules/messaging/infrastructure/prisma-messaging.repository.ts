@@ -12,8 +12,8 @@ export class PrismaMessagingRepository implements MessagingRepositoryPort {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async saveConversation(conversation: Conversation): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.conversation.upsert({
+    await this.prisma.runInTransaction(async () => {
+      await this.prisma.conversation.upsert({
         where: { id: conversation.id },
         create: {
           id: conversation.id,
@@ -28,7 +28,7 @@ export class PrismaMessagingRepository implements MessagingRepositoryPort {
       });
 
       for (const userId of conversation.participantIds) {
-        await tx.conversationParticipant.upsert({
+        await this.prisma.conversationParticipant.upsert({
           where: {
             conversationId_userId: {
               conversationId: conversation.id,
@@ -90,6 +90,11 @@ export class PrismaMessagingRepository implements MessagingRepositoryPort {
     });
 
     return rows.map((r) => this.mapConversationToDomain(r));
+  }
+
+  async findMessageById(id: string): Promise<Message | null> {
+    const row = await this.prisma.message.findUnique({ where: { id } });
+    return row ? Message.reconstitute(row) : null;
   }
 
   async saveMessage(message: Message): Promise<void> {

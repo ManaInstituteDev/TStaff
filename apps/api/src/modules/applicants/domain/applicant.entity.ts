@@ -19,6 +19,7 @@ export interface ApplicantProps {
   phoneNumber: string;
   age: number | null;
   provinceId?: string | null | undefined;
+  city?: string | null | undefined;
   initialSupervisorId?: string | null | undefined;
   initialSupervisorAssignedById?: string | null | undefined;
   initialSupervisorAssignedAt?: Date | null | undefined;
@@ -30,6 +31,8 @@ export interface ApplicantProps {
   rejectionReason?: string | null | undefined;
   archivedAt?: Date | null | undefined;
   studyDocumentIds?: readonly string[];
+  resumeFileId?: string | null;
+  resumeFileName?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -78,6 +81,8 @@ export class Applicant {
   public get age(): number | null {
     return this.props.age;
   }
+
+  public get city(): string | null { return this.props.city ?? null; }
 
   public get provinceId(): string | null | undefined {
     return this.props.provinceId;
@@ -128,6 +133,10 @@ export class Applicant {
 
   public get updatedAt(): Date {
     return this.props.updatedAt;
+  }
+
+  public attachResume(fileId: string, fileName: string): Applicant {
+    return new Applicant({ ...this.props, resumeFileId: fileId, resumeFileName: fileName, updatedAt: new Date() });
   }
 
   public submitForReview(): Applicant {

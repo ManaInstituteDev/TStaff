@@ -1,6 +1,8 @@
+import { DEMO_CASE_RESOURCES } from "./demo-seed.js";
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
 import { getDemoTrackingWorklist } from "./demo-tracking-worklist.js";
-import { AccountProfileDetailsSchema } from "@tstaff/contracts";
+import { assertDemoChatAttachment, downloadDemoChatAttachment } from "./demo-chat-attachments.js";
+import { AccountProfileDetailsSchema, EvaluateStudyDtoSchema, SendMessageDtoSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson, getDemoProvincialRequests } from "./demo-provincial.js";
@@ -115,7 +117,7 @@ export async function requestDemo<T>(
       return {
         reportedNationalId: "", firstName, lastName: surname.join(" "), birthDate: "", maritalStatus: "", gender: "",
         birthPlace: "", landline: "", address: "", childrenCount: null, experience: "", skills: "",
-        education: applicant?.educationLevel ?? "", ...state.accountProfiles?.[me.id],
+        education: applicant?.educationLevel ?? "", ...(applicant?.city ? { city: applicant.city } : {}), ...state.accountProfiles?.[me.id],
         nationalId: applicant?.nationalId ?? null,
       };
     };
@@ -149,6 +151,24 @@ export async function requestDemo<T>(
   } else if (method === "POST" && path === "/auth/logout") {
     logoutDemo();
     result = {};
+  } else if (method === "GET" && (path === "/notifications" || path === "/notifications/unread-count")) {
+    const state = readDemoState();
+    const user = requireDemoSession(state);
+    const rows = state.notifications.filter(({ userId }) => userId === user.id);
+    const cursor = queryOf(endpoint).get("cursor");
+    const cursorIndex = cursor ? rows.findIndex(({ id }) => id === cursor) : -1;
+    const limit = Math.min(100, Math.max(1, Number(queryOf(endpoint).get("limit")) || 20));
+    result = path.endsWith("unread-count") ? { unreadCount: rows.filter(({ isRead }) => !isRead).length }
+      : cursor && cursorIndex < 0 ? [] : rows.slice(cursorIndex + 1, cursorIndex + 1 + limit);
+  } else if (method === "PATCH" && /^\/notifications\/[^/]+\/read$/.test(path)) {
+    const id = path.split("/")[2];
+    result = updateDemoState((state) => {
+      const user = requireDemoSession(state);
+      const item = state.notifications.find((row) => row.id === id && row.userId === user.id);
+      if (!item) throw new Error("اعلان در دسترس نیست.");
+      const read = { ...item, isRead: true };
+      return { state: { ...state, notifications: state.notifications.map((row) => row.id === id ? read : row) }, result: read };
+    });
   } else if (method === "GET" && path === "/documents") {
     result = getDemoPublishedDocuments();
   } else if (method === "GET" && path === "/users/study-documents") {
@@ -352,10 +372,9 @@ export async function requestDemo<T>(
     } else if (method === "GET" && convMessagesMatch) {
       result = getDemoConversationMessages(convMessagesMatch[1]!);
     } else if (method === "POST" && convMessagesMatch) {
-      result = sendDemoMessage(
-        convMessagesMatch[1]!,
-        String(body.content ?? ""),
-      );
+      const { content, attachmentId } = SendMessageDtoSchema.parse(body);
+      if (attachmentId) await assertDemoChatAttachment(convMessagesMatch[1]!, attachmentId);
+      result = sendDemoMessage(convMessagesMatch[1]!, content, attachmentId);
     } else if (method === "POST" && readMatch) {
       markDemoDocumentRead(readMatch[1]!, readMatch[2]!);
       result = {};
@@ -372,6 +391,7 @@ export async function requestDemo<T>(
         decisionMatch[1]!,
         body.decision,
         body.feedback.trim(),
+        EvaluateStudyDtoSchema.parse(body).score,
       );
       result = {};
     } else if (method === "POST" && ticketResolveMatch) {
@@ -421,29 +441,48 @@ export async function downloadDemo(
   const path = pathname(endpoint);
   const sample = path.match(/^\/stages\/([^/]+)\/submissions\/([^/]+)\/sample-download$/);
   const scenario = path.match(/^\/scenarios\/([^/]+)\/file$/);
+  const bankReport = path.match(/^\/resource-bank\/([^/]+)\/report$/);
   const sourceFile = path.match(/^\/files\/([^/]+)\/download$/);
+  if (bankReport) {
+    const item = getDemoResourceBankItem(bankReport[1]!);
+    const resource = (readDemoState().sourceResources ?? DEMO_CASE_RESOURCES).find(({ id }) => id === item.id);
+    const fileId = resource?.interview?.latestReport?.storedObjectId;
+    if (!item.canDownloadReport || !fileId) throw new Error("دریافت گزارش در محدوده دسترسی نیست.");
+    return downloadDemo(`/files/${fileId}/download`, filename);
+  }
+  const chatAttachment = path.match(/^\/conversations\/([^/]+)\/messages\/([^/]+)\/attachment$/);
   let file: Blob;
-  if (scenario) {
+  if (chatAttachment) {
+    const attachment = await downloadDemoChatAttachment(chatAttachment[1]!, chatAttachment[2]!);
+    file = attachment.file;
+    filename = attachment.name;
+  } else if (scenario) {
     const version = new URLSearchParams(endpoint.split("?")[1]).get("version");
     file = await getDemoScenarioAttachment(scenario[1]!, version === null ? undefined : Number(version));
   } else if (sourceFile) {
     const state = readDemoState();
     const id = sourceFile[1];
-    const resource = state.sourceResources?.find((item) =>
+    const resource = (state.sourceResources ?? DEMO_CASE_RESOURCES).find((item) =>
       item.interview?.latestReport?.storedObjectId === id ||
       state.sourceReportHistory?.[item.id]?.some((report) => report.storedObjectId === id));
     const stageAttachment = Object.entries(state.stageReports ?? []).flatMap(([stageId, reports]) =>
       (reports ?? []).flatMap((report) => (report.decisions ?? []).filter(({ feedbackFileId }) => feedbackFileId === id)
         .map(() => ({ stageId, report }))),
     )[0];
+    const scenarioCase = state.caseScenarios?.find((item) =>
+      item.decisions.some(({ feedbackFileId }) => feedbackFileId === id));
     let response: Response | undefined;
     if (resource) {
       getDemoResearchCase(resource.researchCaseId);
-      response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
-    } else if (stageAttachment) {
-      const ownerCase = state.researchCases.find((item) => item.stages.some(({ id: stageId }) => stageId === stageAttachment.stageId));
-      if (!ownerCase) throw new Error("پرونده پیوست بازخورد پیدا نشد.");
-      getDemoResearchCase(ownerCase.id);
+      const sampleReport = DEMO_CASE_RESOURCES.find(({ id: resourceId }) => resourceId === resource.id)?.interview?.latestReport;
+      response = sampleReport?.storedObjectId === id
+        ? await fetch("/demo-documents/sample-interview-report.pdf")
+        : await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
+    } else if (stageAttachment || scenarioCase) {
+      const caseId = scenarioCase?.researchCaseId ?? state.researchCases.find((item) =>
+        item.stages.some(({ id: stageId }) => stageId === stageAttachment?.stageId))?.id;
+      if (!caseId) throw new Error("پرونده پیوست بازخورد پیدا نشد.");
+      getDemoResearchCase(caseId);
       response = await (await caches.open("tstaff-demo-stage-feedback")).match(`/demo-stage-feedback-files/${id}`);
     } else {
       throw new Error("فایل گزارش یافت نشد.");
@@ -470,7 +509,7 @@ export async function downloadDemo(
   const objectUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = objectUrl;
-  link.download = filename;
+  link.download = file.type === "application/pdf" && !filename.toLowerCase().endsWith(".pdf") ? filename + ".pdf" : filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

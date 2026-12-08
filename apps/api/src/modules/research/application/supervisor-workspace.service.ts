@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Optional } from "@nestjs/common";
 import { hasEffectiveRole } from "@tstaff/contracts";
 import type { SupervisorHistoryEvent, SupervisorTraineeProfile, SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { IdentityService } from "../../identity/application/identity.service.js";
@@ -7,6 +7,8 @@ import { AuditService } from "../../audit/application/audit.service.js";
 import { ResearchService } from "./research.service.js";
 import { ChangeRequestsService } from "./change-requests.service.js";
 import { UnauthorizedSupervisorError } from "../domain/research-errors.js";
+import { ResearcherScore } from "../domain/researcher-score.entity.js";
+import { RESEARCHER_SCORE_REPOSITORY, type ResearcherScoreRepositoryPort } from "./ports/researcher-score.repository.port.js";
 
 export function prioritizeWorkspaceUsers(users: SupervisorWorkspaceUser[]): SupervisorWorkspaceUser[] {
   return [...users].sort((left, right) => Number(right.pendingCount > 0) - Number(left.pendingCount > 0)
@@ -20,20 +22,25 @@ export class SupervisorWorkspaceService {
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(AssignmentsService) private readonly assignments: AssignmentsService,
     @Inject(ChangeRequestsService) private readonly changes: ChangeRequestsService,
-    @Optional() @Inject(AuditService) private readonly audit?: AuditService) {}
+    @Optional() @Inject(AuditService) private readonly audit?: AuditService,
+    @Optional() @Inject(RESEARCHER_SCORE_REPOSITORY) private readonly researcherScores?: ResearcherScoreRepositoryPort) {}
 
   async list(supervisorId: string, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]): Promise<{ users: SupervisorWorkspaceUser[]; total: number }> {
     const userIds = hasEffectiveRole(roles, "TRACKING_DIRECTOR")
       ? (await this.identity.getDirectoryUsers()).filter((user) => user.role === "APPRENTICE" || user.role === "INTERN").map(({ id }) => id)
       : await this.research.getAssignedUserIds(supervisorId);
-    const users = prioritizeWorkspaceUsers(await Promise.all(userIds.map((userId) => this.detail(supervisorId, userId, false, roles))));
+    const scores = new Map((await this.researcherScores?.findByUserIds(userIds) ?? []).map((score) => [score.userId, score]));
+    const users = prioritizeWorkspaceUsers(await Promise.all(userIds.map((userId) => this.detail(supervisorId, userId, false, roles, scores))));
     return { users, total: users.length };
   }
 
-  async detail(supervisorId: string, userId: string, includeHistory = true, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]): Promise<SupervisorTraineeProfile> {
+  async detail(supervisorId: string, userId: string, includeHistory = true, roles: string[] = ["SCIENTIFIC_SUPERVISOR"], scores?: ReadonlyMap<string, ResearcherScore>): Promise<SupervisorTraineeProfile> {
     const delegated = hasEffectiveRole(roles, "TRACKING_DIRECTOR");
     if (!delegated && !(await this.research.getAssignedUserIds(supervisorId)).includes(userId)) throw new UnauthorizedSupervisorError(supervisorId, userId);
     const user = await this.identity.getById(userId);
+    const researcherScore = user.stage === "INTERN"
+      ? scores ? scores.get(userId) ?? null : await this.researcherScores?.findByUserId(userId) ?? null
+      : null;
     const cases = await this.research.listAccessibleCases(supervisorId, roles, userId);
     const evaluation = await this.identity.getStudyEvaluationForUser(userId);
     const canCreateResearch = delegated
@@ -55,8 +62,7 @@ export class SupervisorWorkspaceService {
       }
     }
     const history = includeHistory ? await this.loadHistory(userId, canCreateResearch, cases.map((item) => item.id)) : undefined;
-    const accountDetails = includeHistory && canCreateResearch
-      ? await this.identity.getRecordedAccountDetails(userId) : null;
+    const accountDetails = canCreateResearch ? await this.identity.getRecordedAccountDetails(userId) : null;
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
@@ -66,6 +72,11 @@ export class SupervisorWorkspaceService {
       age: applicantDetails?.age ?? null,
       provinceId: applicantDetails?.provinceId ?? null,
       provinceName: applicantDetails?.provinceName ?? null,
+      city: accountDetails?.city ?? null,
+      avatarUrl: user.avatarUrl,
+      apprenticeshipStartedAt: user.createdAt.toISOString(),
+      apprenticeshipScore: canCreateResearch ? evaluation?.score ?? null : null,
+      researcherScore: researcherScore?.score ?? null,
       education: applicantDetails?.education ?? null,
       fieldOfStudy: applicantDetails?.fieldOfStudy ?? null,
       cases: snapshots,
@@ -75,8 +86,32 @@ export class SupervisorWorkspaceService {
       changeRequests,
       canCreateResearch,
       ...(history ? { history } : {}),
-      ...(accountDetails ? { accountDetails } : {}),
+      ...(includeHistory && accountDetails ? { accountDetails } : {}),
     };
+  }
+
+  async scoreResearcher(supervisorId: string, userId: string, scoreValue: number) {
+    if (!this.researcherScores) throw new Error("Researcher score storage is unavailable");
+    if (!(await this.research.isSupervisorAssignedToUser(userId, supervisorId))) {
+      throw new UnauthorizedSupervisorError(supervisorId, userId);
+    }
+    const user = await this.identity.getById(userId);
+    if (user.stage !== "INTERN") throw new BadRequestException("نمره‌دهی فقط برای پژوهشگر فعال است");
+    const previous = await this.researcherScores.findByUserId(userId);
+    const score = ResearcherScore.create(userId, supervisorId, scoreValue);
+    await this.researcherScores.save(score);
+    await this.audit?.recordEvent({
+      aggregateType: "User",
+      aggregateId: userId,
+      actorId: supervisorId,
+      action: "RESEARCHER_SCORE_RECORDED",
+      payload: { score: score.score, level: score.level, ...(previous ? { previousScore: previous.score } : {}) },
+    });
+    return score;
+  }
+
+  getResearcherScores(userIds: string[]) {
+    return this.researcherScores?.findByUserIds(userIds) ?? Promise.resolve([]);
   }
 
   private async loadHistory(userId: string, includeUserEvents: boolean, caseIds: string[]): Promise<SupervisorHistoryEvent[]> {

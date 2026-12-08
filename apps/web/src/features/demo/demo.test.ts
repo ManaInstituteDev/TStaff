@@ -229,6 +229,7 @@ describe("Demo Mode Store & Contract Parity", () => {
     const pending = await post(`/scenarios/${scenario!.id}/review`, {
       decision: "APPROVED", expectedVersion: scenario!.version, caseVersion: scenario!.caseVersion,
       reason: "تأیید علمی سناریوی نمونه", idempotencyKey: "demo-scientific-approval-1",
+      feedbackFileId: "86000000-0000-4000-8000-000000000001",
     }) as { version: number; submittedContentVersion: number; status: string };
     expect(pending.status).toBe("PENDING_EXECUTIVE_APPROVAL");
     expect(await requestDemo("/executive/scenarios/bank")).toEqual([]);
@@ -241,7 +242,8 @@ describe("Demo Mode Store & Contract Parity", () => {
     const published = await approve();
     expect(published).toMatchObject({ status: "APPROVED_INTERNAL", decisions: [
       { phase: "EXECUTIVE", contentVersion: pending.submittedContentVersion },
-      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion },
+      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion,
+        feedbackFileId: "86000000-0000-4000-8000-000000000001" },
     ] });
     expect(await requestDemo("/executive/scenarios/bank"))
       .toContainEqual(expect.objectContaining({ id: scenario!.id }));
@@ -302,6 +304,25 @@ describe("Demo Mode Store & Contract Parity", () => {
     await expect(requestDemo("/reporting/tracking-worklist")).rejects.toThrow();
     expect(scopedBank.items.length).toBeGreaterThanOrEqual(1);
     expect(scopedBank.items.length).toBeLessThanOrEqual(nationwideBank.items.length);
+  });
+
+  it("shows a private message notification only to the recipient and clears its unread count (FR-060, AT-32)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    await login("scientific-supervisor");
+    const [conversation] = await requestDemo<Array<{ id: string }>>("/conversations");
+    await requestDemo(`/conversations/${conversation!.id}/messages`, {
+      method: "POST", body: JSON.stringify({ content: "private notification test text" }),
+    });
+    expect(await requestDemo("/notifications")).not.toContainEqual(expect.objectContaining({ type: "PRIVATE_MESSAGE" }));
+    await login("intern-active");
+    const rows = await requestDemo<Array<{ id: string; type: string; body: string }>>("/notifications");
+    const notification = rows.find(({ type }) => type === "PRIVATE_MESSAGE")!;
+    expect(notification.body).not.toContain("private notification test text");
+    expect(await requestDemo("/notifications/unread-count")).toEqual({ unreadCount: 1 });
+    await requestDemo(`/notifications/${notification.id}/read`, { method: "PATCH" });
+    expect(await requestDemo("/notifications/unread-count")).toEqual({ unreadCount: 0 });
   });
 
   it("handles support tickets, direct conversations, settings, archives, and health endpoints", async () => {

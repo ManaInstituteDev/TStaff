@@ -32,17 +32,19 @@ function currentProvincial(state: DemoState) {
 
 export function getDemoProvincialPeople() {
   const state = readDemoState();
-  return registeredPeople(state, currentProvincial(state).id).map((applicant) => ({
-    ...applicant,
-    accountStage: applicant.status === "APPROVED"
-      ? state.users.find(({ phoneNumber }) => phoneNumber === applicant.phoneNumber)?.stage ?? null
-      : null,
-    cases: applicant.status === "APPROVED"
-      ? state.researchCases.filter(({ researcherId }) => researcherId && state.users.some(
-          ({ id, phoneNumber }) => id === researcherId && phoneNumber === applicant.phoneNumber,
-        )).map(({ id, code, title, status, stages }) => ({ id, code, title, status, stages }))
-      : [],
-  }));
+  return registeredPeople(state, currentProvincial(state).id).map((applicant) => {
+    const user = applicant.status === "APPROVED" ? state.users.find(({ phoneNumber }) => phoneNumber === applicant.phoneNumber) : undefined;
+    return {
+      ...applicant,
+      city: (user && state.accountProfiles?.[user.id]?.city) ?? applicant.city ?? null,
+      avatarUrl: user?.avatarUrl ?? null,
+      apprenticeshipStartedAt: user ? user.createdAt ?? applicant.updatedAt ?? null : null,
+      apprenticeshipScore: state.evaluations.find(({ userId }) => userId === user?.id)?.score ?? null,
+      accountStage: user?.stage ?? null,
+      cases: user ? state.researchCases.filter(({ researcherId }) => researcherId === user.id)
+        .map(({ id, code, title, status, stages }) => ({ id, code, title, status, stages })) : [],
+    };
+  });
 }
 
 export function getDemoProvincialRequests() {
@@ -126,7 +128,7 @@ export function getDemoProvincialPerson(id: string) {
       updatedAt: research.updatedAt ?? research.createdAt ?? applicant.updatedAt!,
     }))] : [],
     admission,
-    account: user ? { stage: user.stage, isActive: !user.isSuspended } : null,
+    account: user ? { stage: user.stage, isActive: !user.isSuspended, city: state.accountProfiles?.[user.id]?.city ?? applicant.city ?? null } : null,
     research: cases.map(({ id, code, title, subject, status, version, stages, updatedAt, createdAt }) => ({
             id,
             title,

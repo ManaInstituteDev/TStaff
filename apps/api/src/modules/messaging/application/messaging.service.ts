@@ -14,6 +14,10 @@ import { IdentityService } from "../../identity/application/identity.service.js"
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { AuditService } from "../../audit/application/audit.service.js";
+import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
+import { FilesService } from "../../files/application/files.service.js";
 import { ProvincialMessagingPolicy } from "./provincial-messaging.policy.js";
 
 export const MESSAGING_REPOSITORY = Symbol("MESSAGING_REPOSITORY");
@@ -34,6 +38,10 @@ export class MessagingService {
     private readonly organization?: OrganizationService,
     @Optional() @Inject(ProvincialMessagingPolicy)
     private readonly provincialPolicy?: ProvincialMessagingPolicy,
+    @Optional() @Inject(FilesService) private readonly files?: FilesService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
   /**
@@ -246,6 +254,11 @@ export class MessagingService {
       throw new MessageUnauthorizedError();
     }
 
+    if (dto.attachmentId) {
+      if (!this.files) throw new MessageUnauthorizedError();
+      await this.files.assertReadyForUse(dto.attachmentId, senderId, "message");
+    }
+
     const message = Message.create({
       conversationId,
       senderId,
@@ -253,12 +266,36 @@ export class MessagingService {
       attachmentId: dto.attachmentId,
     });
 
-    await this.messagingRepo.saveMessage(message);
+    const save = async () => {
+      await this.messagingRepo.saveMessage(message);
+      await this.messagingRepo.saveConversation(conversation.touch());
+      const recipient = conversation.participantIds.find((id) => id !== senderId);
+      if (recipient) await this.notifications?.createNotification({
+        userId: recipient, type: "PRIVATE_MESSAGE", title: "پیام خصوصی جدید",
+        body: "در بخش گفت‌وگوها پیام تازه‌ای دارید.", isCritical: false,
+      });
+      await this.audit?.recordEvent({
+        aggregateType: "Conversation", aggregateId: conversationId, actorId: senderId,
+        action: "PRIVATE_MESSAGE_SENT", payload: { messageId: message.id },
+      });
+      return message;
+    };
+    return this.transactions ? this.transactions.run(save) : save();
+  }
 
-    const touched = conversation.touch();
-    await this.messagingRepo.saveConversation(touched);
+  async uploadAttachment(conversationId: string, userId: string, file: Parameters<FilesService["upload"]>[0]) {
+    await this.getConversationById(conversationId, userId);
+    if (!this.files) throw new MessageUnauthorizedError();
+    return this.files.upload(file, userId, "message");
+  }
 
-    return message;
+  async getAttachment(conversationId: string, messageId: string, userId: string) {
+    await this.getConversationById(conversationId, userId);
+    const message = await this.messagingRepo.findMessageById(messageId);
+    if (!this.files || !message?.attachmentId || message.conversationId !== conversationId) {
+      throw new MessageUnauthorizedError();
+    }
+    return this.files.getReadyFileForLibrary(message.attachmentId);
   }
 
   async getConversationMessages(

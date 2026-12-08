@@ -7,9 +7,11 @@ export interface ResourceProps {
   type: ResourceType;
   title: string;
   description: string | null;
+  qualitativeNotes?: string | null;
   contactInfo: string | null;
   personAge?: number | null;
   position?: string | null;
+  specialty?: string | null;
   provinceId?: string | null;
   province?: string | null;
   county?: string | null;
@@ -28,9 +30,11 @@ export class Resource {
     type: ResourceType;
     title: string;
     description?: string | null;
+    qualitativeNotes?: string | null;
     contactInfo?: string | null;
     personAge?: number | null;
     position?: string | null;
+    specialty?: string | null;
     provinceId?: string | null;
     province?: string | null;
     county?: string | null;
@@ -42,9 +46,11 @@ export class Resource {
       type: params.type,
       title: params.title,
       description: params.description ?? null,
+      qualitativeNotes: params.qualitativeNotes ?? null,
       contactInfo: params.contactInfo ?? null,
       personAge: params.personAge ?? null,
       position: params.position ?? null,
+      specialty: params.specialty || null,
       provinceId: params.provinceId ?? null,
       province: params.province ?? null,
       county: params.county ?? null,
@@ -75,9 +81,11 @@ export class Resource {
   updateInfo(params: {
     title?: string | undefined;
     description?: string | undefined;
+    qualitativeNotes?: string | undefined;
     contactInfo?: string | undefined;
     personAge?: number | undefined;
     position?: string | undefined;
+    specialty?: string | undefined;
     provinceId?: string | null | undefined;
     province?: string | undefined;
     county?: string | undefined;
@@ -86,9 +94,11 @@ export class Resource {
       ...this.props,
       ...(params.title !== undefined ? { title: params.title } : {}),
       ...(params.description !== undefined ? { description: params.description || null } : {}),
+      ...(params.qualitativeNotes !== undefined ? { qualitativeNotes: params.qualitativeNotes || null } : {}),
       ...(params.contactInfo !== undefined ? { contactInfo: params.contactInfo || null } : {}),
       ...(params.personAge !== undefined ? { personAge: params.personAge } : {}),
       ...(params.position !== undefined ? { position: params.position || null } : {}),
+      ...(params.specialty !== undefined ? { specialty: params.specialty || null } : {}),
       ...(params.provinceId !== undefined ? { provinceId: params.provinceId } : {}),
       ...(params.province !== undefined ? { province: params.province || null } : {}),
       ...(params.county !== undefined ? { county: params.county || null } : {}),
@@ -143,9 +153,11 @@ export class Resource {
       type: this.props.type,
       title: this.props.title,
       description: this.props.description,
+      qualitativeNotes: this.props.qualitativeNotes ?? null,
       contactInfo: this.props.contactInfo,
       personAge: this.props.personAge ?? null,
       position: this.props.position ?? null,
+      specialty: this.props.specialty ?? null,
       provinceId: this.props.provinceId ?? null,
       province: this.props.province ?? null,
       county: this.props.county ?? null,

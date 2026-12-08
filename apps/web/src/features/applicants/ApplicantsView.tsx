@@ -9,6 +9,8 @@ import {
   Search,
   UserPlus,
   XCircle,
+  FileUp,
+  Download,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiClient } from "../../shared/api-client.js";
@@ -23,6 +25,7 @@ import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { needsAdmissionAction, needsAdmissionInterview } from "./admissions-priority.js";
 import { ApplicantDetailPage } from "./ApplicantDetailPage.js";
+import { ApplicantBulkImportModal } from "./ApplicantBulkImportModal.js";
 import {
   EmptyState,
   ErrorState,
@@ -70,9 +73,30 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const [reopenTarget, setReopenTarget] = useState<ApplicantItem | null>(null);
   const [reopenReason, setReopenReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [resumeBusyId, setResumeBusyId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const restoreSearchFocus = useRef(false);
+
+  const uploadResume = async (applicant: ApplicantItem, file?: File) => {
+    if (!file) return;
+    setResumeBusyId(applicant.id);
+    try {
+      const uploaded = await apiClient.upload<{ id: string; scanStatus: string }>("/files", file);
+      if (uploaded.scanStatus !== "AVAILABLE") throw new Error("فایل هنوز از بررسی امنیتی عبور نکرده است؛ پس از تکمیل اسکن دوباره تلاش کنید.");
+      await apiClient.post(`/applicants/${encodeURIComponent(applicant.id)}/resume`, { fileId: uploaded.id });
+      onNotify("success", "رزومه ثبت شد", `رزومهٔ ${applicant.fullName} برای مدیران دارای دسترسی به پرونده قابل دریافت است.`);
+      await loadApplicants();
+    } catch (error) {
+      onNotify("error", "ثبت رزومه انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally { setResumeBusyId(null); }
+  };
+
+  const downloadResume = async (applicant: ApplicantItem) => {
+    try { await apiClient.download(`/applicants/${encodeURIComponent(applicant.id)}/resume/download`, applicant.resumeFileName || `رزومه-${applicant.fullName}`); }
+    catch (error) { onNotify("error", "دریافت رزومه انجام نشد", error instanceof Error ? error.message : undefined); }
+  };
 
   const loadApplicants = useCallback(async () => {
     setLoading(true);
@@ -256,6 +280,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const filteredApplicants = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const matches = applicants.filter((a) => {
+      if (a.status === "APPROVED") return false;
       if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
@@ -293,7 +318,6 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const statusFilters = [
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
-    { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
     { key: "PENDING", label: "در صف پذیرش علمی" },
     { key: "APPROVED_PENDING_ASSIGNMENT", label: "در انتظار تعیین مدیر علمی" },
     { key: "REJECTED", label: "ردشده" },
@@ -378,6 +402,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           افزودن کاربر جدید
         </Link>
       )}
+      {canCreate && <Button type="button" variant="secondary" size="sm" icon={<FileUp className="h-4 w-4" />} onClick={() => setBulkImportOpen(true)}>ثبت گروهی</Button>}
       {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -392,6 +417,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               <UserPlus aria-hidden="true" className="h-4 w-4" />
               ثبت پرونده
             </Link>
+            <Button type="button" variant="secondary" size="sm" icon={<FileUp className="h-4 w-4" />} onClick={() => setBulkImportOpen(true)}>ثبت گروهی</Button>
             <button
               type="button"
               aria-label={q || filterStatus !== "ALL" ? "جست‌وجو و فیلتر پرونده‌ها، فیلتر فعال است" : "جست‌وجو و فیلتر پرونده‌ها"}
@@ -488,8 +514,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
         <>
         <div className="space-y-3 min-[900px]:hidden">
           {visibleApplicants.map((app) => (
-            <button key={app.id} type="button"
-              className="block w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
+            <div key={app.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
+            <button type="button"
+              className="block w-full text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
               <span className="flex items-center gap-3">
                 <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6"><ProfileAvatar large /></span>
@@ -504,6 +531,14 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                 {getStatusBadge(app)}
               </span>
             </button>
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2.5">
+              {app.resumeFileId ? <Button type="button" variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void downloadResume(app)}>دانلود رزومه</Button> : <span className="text-xs text-[var(--muted)]">رزومه ثبت نشده</span>}
+              {canCreate && <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs hover:bg-[var(--surface)]">
+                <FileUp className="h-3.5 w-3.5" />{app.resumeFileId ? "جایگزینی رزومه" : "آپلود رزومه"}
+                <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={resumeBusyId === app.id} onChange={(event) => { void uploadResume(app, event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              </label>}
+            </div>
+            </div>
           ))}
         </div>
         <Card variant="default" padding="none" className="hidden overflow-x-auto min-[900px]:block">
@@ -513,6 +548,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                 <th scope="col" className="p-3 text-start">نام و مشخصات</th>
                 <th scope="col" className="p-3 text-start">رشته</th>
                 <th scope="col" className="p-3 text-start">وضعیت</th>
+                <th scope="col" className="p-3 text-start">آپلود رزومه</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
@@ -526,6 +562,15 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
                   </th>
                   <td className="p-3">{app.fieldOfStudy}</td>
                   <td className="p-3">{getStatusBadge(app)}</td>
+                  <td className="p-3">
+                    <div className="flex items-center gap-2">
+                      {app.resumeFileId ? <Button type="button" variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void downloadResume(app)}>دانلود رزومه</Button> : <span className="text-xs text-[var(--muted)]">ثبت نشده</span>}
+                      {canCreate && <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-xs ${resumeBusyId === app.id ? "opacity-50" : "hover:bg-[var(--surface)]"}`}>
+                        <FileUp className="h-3.5 w-3.5" />{app.resumeFileId ? "جایگزینی" : "آپلود"}
+                        <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={resumeBusyId === app.id} onChange={(event) => { void uploadResume(app, event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                      </label>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -776,6 +821,12 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           </div>
         </form>
       </Modal>
+      <ApplicantBulkImportModal
+        isOpen={bulkImportOpen}
+        onClose={() => setBulkImportOpen(false)}
+        onNotify={onNotify}
+        onComplete={() => { void loadApplicants(); }}
+      />
     </div>
   );
 };

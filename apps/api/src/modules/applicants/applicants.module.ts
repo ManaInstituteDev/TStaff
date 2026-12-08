@@ -12,8 +12,10 @@ import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { OrganizationModule } from "../organization/organization.module.js";
 import { OrganizationService } from "../organization/application/organization.service.js";
 import { ResourcesModule } from "../resources/resources.module.js";
+import { NotificationsModule } from "../notifications/notifications.module.js";
 import { AuditModule } from "../audit/audit.module.js";
 import { ProvincialApplicantScope } from "./application/provincial-applicant-scope.js";
+import { FilesModule } from "../files/files.module.js";
 
 class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
   constructor(
@@ -47,7 +49,9 @@ class IdentityApprovedHookAdapter implements ApplicantApprovedHook {
     AssignmentsModule,
     OrganizationModule,
     AuditModule,
+    NotificationsModule,
     forwardRef(() => ResourcesModule),
+    FilesModule,
   ],
   controllers: [ApplicantsController],
   providers: [

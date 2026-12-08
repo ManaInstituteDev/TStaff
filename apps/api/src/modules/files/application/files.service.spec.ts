@@ -68,6 +68,26 @@ describe("FilesService (FR-016, FR-058, AT-05, AT-30)", () => {
       .resolves.toMatchObject({ name: "research-report.pdf", mimeType: "application/pdf" });
   });
 
+  it("accepts scanned images and audio only for messages and rejects mismatched bytes (FR-030, AT-10)", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const options = { originalname: "image.png", mimetype: "image/png", size: png.length, buffer: png };
+    await expect(service.upload(options, "sender")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(service.upload({ ...options, buffer: Buffer.alloc(png.length) }, "sender", "message"))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const image = await service.upload(options, "sender", "message");
+    await expect(service.assertReadyForUse(image.id, "sender", "message")).resolves.toBeUndefined();
+    await expect(service.assertReadyForUse(image.id, "other", "message")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(service.assertReadyForUse(image.id, "sender")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    scanResult = "UNAVAILABLE";
+    const wav = Buffer.from("RIFF0000WAVE");
+    const audio = await service.upload({
+      originalname: "voice.wav", mimetype: "audio/x-wav", size: wav.length, buffer: wav,
+    }, "sender", "message");
+    expect(audio.scanStatus).toBe("QUARANTINED");
+    await expect(service.assertReadyForUse(audio.id, "sender", "message")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
   it("keeps a file quarantined when the scanner is unavailable", async () => {
     scanResult = "UNAVAILABLE";
     const uploaded = await service.upload(pdf(), "trainee-1");

@@ -28,6 +28,7 @@ import {
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
 import { ResourcesManager } from "../resources/ResourcesManager.js";
+import { ResearchStageProgress } from "./ResearchStageProgress.js";
 import { StageSubmissionWorkspace } from "./StageSubmissionWorkspace.js";
 import { ScenarioWorkspace } from "./ScenarioWorkspace.js";
 import { isDemoMode } from "../demo/demo-mode.js";
@@ -44,9 +45,6 @@ const stages: Array<{ type: StageType; label: string }> = [
   { type: "PRESCRIPTION", label: "تجویز راهکار" },
   { type: "SCENARIO", label: "سناریونویسی" },
 ];
-
-const displayCode = (code: string) =>
-  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(code) ? "" : code;
 
 const projectBreadcrumb = (code: string) => {
   const ordinal =
@@ -836,7 +834,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
     isIntern
       ? state !== "archived" && state !== "completed"
       : (!stateFilter || state === stateFilter) &&
-        `${item.title} ${displayCode(item.code)} ${item.subject}`
+        `${item.title} ${item.subject}`
           .toLowerCase()
           .includes(searchTerm),
   );
@@ -1004,30 +1002,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
                           {caseStates[state].label}
                         </Badge>
                       )}
-                      <div
-                        className="grid grid-cols-4 gap-1.5"
-                        role="list"
-                        aria-label="پیشرفت مراحل"
-                      >
-                        {stages.map(({ type, label: stageName }) => {
-                          const status =
-                            item.stages.find(
-                              ({ stageType }) => stageType === type,
-                            )?.status ?? "PENDING";
-                          const color = stageAppearance[status].marker;
-                          const description = `${stageName}: ${statusLabel[status]}`;
-                          return (
-                            <span
-                              key={type}
-                              role="listitem"
-                              title={description}
-                              className={`h-1.5 rounded-full ${color}`}
-                            >
-                              <span className="sr-only">{description}</span>
-                            </span>
-                          );
-                        })}
-                      </div>
+                      <ResearchStageProgress stages={item.stages} className="w-full" />
                     </Link>
                   </li>
                 );
@@ -1072,9 +1047,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
                             <span className="block text-xs font-normal text-[var(--muted)]">
                               {item.subject}
                             </span>
-                            <bdi className="text-xs font-normal text-[var(--muted)]">
-                              {displayCode(item.code)}
-                            </bdi>
+                            <ResearchStageProgress stages={item.stages} className="mt-1 w-20" />
                           </>
                         )}
                       </th>

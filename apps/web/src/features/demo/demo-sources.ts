@@ -1,7 +1,7 @@
 import { hasEffectiveRole, CreateResourceDtoSchema, CreateInterviewDtoSchema, ResourceOrganizationDtoSchema, CreateInterviewReportDtoSchema, ReviewDecisionDtoSchema, UpdateResourceDtoSchema, UpdateInterviewDtoSchema, WithdrawInterviewReportDtoSchema } from "@tstaff/contracts";
 import type { ResourceItem } from "../../shared/types.js";
 import { DEMO_CASE_RESOURCES, DEMO_SCIENTIFIC_CASES } from "./demo-seed.js";
-import { getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
+import { addDemoNotification, getDemoResearchCase, readDemoState, requireDemoSession, updateDemoState } from "./demo-store.js";
 
 const sampleCaseId = "80000000-0000-4000-8000-000000000001";
 const sampleSourceHistory = [{
@@ -71,7 +71,8 @@ export function demoSources(method: string, path: string, body: unknown) {
       };
       return {
         state: {
-          ...state,
+          ...(research.researcherId ? addDemoNotification(state, research.researcherId, "RESEARCH_REVIEW_DECIDED", "نتیجهٔ بررسی پژوهش",
+            decision.decision === "APPROVED" ? "مرحلهٔ منابع پژوهش تأیید شد." : "بازخورد مدیر را در پروندهٔ پژوهش ببینید.") : state),
           researchCases: state.researchCases.map((item) => item.id === research.id ? updatedCase : item),
           sourceHistory: {
             ...state.sourceHistory,
@@ -123,7 +124,10 @@ export function demoSources(method: string, path: string, body: unknown) {
       if (expectedVersion !== research.version) throw new Error("نسخه پرونده تغییر کرده است.");
       const list = resources.filter((item) => item.researchCaseId === research.id);
       if (!list.length || list.some((item) => !item.interview?.hasReport)) throw new Error("مصاحبه و گزارش همه منابع را تکمیل کنید.");
-      return { state: transition("SUBMITTED", "SOURCES_SUBMITTED"), result: {} };
+      const next = transition("SUBMITTED", "SOURCES_SUBMITTED");
+      const supervisor = research.supervisors?.find(({ isActive, role }) => isActive && role === "MAIN_SUPERVISOR");
+      return { state: supervisor ? addDemoNotification(next, supervisor.userId, "RESEARCH_REVIEW_REQUESTED",
+        "منابع پژوهش در انتظار بررسی", "مورد تازه در کارتابل افراد نیازمند اقدام قرار گرفت.") : next, result: {} };
     }
     if (adding) {
       const data = CreateResourceDtoSchema.parse(body);

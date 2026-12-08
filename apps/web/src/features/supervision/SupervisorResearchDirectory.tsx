@@ -6,6 +6,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { PendingActionDot } from "./PendingActionDot.js";
+import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 
 const statusFilters = [
   { value: "all", label: "همه" },
@@ -42,8 +43,16 @@ export function SupervisorResearchDirectory() {
   const needle = query.trim().toLocaleLowerCase("fa");
   const rows = (users ?? []).flatMap((user) => user.cases.map((item) => ({ user, item })))
     .filter(({ user, item }) => (status === "all" || (item.status === "ARCHIVED") === (status === "archived"))
-      && `${item.title} ${item.subject} ${item.code} ${user.fullName}`.toLocaleLowerCase("fa").includes(needle))
-    .sort((a, b) => a.item.title.localeCompare(b.item.title, "fa"));
+      && `${item.title} ${item.subject} ${user.fullName}`.toLocaleLowerCase("fa").includes(needle))
+    .map(({ user, item }) => {
+      const archived = item.status === "ARCHIVED";
+      const needsAction = item.canReview && !archived && (
+        item.stages.some(({ status }) => status === "SUBMITTED") ||
+        user.changeRequests.some(({ researchCaseId, status }) => researchCaseId === item.id && status === "PENDING")
+      );
+      return { user, item, needsAction, priority: archived ? 2 : needsAction ? 0 : 1 };
+    })
+    .sort((a, b) => a.priority - b.priority || a.item.title.localeCompare(b.item.title, "fa"));
   return (
     <div className="space-y-4">
       <PageHeader title="مسئله‌پژوهی‌ها" actions={(users ?? []).some((user) => user.stage === "INTERN" && user.canCreateResearch) && (
@@ -71,7 +80,7 @@ export function SupervisorResearchDirectory() {
       </div>
       <div id="research-directory-search" hidden={!searchOpen}>
         <input ref={searchInput} type="search" aria-label="جست‌وجوی پرونده"
-          placeholder="عنوان، کد یا نام پژوهشگر" value={query}
+          placeholder="عنوان یا نام پژوهشگر" value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -85,20 +94,14 @@ export function SupervisorResearchDirectory() {
         !users ? <LoadingState message="در حال بارگذاری پرونده‌ها…" /> :
         rows.length === 0 ? <EmptyState title="پرونده‌ای یافت نشد" /> :
         <ul className="space-y-2">
-          {rows.map(({ user, item }) => {
-            const needsAction = item.canReview && item.status !== "ARCHIVED" && (
-              item.stages.some(({ status }) => status === "SUBMITTED") ||
-              user.changeRequests.some(({ researchCaseId, status }) => researchCaseId === item.id && status === "PENDING")
-            );
-            return (
+          {rows.map(({ user, item, needsAction }) => (
               <li key={item.id}>
                 <Link className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 hover:underline" to={`/projects/${encodeURIComponent(item.id)}?researcherId=${encodeURIComponent(user.id)}`}>
-                  <span><strong className="flex items-center gap-2">{item.title}{needsAction && <PendingActionDot />}</strong><span className="text-sm text-[var(--muted)]">{user.fullName} · <bdi>{item.code}</bdi></span></span>
+                  <span><strong className="flex items-center gap-2">{item.title}{needsAction && <PendingActionDot />}</strong><span className="block text-sm text-[var(--muted)]">{user.fullName}</span><ResearchStageProgress stages={item.stages} className="mt-2 w-20" /></span>
                   <span className="text-sm">{item.status === "ARCHIVED" ? "آرشیوشده" : item.status === "SUSPENDED" ? "تعلیق‌شده" : "جاری"}</span>
                 </Link>
               </li>
-            );
-          })}
+          ))}
         </ul>}
     </div>
   );

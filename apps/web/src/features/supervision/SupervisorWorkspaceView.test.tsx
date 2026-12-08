@@ -31,7 +31,7 @@ describe("mobile scientific workspace (FR-027, AT-24)", () => {
 
     expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
     expect(markup).toContain("کارآموز نمونه");
-    expect(markup).toContain("09120000000");
+    expect(markup).not.toContain("09120000000");
     expect(markup).not.toContain("در انتظار ارزیابی مطالعه");
     expect(markup).toContain("نیازمند اقدام");
   });
@@ -62,4 +62,22 @@ it("links profiles and active research separately in the workspace table (FR-027
   expect(markup).toContain('href="/projects/case%2Fone?researcherId=assigned%2Fuser"');
   expect(markup).not.toContain("پژوهش آرشیوشده");
   expect(markup).not.toContain("قدیمی‌ترین اقدام باز");
+});
+
+it("shows start date, score and photo for apprentices without listing phone numbers (FR-026, FR-027, AT-15, AT-24)", () => {
+  const markup = renderToStaticMarkup(
+    <StaticRouter location="/admissions?tab=apprentices">
+      <WorkspaceUsersTable stageFilter="APPRENTICE" users={[
+        { ...apprentice, city: "اراک", apprenticeshipStartedAt: "2026-11-02T00:00:00Z", apprenticeshipScore: 0, avatarUrl: "data:image/jpeg;base64,AAAA" },
+        { ...apprentice, id: "another" },
+      ]} />
+    </StaticRouter>,
+  );
+  expect(markup).toContain("تاریخ شروع کارآموزی");
+  expect(markup).toContain("نمره کارآموزی");
+  expect(markup).toContain("اراک");
+  expect(markup).toContain('src="data:image/jpeg;base64,AAAA"');
+  expect(markup).toContain(">۰</td>");
+  expect(markup).not.toContain("09120000000");
+  expect(markup).not.toContain("مسئله‌پژوهی");
 });
