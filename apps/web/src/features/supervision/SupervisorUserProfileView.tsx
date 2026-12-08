@@ -25,6 +25,7 @@ import type {
 import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { ResearchProfileStats } from "./ResearchProfileStats.js";
+import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
@@ -653,9 +654,7 @@ export const SupervisorUserProfileView: React.FC<{
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="info" size="sm">
-                      {c.code}
-                    </Badge>
+                    <ResearchStageProgress stages={c.stages} className="w-20" />
                     {!provincial && <div className="flex items-center gap-2 text-xs text-[#496479]">
                       <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
                     </div>}

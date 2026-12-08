@@ -6,6 +6,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { PendingActionDot } from "./PendingActionDot.js";
+import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 
 const statusFilters = [
   { value: "all", label: "همه" },
@@ -42,7 +43,7 @@ export function SupervisorResearchDirectory() {
   const needle = query.trim().toLocaleLowerCase("fa");
   const rows = (users ?? []).flatMap((user) => user.cases.map((item) => ({ user, item })))
     .filter(({ user, item }) => (status === "all" || (item.status === "ARCHIVED") === (status === "archived"))
-      && `${item.title} ${item.subject} ${item.code} ${user.fullName}`.toLocaleLowerCase("fa").includes(needle))
+      && `${item.title} ${item.subject} ${user.fullName}`.toLocaleLowerCase("fa").includes(needle))
     .map(({ user, item }) => {
       const archived = item.status === "ARCHIVED";
       const needsAction = item.canReview && !archived && (
@@ -79,7 +80,7 @@ export function SupervisorResearchDirectory() {
       </div>
       <div id="research-directory-search" hidden={!searchOpen}>
         <input ref={searchInput} type="search" aria-label="جست‌وجوی پرونده"
-          placeholder="عنوان، کد یا نام پژوهشگر" value={query}
+          placeholder="عنوان یا نام پژوهشگر" value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -96,7 +97,7 @@ export function SupervisorResearchDirectory() {
           {rows.map(({ user, item, needsAction }) => (
               <li key={item.id}>
                 <Link className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 hover:underline" to={`/projects/${encodeURIComponent(item.id)}?researcherId=${encodeURIComponent(user.id)}`}>
-                  <span><strong className="flex items-center gap-2">{item.title}{needsAction && <PendingActionDot />}</strong><span className="text-sm text-[var(--muted)]">{user.fullName} · <bdi>{item.code}</bdi></span></span>
+                  <span><strong className="flex items-center gap-2">{item.title}{needsAction && <PendingActionDot />}</strong><span className="block text-sm text-[var(--muted)]">{user.fullName}</span><ResearchStageProgress stages={item.stages} className="mt-2 w-20" /></span>
                   <span className="text-sm">{item.status === "ARCHIVED" ? "آرشیوشده" : item.status === "SUSPENDED" ? "تعلیق‌شده" : "جاری"}</span>
                 </Link>
               </li>

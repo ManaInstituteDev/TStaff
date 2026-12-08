@@ -374,6 +374,7 @@ model Resource {
   type           ResourceType
   title          String
   description    String?        @db.Text
+  qualitativeNotes String?      @map("qualitative_notes") @db.Text
   contactInfo    String?        @map("contact_info")
   personAge      Int?           @map("person_age")
   position       String?

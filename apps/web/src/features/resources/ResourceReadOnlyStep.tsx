@@ -50,6 +50,7 @@ export function ResourcePersonDetails({ resource, section }: {
     ["سن", "fullName" in resource ? resource.age : resource.personAge],
     ["سمت", resource.position], ["تخصص", resource.specialty], ["استان", resource.province],
     ["شهرستان", resource.county], ["شماره تلفن", resource.contactInfo], ["توضیحات فرد", resource.description],
+    ["ملاحظات کیفی", resource.qualitativeNotes],
   ];
   const workplace: [string, ReactNode][] = organization ? [
     ["نام مجموعه", organization.name], ["مقطع / دوره", organization.educationLevel],

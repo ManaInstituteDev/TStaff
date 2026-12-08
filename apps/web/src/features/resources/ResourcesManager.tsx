@@ -113,6 +113,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const [county, setCounty] = useState("");
   const [contactInfo, setContactInfo] = useState("");
   const [personDescription, setPersonDescription] = useState("");
+  const [qualitativeNotes, setQualitativeNotes] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [organizationEducation, setOrganizationEducation] = useState("");
   const [organizationType, setOrganizationType] = useState("");
@@ -189,6 +190,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     setCounty("");
     setContactInfo("");
     setPersonDescription("");
+    setQualitativeNotes("");
     setOrganizationName("");
     setOrganizationEducation("");
     setOrganizationType("");
@@ -216,6 +218,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
     setCounty(resource.county ?? "");
     setContactInfo(resource.contactInfo ?? "");
     setPersonDescription(resource.description ?? "");
+    setQualitativeNotes(resource.qualitativeNotes ?? "");
     setOrganizationName(resource.organization?.name ?? "");
     setOrganizationEducation(resource.organization?.educationLevel ?? "");
     setOrganizationType(resource.organization?.organizationType ?? "");
@@ -273,6 +276,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
         county: county.trim() || undefined,
         contactInfo: contactInfo.trim() || undefined,
         description: personDescription.trim() || undefined,
+        qualitativeNotes: qualitativeNotes.trim() || undefined,
       };
       const resource = selectedResource
         ? await apiClient.patch<ResourceItem>(`/resources/${selectedResource.id}`, data)
@@ -535,6 +539,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                     </div>
                   )}
 
+                  {resource.qualitativeNotes && (
+                    <p className="text-sm leading-6 text-[#496479]">
+                      <strong className="text-[#162F48]">ملاحظات کیفی: </strong>
+                      {resource.qualitativeNotes}
+                    </p>
+                  )}
+
                   {resource.interview && (
                     <div className="flex items-center gap-2 text-xs text-[#496479]">
                       <Mic className="h-3.5 w-3.5 text-[#087674]" />
@@ -648,6 +659,18 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
                   rows={3}
                   value={personDescription}
                   onChange={(event) => setPersonDescription(event.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
+                />
+              </label>
+              <label className="block text-xs font-medium text-[#162F48] md:col-span-2">
+                ملاحظات کیفی
+                <span className="mt-1 block font-normal text-[#496479]">مختصری از سوابق، تجربه‌ها و نکات مرتبط با منبع</span>
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={qualitativeNotes}
+                  onChange={(event) => setQualitativeNotes(event.target.value)}
+                  placeholder="مثلاً سوابق آموزشی، تجربه‌های مرتبط یا نکات کیفی مصاحبه..."
                   className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
                 />
               </label>

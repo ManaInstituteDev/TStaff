@@ -7,6 +7,7 @@ export interface ResourceProps {
   type: ResourceType;
   title: string;
   description: string | null;
+  qualitativeNotes?: string | null;
   contactInfo: string | null;
   personAge?: number | null;
   position?: string | null;
@@ -29,6 +30,7 @@ export class Resource {
     type: ResourceType;
     title: string;
     description?: string | null;
+    qualitativeNotes?: string | null;
     contactInfo?: string | null;
     personAge?: number | null;
     position?: string | null;
@@ -44,6 +46,7 @@ export class Resource {
       type: params.type,
       title: params.title,
       description: params.description ?? null,
+      qualitativeNotes: params.qualitativeNotes ?? null,
       contactInfo: params.contactInfo ?? null,
       personAge: params.personAge ?? null,
       position: params.position ?? null,
@@ -78,6 +81,7 @@ export class Resource {
   updateInfo(params: {
     title?: string | undefined;
     description?: string | undefined;
+    qualitativeNotes?: string | undefined;
     contactInfo?: string | undefined;
     personAge?: number | undefined;
     position?: string | undefined;
@@ -90,6 +94,7 @@ export class Resource {
       ...this.props,
       ...(params.title !== undefined ? { title: params.title } : {}),
       ...(params.description !== undefined ? { description: params.description || null } : {}),
+      ...(params.qualitativeNotes !== undefined ? { qualitativeNotes: params.qualitativeNotes || null } : {}),
       ...(params.contactInfo !== undefined ? { contactInfo: params.contactInfo || null } : {}),
       ...(params.personAge !== undefined ? { personAge: params.personAge } : {}),
       ...(params.position !== undefined ? { position: params.position || null } : {}),
@@ -148,6 +153,7 @@ export class Resource {
       type: this.props.type,
       title: this.props.title,
       description: this.props.description,
+      qualitativeNotes: this.props.qualitativeNotes ?? null,
       contactInfo: this.props.contactInfo,
       personAge: this.props.personAge ?? null,
       position: this.props.position ?? null,

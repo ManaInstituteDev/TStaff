@@ -46,6 +46,7 @@ export class ResourcesService {
       type: dto.type,
       title: dto.title,
       description: dto.description ?? null,
+      qualitativeNotes: dto.qualitativeNotes ?? null,
       contactInfo: dto.contactInfo ?? null,
       personAge: dto.personAge ?? null,
       position: dto.position ?? null,

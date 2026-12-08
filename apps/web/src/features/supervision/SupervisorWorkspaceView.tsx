@@ -14,6 +14,7 @@ import {
 import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { PendingActionDot } from "./PendingActionDot.js";
+import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -23,7 +24,9 @@ type Notice = (
 
 export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore"> & {
   canCreateResearch?: boolean;
-  cases: Pick<SupervisorWorkspaceUser["cases"][number], "id" | "code" | "title" | "status">[];
+  cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
+    stages?: SupervisorWorkspaceUser["cases"][number]["stages"];
+  }>;
 };
 
 const apprenticeshipDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeZone: "Asia/Tehran" });
@@ -179,7 +182,8 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                               className="h-3 w-3"
                               aria-hidden="true"
                             />
-                            {project.code} · {project.title}
+                            {project.title}
+                            <ResearchStageProgress stages={project.stages} className="w-20" />
                           </Link>
                         </li>
                       ))}
@@ -257,7 +261,7 @@ export const SupervisorWorkspaceView: React.FC<{
   const filtered = (pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
     if (!needle) return true;
     const searchable =
-      `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => `${project.title} ${project.code}`).join(" ")}`.toLowerCase();
+      `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => project.title).join(" ")}`.toLowerCase();
     return searchable.includes(needle);
   });
   const showResults = !loading && !loadError && filtered.length > 0;

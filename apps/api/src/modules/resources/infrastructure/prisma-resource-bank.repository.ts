@@ -4,7 +4,7 @@ import type { ResourceBankItem, ResourceBankQuery } from "@tstaff/contracts";
 import type { BankResource, BankScope, ResourceBankRepositoryPort } from "../application/ports/resource-bank.repository.port.js";
 
 const selection = {
-  id: true, title: true, personAge: true, position: true, specialty: true, contactInfo: true, description: true,
+  id: true, title: true, personAge: true, position: true, specialty: true, contactInfo: true, description: true, qualitativeNotes: true,
   researchCaseId: true,
   interview: { select: { reports: { orderBy: { version: "desc" }, take: 1, select: { storedObjectId: true } } } },
   provinceId: true, province: true, county: true, createdAt: true,
@@ -76,6 +76,7 @@ export class PrismaResourceBankRepository implements ResourceBankRepositoryPort 
     return {
       researchCaseId: row.researchCaseId, reportFileId: row.interview?.reports[0]?.storedObjectId ?? null,
       specialty: row.specialty, description: row.description,
+      qualitativeNotes: row.qualitativeNotes,
       id: row.id, fullName: row.title, age: row.personAge, position: row.position, contactInfo: row.contactInfo,
       provinceId: row.provinceId, province: row.province, county: row.county, organization: row.organization,
       referrals: row.referrals.filter((referral) => !referral.revokedAt && (scope.nationwide || referral.recipientId === scope.actorId)).map(({ id, recipientId, status, applicantId, createdAt }) => ({ id, recipientId, status, applicantId, createdAt: createdAt.toISOString() })),

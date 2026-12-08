@@ -107,6 +107,7 @@ export interface ResourceItem {
   type: "INDIVIDUAL" | "ORGANIZATION";
   title: string;
   description?: string;
+  qualitativeNotes?: string | null;
   contactInfo?: string | null;
   personAge?: number | null;
   position?: string | null;

@@ -10,6 +10,7 @@ export type ResourceBankQuery = z.infer<typeof ResourceBankQuerySchema>;
 export const ResourceBankItemSchema = z.object({
   id: z.string(), fullName: z.string(), age: z.number().int().positive().nullable(),
   position: z.string().nullable(), specialty: z.string().nullable().optional(), description: z.string().nullable().optional(),
+  qualitativeNotes: z.string().nullable().optional(),
   canDownloadReport: z.boolean().optional(), contactInfo: z.string().nullable(),
   provinceId: z.string().nullable(), province: z.string().nullable(), county: z.string().nullable(),
   organization: z.object({ name: z.string(), educationLevel: z.string().nullable(), organizationType: z.string().nullable(), description: z.string().nullable().optional() }).nullable(),

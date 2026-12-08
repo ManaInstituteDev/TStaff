@@ -40,6 +40,7 @@ export function getDemoResourceBankPage(
     bankById.set(source.id, {
       id: source.id, fullName: source.title, age: source.personAge ?? null, position: source.position ?? null,
       specialty: source.specialty ?? null, description: source.description ?? null, contactInfo: source.contactInfo ?? null,
+      qualitativeNotes: source.qualitativeNotes ?? null,
       provinceId: source.provinceId ?? null, province: source.province ?? null, county: source.county ?? null,
       organization: source.organization ? {
         name: source.organization.name, educationLevel: source.organization.educationLevel ?? null,

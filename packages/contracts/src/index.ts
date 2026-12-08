@@ -471,6 +471,7 @@ export const CreateResourceDtoSchema = z
       .string()
       .max(2000, "توضیحات حداکثر ۲۰۰۰ کاراکتر است")
       .optional(),
+    qualitativeNotes: z.string().trim().max(2000, "ملاحظات کیفی حداکثر ۲۰۰۰ کاراکتر است").optional(),
     contactInfo: z
       .string()
       .max(255, "اطلاعات تماس حداکثر ۲۵۵ کاراکتر است")
@@ -507,6 +508,7 @@ export const UpdateResourceDtoSchema = z
   .object({
     title: z.string().min(2).max(255).optional(),
     description: z.string().max(2000).optional(),
+    qualitativeNotes: z.string().trim().max(2000).optional(),
     contactInfo: z.string().max(255).optional(),
     personAge: IntegerAgeSchema.optional(),
     position: z.string().min(2).max(255).optional(),
