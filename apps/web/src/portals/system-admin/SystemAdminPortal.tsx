@@ -784,12 +784,6 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                       <h3 className="text-sm font-bold text-[#162F48]">
                         {m.fullName}
                       </h3>
-                      <div
-                        dir="ltr"
-                        className="mt-0.5 text-right font-mono text-xs text-[#496479]"
-                      >
-                        {m.phoneNumber}
-                      </div>
                     </div>
                     <Badge variant="info" size="sm">
                       {getRoleLabel(m.role as never)}

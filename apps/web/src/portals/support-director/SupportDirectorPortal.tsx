@@ -744,12 +744,6 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
                       {u.isActive ? "فعال" : "معلق"}
                     </Badge>
                   </div>
-                  <div
-                    dir="ltr"
-                    className="text-right font-mono text-xs text-[#496479]"
-                  >
-                    {u.phoneNumber}
-                  </div>
                   <div className="text-[11px] text-[#496479]">
                     {getRoleLabel(u.role)} ·{" "}
                     {u.stage === "INTERN" ? "کارورز" : "کارآموز"}

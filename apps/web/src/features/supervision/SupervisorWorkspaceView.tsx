@@ -69,7 +69,6 @@ export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = wor
               <div className="min-w-0 flex-1">
                 <strong className="flex items-center gap-2 break-words text-sm"><span>{user.fullName}</span>{user.pendingCount > 0 && <PendingActionDot />}</strong>
                 <p className="text-xs text-[var(--muted)]">{location(user)}</p>
-                {user.stage === "INTERN" && <bdi dir="ltr" className="text-xs text-[var(--muted)]">{user.phoneNumber}</bdi>}
                 {user.stage === "APPRENTICE" && (
                   <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
                     <div className="flex gap-1"><dt>تاریخ شروع کارآموزی</dt><dd>{startDate(user.apprenticeshipStartedAt)}</dd></div>
@@ -162,7 +161,6 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                     {user.pendingCount > 0 && <PendingActionDot />}
                   </Link>
                   <p className="text-xs font-normal text-[var(--muted)]">{location(user)}</p>
-                  {user.stage === "INTERN" && <bdi dir="ltr" className="block text-xs font-normal text-[var(--muted)]">{user.phoneNumber}</bdi>}
                   {!readOnly && !user.canCreateResearch && (
                     <Badge variant="neutral" size="sm">
                       فقط انتساب پژوهش

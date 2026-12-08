@@ -108,7 +108,6 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
                   <span>{row.group}</span>
-                  <bdi>{row.phoneNumber}</bdi>
                   {date && row.date && <time dateTime={row.date}>{date}</time>}
                 </div>
                 {tracking && (
@@ -152,7 +151,6 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
                         <ProfileAvatar />
                         <span>
                           <strong>{row.name}</strong>
-                          <bdi>{row.phoneNumber}</bdi>
                         </span>
                       </Link>
                     </th>

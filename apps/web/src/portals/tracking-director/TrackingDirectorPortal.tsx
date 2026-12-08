@@ -323,7 +323,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         return {
           to: kind === "applicant" ? `/admissions/${key}`
             : isTrainee ? `/tracking/users?userId=${key}` : `/tracking/managers?q=${encodeURIComponent(fullName || phoneNumber)}`,
-          name: fullName || phoneNumber,
+          name: fullName || "کاربر بدون نام",
           phoneNumber, group: role ? getRoleLabel(role) : "پذیرش علمی",
           count: pendingCount, date: oldestPendingAt,
           managers: { scientific: scientificManager, provincial: provincialManager },
@@ -434,12 +434,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                         <h3 className="text-sm font-bold text-[#162F48]">
                           {m.fullName}
                         </h3>
-                        <div
-                          dir="ltr"
-                          className="mt-0.5 text-right font-mono text-xs text-[#496479]"
-                        >
-                          {m.phoneNumber}
-                        </div>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Badge
