@@ -101,6 +101,8 @@ model User {
   sessions  UserSession[]
   userRoles UserRole[]
   apprenticeEvaluations ApprenticeEvaluation[]
+  researcherScore ResearcherScore? @relation("ResearcherScoreTrainee")
+  givenResearcherScores ResearcherScore[] @relation("ResearcherScoreSupervisor")
   supportTickets        SupportTicket[]
   supervisedResearchers ScientificSupervisorAssignment[] @relation("ScientificSupervisorTrainee")
   supervisedUsers       ScientificSupervisorAssignment[] @relation("ScientificSupervisorManager")
@@ -160,6 +162,20 @@ model ApprenticeEvaluation {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("apprentice_evaluations")
+}
+
+model ResearcherScore {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  supervisorId String   @map("supervisor_id")
+  score        Float
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User @relation("ResearcherScoreTrainee", fields: [userId], references: [id], onDelete: Cascade)
+  supervisor User @relation("ResearcherScoreSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+
+  @@map("researcher_scores")
 }
 
 model SupportTicket {

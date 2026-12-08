@@ -46,6 +46,26 @@ export const SupervisorHistoryEventSchema = z.object({
 });
 export type SupervisorHistoryEvent = z.infer<typeof SupervisorHistoryEventSchema>;
 
+export const ResearcherScoreDtoSchema = z.object({
+  score: z.number().finite().min(0).max(20),
+}).strict();
+export type ResearcherScoreDto = z.infer<typeof ResearcherScoreDtoSchema>;
+
+export const RESEARCHER_SCORE_LEVELS = [
+  { key: "LEVEL_1", label: "سطح ۱", min: 0, max: 5 },
+  { key: "LEVEL_2", label: "سطح ۲", min: 5, max: 10 },
+  { key: "LEVEL_3", label: "سطح ۳", min: 10, max: 15 },
+  { key: "LEVEL_4", label: "سطح ۴", min: 15, max: 20 },
+] as const;
+export const ResearcherScoreLevelSchema = z.enum(["LEVEL_1", "LEVEL_2", "LEVEL_3", "LEVEL_4"]);
+export type ResearcherScoreLevel = z.infer<typeof ResearcherScoreLevelSchema>;
+export function getResearcherScoreLevel(score: number): ResearcherScoreLevel {
+  if (score < 5) return "LEVEL_1";
+  if (score < 10) return "LEVEL_2";
+  if (score < 15) return "LEVEL_3";
+  return "LEVEL_4";
+}
+
 export const SupervisorWorkspaceUserSchema = z.object({
   id: z.string(), fullName: z.string(), phoneNumber: z.string(),
   stage: z.enum(["APPRENTICE", "INTERN"]),
@@ -57,6 +77,7 @@ export const SupervisorWorkspaceUserSchema = z.object({
   avatarUrl: z.string().nullable().optional(),
   apprenticeshipStartedAt: z.string().nullable().optional(),
   apprenticeshipScore: z.number().nonnegative().nullable().optional(),
+  researcherScore: z.number().finite().min(0).max(20).nullable().optional(),
   education: z.string().nullable().optional(),
   fieldOfStudy: z.string().nullable().optional(),
   cases: z.array(ResearchCaseSnapshotSchema),

@@ -22,6 +22,7 @@ import type {
   SupervisorTraineeProfile,
   ProvincialPersonActivity,
 } from "@tstaff/contracts";
+import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS } from "@tstaff/contracts";
 import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { ResearchProfileStats } from "./ResearchProfileStats.js";
@@ -72,6 +73,7 @@ const ACTION_LABELS: Record<string, string> = {
   USER_PROMOTED_INTERN: "ارتقای کارآموز به کارورز",
   USER_SUSPENDED: "تعلیق حساب کاربری",
   USER_REACTIVATED: "فعال‌سازی مجدد حساب کاربری",
+  RESEARCHER_SCORE_RECORDED: "ثبت یا ویرایش نمره پژوهشگر",
 };
 
 function paginateItems<T>(items: T[], requestedPage: number, pageSize: number) {
@@ -134,6 +136,7 @@ export const SupervisorUserProfileView: React.FC<{
   const [loadError, setLoadError] = useState<string | null>(null);
   const [evalFeedback, setEvalFeedback] = useState("");
   const [evalScore, setEvalScore] = useState("");
+  const [researcherScoreInput, setResearcherScoreInput] = useState("");
   const [changeReasons, setChangeReasons] = useState<Record<string, string>>(
     {},
   );
@@ -147,6 +150,9 @@ export const SupervisorUserProfileView: React.FC<{
   const orderedHistory = [...(profile?.history ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+  const currentResearcherScoreLevel = profile?.researcherScore == null
+    ? null
+    : getResearcherScoreLevel(profile.researcherScore);
   const historyPageData = paginateItems(
     orderedHistory,
     Number(searchParams.get("historyPage") ?? 1),
@@ -168,6 +174,7 @@ export const SupervisorUserProfileView: React.FC<{
         `/scientific-supervisors/me/trainees/${encodeURIComponent(userId)}`,
       );
       setProfile(data);
+      setResearcherScoreInput(data.researcherScore == null ? "" : String(data.researcherScore));
     } catch (error) {
       const msg =
         error instanceof Error
@@ -183,6 +190,23 @@ export const SupervisorUserProfileView: React.FC<{
   useEffect(() => {
     void load();
   }, [load]);
+
+  const saveResearcherScore = async () => {
+    if (!profile || profile.stage !== "INTERN" || !profile.canCreateResearch || tracking || provincial) return;
+    const score = Number(researcherScoreInput);
+    if (!researcherScoreInput.trim() || !Number.isFinite(score) || score < 0 || score > 20) {
+      onNotify("warning", "نمره نامعتبر است", "نمره باید بین ۰ تا ۲۰ باشد.");
+      return;
+    }
+    setBusyKey("researcher-score");
+    try {
+      await apiClient.post(`/scientific-supervisors/me/trainees/${encodeURIComponent(profile.id)}/score`, { score });
+      onNotify("success", "نمره پژوهشگر ثبت شد", `سطح ${RESEARCHER_SCORE_LEVELS.findIndex((level) => level.key === getResearcherScoreLevel(score)) + 1}`);
+      await load();
+    } catch (error) {
+      onNotify("error", "ثبت نمره انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally { setBusyKey(null); }
+  };
 
   const decideEvaluation = async (
     decision: "APPROVED" | "REVISION_REQUIRED",
@@ -436,6 +460,24 @@ export const SupervisorUserProfileView: React.FC<{
           </dl>
         )}
       </Card>
+
+      {profile.stage === "INTERN" && (profile.researcherScore != null || (!provincial && profile.canCreateResearch)) && <Card variant="default" title="نمره‌دهی پژوهشگر" subtitle="نمره از ۰ تا ۲۰ در چهار سطح مساوی">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {RESEARCHER_SCORE_LEVELS.map((level, index) => <div key={level.key} className={`rounded-xl border p-2 text-center text-xs ${profile.researcherScore != null && getResearcherScoreLevel(profile.researcherScore) === level.key ? "border-[var(--forest)] bg-[var(--forest)]/10 font-bold text-[var(--forest)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
+            <strong className="block">{level.label}</strong>
+            <span>{index === 3 ? "۱۵ تا ۲۰" : `${index * 5} تا کمتر از ${(index + 1) * 5}`}</span>
+          </div>)}
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <div className="min-w-36 flex-1">
+          <p className="text-xs text-[var(--muted)]">نمره فعلی: <strong className="text-[var(--ink)]">{profile.researcherScore == null ? "ثبت نشده" : `${profile.researcherScore} از ۲۰ · ${RESEARCHER_SCORE_LEVELS.find((level) => level.key === currentResearcherScoreLevel)?.label}`}</strong></p>
+            {!tracking && !provincial && profile.canCreateResearch && <label className="mt-2 block text-xs font-semibold">ثبت یا ویرایش نمره
+              <input type="number" min="0" max="20" step="0.1" inputMode="decimal" value={researcherScoreInput} onChange={(event) => setResearcherScoreInput(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm" />
+            </label>}
+          </div>
+          {!tracking && !provincial && profile.canCreateResearch && <Button type="button" loading={busyKey === "researcher-score"} disabled={busyKey !== null} onClick={() => void saveResearcherScore()}>ثبت نمره</Button>}
+        </div>
+      </Card>}
 
       {/* 2. Pending Actions Section */}
       {provincial?.activity.requests?.length ? (

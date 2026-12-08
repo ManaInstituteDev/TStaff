@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, FolderGit2, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
+import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -22,7 +22,7 @@ type Notice = (
   message?: string,
 ) => void;
 
-export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore"> & {
+export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
   canCreateResearch?: boolean;
   cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
     stages?: SupervisorWorkspaceUser["cases"][number]["stages"];
@@ -39,6 +39,13 @@ function startDate(value?: string | null) {
 
 function grade(value?: number | null) {
   return value == null ? "-" : dashboardNumber.format(value);
+}
+
+function researcherGrade(value?: number | null) {
+  if (value == null) return "-";
+  const level = getResearcherScoreLevel(value);
+  const index = RESEARCHER_SCORE_LEVELS.findIndex((item) => item.key === level);
+  return `${dashboardNumber.format(value)} · سطح ${dashboardNumber.format(index + 1)}`;
 }
 
 function location(person: WorkspaceListPerson) {
@@ -75,6 +82,7 @@ export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = wor
                     <div className="flex gap-1"><dt>نمره کارآموزی</dt><dd>{grade(user.apprenticeshipScore)}</dd></div>
                   </dl>
                 )}
+                {user.stage === "INTERN" && <p className="mt-1 text-xs text-[var(--muted)]">نمره پژوهشگر: <strong className="text-[var(--ink)]">{researcherGrade(user.researcherScore)}</strong></p>}
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
             </div>
@@ -125,6 +133,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
 }) {
   const navigate = useNavigate();
   const apprentices = stageFilter === "APPRENTICE";
+  const researchers = stageFilter === "INTERN";
   return (
     <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
       <table className="w-full text-start text-sm">
@@ -137,6 +146,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               {apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}
             </th>
             {apprentices && <th scope="col" className="p-3 text-start">نمره کارآموزی</th>}
+            {researchers && <th scope="col" className="p-3 text-start">نمره پژوهشگر · از ۲۰</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
@@ -191,6 +201,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                   )}
                 </td>
                 {apprentices && <td className="p-3">{grade(user.apprenticeshipScore)}</td>}
+                {researchers && <td className="p-3"><span className="font-semibold">{researcherGrade(user.researcherScore)}</span></td>}
               </tr>
             );
           })}
@@ -319,6 +330,7 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
           </div>
         </div>
+        {stageFilter === "INTERN" && <p className="mt-3 text-[11px] leading-5 text-[var(--muted)]">سطح‌بندی نمره: ۰ تا کمتر از ۵ · ۵ تا کمتر از ۱۰ · ۱۰ تا کمتر از ۱۵ · ۱۵ تا ۲۰</p>}
         <div className={`mt-3 border-t border-[var(--line)] pt-1 ${showResults ? (stageFilter ? "hidden min-[900px]:block" : "hidden") : ""}`}>
           {loading ? (
             <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />

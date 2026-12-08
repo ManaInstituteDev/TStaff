@@ -243,6 +243,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             fullName: applicant.fullName,
             phoneNumber: applicant.phoneNumber,
             stage: activity.account.stage,
+            researcherScore: activity.account.researcherScore ?? null,
             nationalId: applicant.nationalId,
             age: applicant.age,
             provinceName: provinceNameFromId(applicant.provinceId) ?? applicant.provinceId,

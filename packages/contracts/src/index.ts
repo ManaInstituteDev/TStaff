@@ -1061,6 +1061,7 @@ export const ProvincialPersonActivitySchema = z.object({
     city: z.string().nullable().optional(),
     stage: z.enum(["APPRENTICE", "INTERN"]),
     isActive: z.boolean(),
+    researcherScore: z.number().finite().min(0).max(20).nullable().optional(),
   }).nullable(),
   research: z.array(z.object({
     id: z.string(),

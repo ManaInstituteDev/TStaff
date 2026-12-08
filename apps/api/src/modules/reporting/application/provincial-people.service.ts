@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   provincialStageFollowUps,
   type ProvincialCoverage,
@@ -10,6 +10,7 @@ import { IdentityService } from "../../identity/application/identity.service.js"
 import { ProvincialApplicantScope } from "../../applicants/application/provincial-applicant-scope.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { ChangeRequestsService } from "../../research/application/change-requests.service.js";
+import { SupervisorWorkspaceService } from "../../research/application/supervisor-workspace.service.js";
 
 @Injectable()
 export class ProvincialPeopleService {
@@ -29,6 +30,8 @@ export class ProvincialPeopleService {
     private readonly research: Pick<ResearchService, "listCasesForResearchers">,
     @Inject(ChangeRequestsService)
     private readonly changes: Pick<ChangeRequestsService, "list">,
+    @Optional() @Inject(SupervisorWorkspaceService)
+    private readonly workspace?: Pick<SupervisorWorkspaceService, "getResearcherScores">,
   ) {}
 
   async list(managerId: string) {
@@ -41,6 +44,7 @@ export class ProvincialPeopleService {
       applicants.filter(({ status }) => status === "APPROVED").map(({ id }) => id),
     );
     const byApplicant = new Map(users.map((user) => [user.applicantId, user]));
+    const scores = new Map((await this.workspace?.getResearcherScores(users.filter(({ stage }) => stage === "INTERN").map(({ id }) => id)) ?? []).map((score) => [score.userId, score.score]));
     const cases = await this.research.listCasesForResearchers(users.map(({ id }) => id));
     return Promise.all(applicants.map(async (applicant) => {
       const user = byApplicant.get(applicant.id);
@@ -54,6 +58,7 @@ export class ProvincialPeopleService {
         avatarUrl: user?.avatarUrl ?? null,
         apprenticeshipStartedAt: user?.createdAt.toISOString() ?? null,
         apprenticeshipScore: evaluation?.score ?? null,
+        researcherScore: user?.stage === "INTERN" ? scores.get(user.id) ?? null : null,
         accountStage: user?.stage ?? null,
         cases: user ? cases.filter((item) => item.researcherId === user.id).map((item) => {
           const { id, code, title, status, stages } = item.toJSON();
@@ -151,6 +156,9 @@ export class ProvincialPeopleService {
     const cases = await this.research.listCasesForResearchers(
       user ? [user.id] : [],
     );
+    const researcherScore = user?.stage === "INTERN"
+      ? (await this.workspace?.getResearcherScores([user.id]))?.[0]?.score ?? null
+      : null;
     const activity: ProvincialPersonActivity = {
       supervisorName: supervisor?.fullName ?? null,
       requests: user ? await this.userRequests(user.id, cases) : [],
@@ -160,6 +168,7 @@ export class ProvincialPeopleService {
       })),
       account: user ? { stage: user.stage, isActive: user.isActive,
         city: (await this.identity.getRecordedAccountDetails(user.id))?.city ?? applicant.city,
+        researcherScore,
       } : null,
       research: await Promise.all(cases.map(async (item) => {
         const { id, code, title, subject, status, updatedAt, version, stages } = item.toJSON();

@@ -17,6 +17,8 @@ import { ChangeRequestsService } from "./application/change-requests.service.js"
 import { SupervisorWorkspaceService } from "./application/supervisor-workspace.service.js";
 import { CHANGE_REQUEST_REPOSITORY } from "./application/ports/change-request.repository.port.js";
 import { PrismaChangeRequestRepository } from "./infrastructure/prisma-change-request.repository.js";
+import { RESEARCHER_SCORE_REPOSITORY } from "./application/ports/researcher-score.repository.port.js";
+import { PrismaResearcherScoreRepository } from "./infrastructure/prisma-researcher-score.repository.js";
 
 @Module({
   imports: [AssignmentsModule, IdentityModule, OrganizationModule, AuditModule, NotificationsModule, forwardRef(() => ResourcesModule)],
@@ -26,11 +28,12 @@ import { PrismaChangeRequestRepository } from "./infrastructure/prisma-change-re
     ChangeRequestsService,
     SupervisorWorkspaceService,
     { provide: CHANGE_REQUEST_REPOSITORY, useClass: PrismaChangeRequestRepository },
+    { provide: RESEARCHER_SCORE_REPOSITORY, useClass: PrismaResearcherScoreRepository },
     {
       provide: RESEARCH_REPOSITORY,
       useClass: PrismaResearchRepository,
     },
   ],
-  exports: [ResearchService, ChangeRequestsService],
+  exports: [ResearchService, ChangeRequestsService, SupervisorWorkspaceService],
 })
 export class ResearchModule {}
