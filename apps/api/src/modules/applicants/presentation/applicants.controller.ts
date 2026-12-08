@@ -12,12 +12,15 @@ import {
   Optional,
   UseGuards,
   Req,
+  Res,
   ForbiddenException,
   forwardRef,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   ApplicantIntakeSchema,
+  BulkApplicantIntakeSchema,
+  AttachApplicantResumeSchema,
   ReviewApplicantDecisionDtoSchema,
   ApplicantReopenRequestDtoSchema,
   AllocateApplicantSupervisorDtoSchema,
@@ -29,6 +32,8 @@ import {
 } from "../../../platform/security/stage.guard.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { ResourceBankService } from "../../resources/application/resource-bank.service.js";
+import { FilesService } from "../../files/application/files.service.js";
+import { sendPrivateFile } from "../../../platform/http/private-file-response.js";
 
 @ApiTags("Applicants (پذیرش و ارزیابی متقاضیان)")
 @Controller("applicants")
@@ -43,10 +48,12 @@ export class ApplicantsController {
     @Optional()
     @Inject(forwardRef(() => ResourceBankService))
     private readonly resourceBankService?: ResourceBankService,
+    @Optional() @Inject(FilesService)
+    private readonly filesService?: FilesService,
   ) {}
 
   @Post()
-  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "SYSTEM_ADMIN")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
   @ApiOperation({
     summary: "ثبت پرونده پیش‌نویس متقاضی توسط مدیر استانی (FR-001, FR-056)",
   })
@@ -85,6 +92,56 @@ export class ApplicantsController {
       request.user.id,
     );
     return applicant.toJSON();
+  }
+
+  @Post("bulk")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
+  async createApplicantsBulk(@Body() body: unknown, @Req() request: any) {
+    const { rows } = BulkApplicantIntakeSchema.parse(body);
+    const results: Array<{ row: number; fullName?: string; success: boolean; message: string }> = [];
+    for (const { rowNumber, applicant: raw } of rows) {
+      let fullName: string | undefined;
+      try {
+        const parsed = ApplicantIntakeSchema.parse(raw);
+        fullName = parsed.fullName;
+        const scopes = this.organizationService && !parsed.provinceId
+          ? await this.organizationService.provinceIds(request.user.id) : [];
+        const provinceId = parsed.provinceId
+          ? await this.organizationService?.resolveProvinceId(parsed.provinceId)
+          : scopes.length === 1 ? scopes[0] : undefined;
+        if (!provinceId) throw new BadRequestException("استان معتبر نیست یا باید مشخص شود");
+        if (this.organizationService) {
+          const roles = this.roles(request);
+          if (!this.hasGlobalAdmissionAccess(roles) && !(await this.organizationService.canAccessProvince(request.user.id, provinceId))) {
+            throw new ForbiddenException("استان متقاضی در قلمرو دسترسی شما نیست");
+          }
+        }
+        await this.applicantsService.createDraft({ ...parsed, provinceId }, request.user.id);
+        results.push({ row: rowNumber, fullName, success: true, message: "پرونده ثبت شد" });
+      } catch (error) {
+        results.push({ row: rowNumber, ...(fullName ? { fullName } : {}), success: false,
+          message: error instanceof Error ? error.message : "ردیف نامعتبر است" });
+      }
+    }
+    return { results, createdCount: results.filter(({ success }) => success).length };
+  }
+
+  @Post(":id/resume")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
+  async attachResume(@Param("id") id: string, @Body() body: unknown, @Req() request: any) {
+    await this.assertProvincialScope(id, request);
+    const { fileId } = AttachApplicantResumeSchema.parse(body);
+    return (await this.applicantsService.attachResume(id, fileId, request.user.id)).toJSON();
+  }
+
+  @Get(":id/resume/download")
+  @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
+  async downloadResume(@Param("id") id: string, @Req() request: any, @Res() response: any) {
+    await this.assertProvincialScope(id, request);
+    const applicant = await this.applicantsService.getById(id);
+    const fileId = applicant.toJSON().resumeFileId;
+    if (!fileId || !this.filesService) throw new BadRequestException("رزومه‌ای برای این پرونده ثبت نشده است");
+    sendPrivateFile(response, await this.filesService.getReadyFileForLibrary(fileId));
   }
 
   @Post(":id/submit")
@@ -181,6 +238,7 @@ export class ApplicantsController {
   @RequireRoles(
     "PROVINCIAL_DIRECTOR",
     "TRACKING_DIRECTOR",
+    "EXECUTIVE_DIRECTOR",
     "SYSTEM_ADMIN",
   )
   @ApiOperation({ summary: "مشاهده مشخصات پرونده متقاضی" })
@@ -193,6 +251,7 @@ export class ApplicantsController {
   @RequireRoles(
     "PROVINCIAL_DIRECTOR",
     "TRACKING_DIRECTOR",
+    "EXECUTIVE_DIRECTOR",
     "SYSTEM_ADMIN",
   )
   @ApiOperation({

@@ -50,6 +50,7 @@ model Applicant {
   notes           String?         @db.Text
   rejectionReason String?         @map("rejection_reason")
   studyDocumentIds String[]       @default([]) @map("study_document_ids")
+  resumeFileId    String?         @unique @map("resume_file_id")
   archivedAt      DateTime?       @map("archived_at")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
@@ -57,6 +58,7 @@ model Applicant {
   admissionReviews AdmissionReview[]
   user             User?
   initialSupervisor User? @relation("ApplicantInitialSupervisor", fields: [initialSupervisorId], references: [id], onDelete: Restrict)
+  resumeFile       StoredObject? @relation("ApplicantResume", fields: [resumeFileId], references: [id], onDelete: Restrict)
 
   @@map("applicants")
 }
@@ -554,6 +556,7 @@ model StoredObject {
   reviewFeedbackFiles ReviewDecision[]
   interviewReports InterviewReport[] @relation("InterviewReportObject")
   libraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentObject")
+  applicantResume Applicant? @relation("ApplicantResume")
 
   @@map("stored_objects")
 }

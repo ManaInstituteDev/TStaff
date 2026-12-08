@@ -114,13 +114,14 @@ export class FilesService {
     return { id, originalName: stored.originalName, size: Number(stored.fileSizeBytes), scanStatus };
   }
 
-  async assertReadyForUse(id: string, userId: string, purpose: FilePurpose = "document"): Promise<void> {
+  async assertReadyForUse(id: string, userId: string, purpose: FilePurpose = "document"): Promise<{ id: string; originalName: string }> {
     const stored = await this.getStoredObject(id);
     if (!acceptsMime(stored.mimeType, purpose)) throw new InvalidFileError("نوع فایل پیوست مجاز نیست");
     if (stored.uploadedById !== userId) throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند آن را به گزارش پیوست کند");
     if (stored.scanStatus !== "AVAILABLE" || !stored.isVirusScanned) {
       throw new FileNotReadyError("فایل تا پایان اسکن امنیتی قابل استفاده نیست");
     }
+    return { id: stored.id, originalName: stored.originalName };
   }
 
   async isAvailable(id: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { FilesService } from "../../files/application/files.service.js";
 import { IdentityService } from "../../identity/application/identity.service.js";
 import { Injectable, Inject, Optional } from "@nestjs/common";
 import {
@@ -55,6 +56,7 @@ export class ApplicantsService {
     private readonly transactions?: TransactionRunner,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
     @Optional() @Inject(IdentityService) private readonly identity?: IdentityService,
+    @Optional() @Inject(FilesService) private readonly files?: FilesService,
   ) {}
 
   async createDraft(
@@ -103,6 +105,13 @@ export class ApplicantsService {
     });
 
     await this.applicantRepo.save(applicant);
+    await this.auditService?.recordEvent({
+      aggregateType: "Applicant",
+      aggregateId: id,
+      action: "APPLICANT_DRAFT_CREATED",
+      actorId: createdById,
+      payload: { provinceId: dto.provinceId ?? null },
+    });
     return applicant;
   }
 
@@ -220,6 +229,20 @@ export class ApplicantsService {
       throw new ApplicantNotFoundError(id);
     }
     return applicant;
+  }
+
+  async attachResume(id: string, fileId: string, actorId: string): Promise<Applicant> {
+    if (!this.files) throw new Error("Resume file storage is unavailable");
+    const applicant = await this.getById(id);
+    const file = await this.files.assertReadyForUse(fileId, actorId, "document");
+    const updated = applicant.attachResume(file.id, file.originalName);
+    await this.applicantRepo.save(updated);
+    await this.auditService?.recordEvent({ aggregateType: "Applicant", aggregateId: id, action: "APPLICANT_RESUME_ATTACHED", actorId, payload: { fileId } });
+    return updated;
+  }
+
+  async getByResumeFileId(fileId: string): Promise<Applicant | null> {
+    return this.applicantRepo.findByResumeFileId?.(fileId) ?? null;
   }
 
   async list(filter?: ApplicantFilter): Promise<Applicant[]> {

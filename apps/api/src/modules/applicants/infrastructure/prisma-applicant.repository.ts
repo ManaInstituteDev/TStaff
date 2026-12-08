@@ -10,6 +10,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
   async findById(id: string): Promise<Applicant | null> {
     const raw = await this.prisma.applicant.findUnique({
       where: { id },
+      include: { resumeFile: { select: { id: true, originalName: true } } },
     });
     if (!raw) return null;
     return this.toDomain(raw);
@@ -29,6 +30,11 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
     });
     if (!raw) return null;
     return this.toDomain(raw);
+  }
+
+  async findByResumeFileId(fileId: string): Promise<Applicant | null> {
+    const raw = await this.prisma.applicant.findFirst({ where: { resumeFileId: fileId }, include: { resumeFile: { select: { id: true, originalName: true } } } });
+    return raw ? this.toDomain(raw) : null;
   }
 
   async save(applicant: Applicant): Promise<void> {
@@ -52,6 +58,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       rejectionReason: applicant.rejectionReason ?? null,
       archivedAt: applicant.archivedAt ?? null,
       studyDocumentIds: [...(applicant.toJSON().studyDocumentIds ?? [])],
+      resumeFileId: applicant.toJSON().resumeFileId ?? null,
     };
 
     await this.prisma.applicant.upsert({
@@ -118,6 +125,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
 
     const rows = await this.prisma.applicant.findMany({
       where,
+      include: { resumeFile: { select: { id: true, originalName: true } } },
       orderBy: { createdAt: "desc" },
     });
 
@@ -144,6 +152,8 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       rejectionReason: raw.rejectionReason,
       archivedAt: raw.archivedAt,
       studyDocumentIds: raw.studyDocumentIds ?? [],
+      resumeFileId: raw.resumeFileId ?? null,
+      resumeFileName: raw.resumeFile?.originalName ?? null,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

@@ -31,6 +31,8 @@ export interface ApplicantProps {
   rejectionReason?: string | null | undefined;
   archivedAt?: Date | null | undefined;
   studyDocumentIds?: readonly string[];
+  resumeFileId?: string | null;
+  resumeFileName?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -131,6 +133,10 @@ export class Applicant {
 
   public get updatedAt(): Date {
     return this.props.updatedAt;
+  }
+
+  public attachResume(fileId: string, fileName: string): Applicant {
+    return new Applicant({ ...this.props, resumeFileId: fileId, resumeFileName: fileName, updatedAt: new Date() });
   }
 
   public submitForReview(): Applicant {

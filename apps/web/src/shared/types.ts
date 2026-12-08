@@ -47,6 +47,8 @@ export interface ApplicantItem {
   rejectionReason?: string | null;
   archivedAt?: string | null;
   notes?: string | null;
+  resumeFileId?: string | null;
+  resumeFileName?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

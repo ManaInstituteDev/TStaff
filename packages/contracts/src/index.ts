@@ -111,6 +111,13 @@ export const ApplicantIntakeSchema = z.union([
 ]);
 export type ApplicantIntake = z.infer<typeof ApplicantIntakeSchema>;
 
+export const BulkApplicantIntakeSchema = z.object({
+  rows: z.array(z.object({ rowNumber: z.number().int().min(2), applicant: ApplicantIntakeSchema }).strict()).min(1, "حداقل یک ردیف لازم است").max(100, "حداکثر ۱۰۰ ردیف در هر بار ثبت مجاز است"),
+}).strict();
+export type BulkApplicantIntakeRequest = z.infer<typeof BulkApplicantIntakeSchema>;
+
+export const AttachApplicantResumeSchema = z.object({ fileId: z.string().uuid() }).strict();
+
 export const AllocateApplicantSupervisorDtoSchema = z.object({
   supervisorId: z.string().uuid("شناسه مدیر علمی نامعتبر است"),
 });
