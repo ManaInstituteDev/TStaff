@@ -49,6 +49,13 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const q = searchParams.get("q") ?? "";
   const provinceId = searchParams.get("provinceId") ?? "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const effectiveProvinceId = isProvincial
+    ? allowedProvinceIds.length === 1
+      ? allowedProvinceIds[0]!
+      : allowedProvinceIds.includes(provinceId)
+        ? provinceId
+        : ""
+    : provinceId;
 
   const [pageData, setPageData] = useState<ResourceBankPage | null>(null);
   const [detail, setDetail] = useState<ResourceBankItem | null>(null);
@@ -94,7 +101,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
       } else {
         const params = new URLSearchParams({ page: String(page), limit: "12" });
         if (q.trim()) params.set("q", q.trim());
-        if (provinceId) params.set("provinceId", provinceId);
+        if (effectiveProvinceId) params.set("provinceId", effectiveProvinceId);
         const list = await apiClient.get<ResourceBankPage>(`/resource-bank?${params.toString()}`);
         setPageData(list);
         setDetail(null);
@@ -106,7 +113,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
     } finally {
       setLoading(false);
     }
-  }, [resourceId, page, q, provinceId, onNotify]);
+  }, [resourceId, page, q, effectiveProvinceId, onNotify]);
 
   useEffect(() => {
     void loadData();
@@ -163,7 +170,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
 
   const provinceFilterOptions = isTracking
     ? IRAN_PROVINCES
-    : IRAN_PROVINCES.filter((p) => allowedProvinceIds.length === 0 || allowedProvinceIds.includes(p.id));
+    : IRAN_PROVINCES.filter((p) => allowedProvinceIds.includes(p.id));
 
   if (resourceId) {
     if (loading) return <LoadingState message="در حال بارگذاری مشخصات منبع..." />;
@@ -341,19 +348,31 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
           className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
         />
       </div>
-      <select
-        aria-label="فیلتر استان"
-        value={provinceId}
-        onChange={(e) => updateFilter(q, e.target.value, 1)}
-        className={`${isProvincial ? "max-w-40" : "w-full"} rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none`}
-      >
-        <option value="">همه استان‌های مجاز</option>
-        {provinceFilterOptions.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      {isProvincial && allowedProvinceIds.length === 1 ? (
+        <span className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48]">
+          {provinceFilterOptions.find((p) => p.id === allowedProvinceIds[0])?.name ?? "استان تخصیص‌یافته"}
+        </span>
+      ) : (
+        <select
+          aria-label="فیلتر استان"
+          value={isProvincial ? effectiveProvinceId : provinceId}
+          onChange={(e) => updateFilter(q, e.target.value, 1)}
+          disabled={isProvincial && allowedProvinceIds.length === 0}
+          className={`${isProvincial ? "max-w-40" : "w-full"} rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none disabled:opacity-60`}
+        >
+          {(!isProvincial || allowedProvinceIds.length > 1) && (
+            <option value="">{isTracking ? "همه استان‌ها" : "همه استان‌های تخصیص‌یافته"}</option>
+          )}
+          {isProvincial && allowedProvinceIds.length === 0 && (
+            <option value="">استانی برای حساب شما ثبت نشده</option>
+          )}
+          {provinceFilterOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 
