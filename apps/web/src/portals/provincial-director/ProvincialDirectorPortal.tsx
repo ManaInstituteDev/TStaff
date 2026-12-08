@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { UserPlus } from "lucide-react";
-import { provinceNameFromId } from "@tstaff/contracts";
 import { Link } from "react-router-dom";
-import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Card } from "../../shared/ui/Card.js";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ManagementDashboardPanels } from "../../features/supervision/ScientificSupervisorDashboard.js";
-import { loadProvincialWorkspace } from "../../features/supervision/provincial-workspace.js";
+import { apiClient } from "../../shared/api-client.js";
+import { activeProvincialCities, loadProvincialWorkspace } from "../../features/supervision/provincial-workspace.js";
 import { summarizeScientificDashboard, type ScientificDashboardData } from "../../features/supervision/scientific-dashboard.js";
 
 export function ProvincialDirectorPortal() {
-  const [provinces, setProvinces] = useState<string[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
   const [dashboard, setDashboard] = useState<ScientificDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,16 +23,10 @@ export function ProvincialDirectorPortal() {
     try {
       const [workspace, scopes] = await Promise.all([
         loadProvincialWorkspace(),
-        apiClient.get<Array<{ provinceId: string; revokedAt?: string | null }>>(
-          "/organization/scopes",
-        ),
+        apiClient.get<Array<{ provinceId: string; revokedAt?: string | null }>>("/organization/scopes"),
       ]);
       setDashboard(summarizeScientificDashboard(workspace.users, workspace.applicants, true));
-      setProvinces(
-        scopes
-          .filter(({ revokedAt }) => !revokedAt)
-          .map(({ provinceId }) => provinceId),
-      );
+      setCities(activeProvincialCities(workspace.applicants, scopes.filter(({ revokedAt }) => !revokedAt).map(({ provinceId }) => provinceId)));
       setError(null);
     } catch (cause) {
       if (background) return;
@@ -77,15 +70,15 @@ export function ProvincialDirectorPortal() {
             />
             <Card variant="default" padding="sm">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <h2 className="font-bold">استان های تحت پوشش</h2>
-                {provinces.length > 0 ? (
-                  provinces.map((id) => (
-                    <Badge key={id} variant="success" size="sm">
-                      {provinceNameFromId(id) ?? id}
+                <h2 className="font-bold">شهرهای فعال</h2>
+                {cities.length > 0 ? (
+                  cities.map((city) => (
+                    <Badge key={city} variant="success" size="sm">
+                      {city}
                     </Badge>
                   ))
                 ) : (
-                  <span className="text-[var(--muted)]">تعیین نشده</span>
+                  <span className="text-[var(--muted)]">شهری برای افراد ثبت نشده است</span>
                 )}
               </div>
             </Card>

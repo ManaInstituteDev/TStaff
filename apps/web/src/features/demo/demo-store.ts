@@ -172,6 +172,7 @@ export function readDemoState(): DemoState {
       readVersions: { ...seed.readVersions, ...parsed.readVersions },
       users: Array.isArray(parsed.users) ? addMissing(parsed.users.map((user) => ({
         ...user, userCode: user.userCode ?? seed.users.find(({ id }) => id === user.id)?.userCode,
+        createdAt: user.createdAt ?? seed.users.find(({ id }) => id === user.id)?.createdAt,
       })), seed.users.filter(({ id, role }) => sampleUserIds.has(id) || role === "EXECUTIVE_DIRECTOR")) : seed.users,
       applicants: Array.isArray(parsed.applicants)
         ? addMissing(parsed.applicants.map((item) => resetLegacyDemoAdmission({ ...seed.applicants.find(({ id }) => id === item.id), ...item })),
@@ -396,7 +397,7 @@ export function getDemoPendingEvaluations() {
   });
 }
 
-export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" | "REVISION_REQUIRED", feedback: string): void {
+export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" | "REVISION_REQUIRED", feedback: string, score?: number): void {
   updateDemoState((state) => {
     const reviewer = requireDemoSession(state);
     const existing = state.evaluations.find((i) => i.id === evaluationId && i.status === "PENDING");
@@ -405,7 +406,7 @@ export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" 
       assignedDemoSupervisor(state, apprentice)?.id === reviewer.id)) {
       throw new Error("این درخواست در کارتابل ارزیابی شما در دسترس نیست.");
     }
-    const evaluation = { ...existing, status: decision, feedback, updatedAt: new Date().toISOString() };
+    const evaluation = { ...existing, status: decision, feedback, ...(score === undefined ? {} : { score }), updatedAt: new Date().toISOString() };
     const users = decision === "APPROVED"
       ? state.users.map((u) => (u.id === existing.userId ? { ...u, role: "INTERN" as const, roles: ["INTERN" as const], stage: "INTERN" as const } : u))
       : state.users;
@@ -506,6 +507,10 @@ function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
       fullName: u.fullName,
       phoneNumber: u.phoneNumber,
       stage: u.stage,
+      city: state.accountProfiles?.[u.id]?.city ?? applicantMatch?.city ?? null,
+      avatarUrl: u.avatarUrl ?? null,
+      apprenticeshipStartedAt: u.createdAt ?? applicantMatch?.updatedAt ?? null,
+      apprenticeshipScore: state.evaluations.find((item) => item.userId === u.id)?.score ?? null,
       nationalId: applicantMatch?.nationalId ?? "0012345678",
       age: applicantMatch?.age ?? 25,
       provinceId: u.provinceId ?? IRAN_PROVINCES[27]!.id,

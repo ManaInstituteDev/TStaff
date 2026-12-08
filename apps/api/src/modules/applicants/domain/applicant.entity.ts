@@ -19,6 +19,7 @@ export interface ApplicantProps {
   phoneNumber: string;
   age: number | null;
   provinceId?: string | null | undefined;
+  city?: string | null | undefined;
   initialSupervisorId?: string | null | undefined;
   initialSupervisorAssignedById?: string | null | undefined;
   initialSupervisorAssignedAt?: Date | null | undefined;
@@ -78,6 +79,8 @@ export class Applicant {
   public get age(): number | null {
     return this.props.age;
   }
+
+  public get city(): string | null { return this.props.city ?? null; }
 
   public get provinceId(): string | null | undefined {
     return this.props.provinceId;

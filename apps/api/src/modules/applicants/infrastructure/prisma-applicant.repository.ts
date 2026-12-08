@@ -38,6 +38,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       phoneNumber: applicant.phoneNumber,
       age: applicant.age,
       provinceId: applicant.provinceId ?? null,
+      city: applicant.city,
       initialSupervisorId: applicant.initialSupervisorId ?? null,
       initialSupervisorAssignedById:
         applicant.initialSupervisorAssignedById ?? null,
@@ -131,6 +132,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
       phoneNumber: raw.phoneNumber,
       age: raw.age,
       provinceId: raw.provinceId,
+      city: raw.city,
       initialSupervisorId: raw.initialSupervisorId,
       initialSupervisorAssignedById: raw.initialSupervisorAssignedById,
       initialSupervisorAssignedAt: raw.initialSupervisorAssignedAt,

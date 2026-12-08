@@ -21,10 +21,26 @@ type Notice = (
   message?: string,
 ) => void;
 
-export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt"> & {
+export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore"> & {
   canCreateResearch?: boolean;
   cases: Pick<SupervisorWorkspaceUser["cases"][number], "id" | "code" | "title" | "status">[];
 };
+
+const apprenticeshipDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeZone: "Asia/Tehran" });
+
+function startDate(value?: string | null) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? <time dateTime={value}>{apprenticeshipDate.format(date)}</time> : "-";
+}
+
+function grade(value?: number | null) {
+  return value == null ? "-" : dashboardNumber.format(value);
+}
+
+function location(person: WorkspaceListPerson) {
+  return [person.provinceName, person.city || "شهر ثبت نشده"].filter(Boolean).join(" · ");
+}
 
 function workspaceProfilePath(userId: string): string {
   return `/supervision/users/${encodeURIComponent(userId)}`;
@@ -45,13 +61,18 @@ export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = wor
           >
             <div className="flex items-center gap-3">
               <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6">
-                <ProfileAvatar large />
+                <ProfileAvatar src={user.avatarUrl ?? null} large />
               </span>
               <div className="min-w-0 flex-1">
                 <strong className="flex items-center gap-2 break-words text-sm"><span>{user.fullName}</span>{user.pendingCount > 0 && <PendingActionDot />}</strong>
-                <p className="text-xs text-[var(--muted)]">
-                  <bdi dir="ltr">{user.phoneNumber}</bdi>
-                </p>
+                <p className="text-xs text-[var(--muted)]">{location(user)}</p>
+                {user.stage === "INTERN" && <bdi dir="ltr" className="text-xs text-[var(--muted)]">{user.phoneNumber}</bdi>}
+                {user.stage === "APPRENTICE" && (
+                  <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                    <div className="flex gap-1"><dt>تاریخ شروع کارآموزی</dt><dd>{startDate(user.apprenticeshipStartedAt)}</dd></div>
+                    <div className="flex gap-1"><dt>نمره کارآموزی</dt><dd>{grade(user.apprenticeshipScore)}</dd></div>
+                  </dl>
+                )}
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
             </div>
@@ -94,12 +115,14 @@ function WorkspacePagination({ page, total, onPageChange }: {
   );
 }
 
-export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false }: {
+export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false, stageFilter }: {
   users: WorkspaceListPerson[];
   profilePath?: (id: string) => string;
   readOnly?: boolean;
+  stageFilter?: "APPRENTICE" | "INTERN" | undefined;
 }) {
   const navigate = useNavigate();
+  const apprentices = stageFilter === "APPRENTICE";
   return (
     <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول افراد" tabIndex={0}>
       <table className="w-full text-start text-sm">
@@ -109,8 +132,9 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               نام و مشخصات
             </th>
             <th scope="col" className="p-3 text-start">
-              مسئله‌پژوهی
+              {apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}
             </th>
+            {apprentices && <th scope="col" className="p-3 text-start">نمره کارآموزی</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
@@ -130,12 +154,12 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               >
                 <th scope="row" className="p-3 text-start">
                   <Link to={personPath} className="inline-flex items-center gap-2 font-bold hover:underline">
+                    <ProfileAvatar src={user.avatarUrl ?? null} />
                     {user.fullName}
                     {user.pendingCount > 0 && <PendingActionDot />}
                   </Link>
-                  <bdi className="block text-xs font-normal text-[var(--muted)]">
-                    {user.phoneNumber}
-                  </bdi>
+                  <p className="text-xs font-normal text-[var(--muted)]">{location(user)}</p>
+                  {user.stage === "INTERN" && <bdi dir="ltr" className="block text-xs font-normal text-[var(--muted)]">{user.phoneNumber}</bdi>}
                   {!readOnly && !user.canCreateResearch && (
                     <Badge variant="neutral" size="sm">
                       فقط انتساب پژوهش
@@ -143,7 +167,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                   )}
                 </th>
                 <td className="p-3">
-                  {activeCases.length > 0 ? (
+                  {apprentices ? startDate(user.apprenticeshipStartedAt) : activeCases.length > 0 ? (
                     <ul className="flex flex-wrap gap-1.5">
                       {activeCases.map((project) => (
                         <li key={project.id}>
@@ -164,6 +188,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                     <span className="text-xs text-[var(--muted)]">پژوهش فعالی ندارد</span>
                   )}
                 </td>
+                {apprentices && <td className="p-3">{grade(user.apprenticeshipScore)}</td>}
               </tr>
             );
           })}
@@ -318,7 +343,7 @@ export const SupervisorWorkspaceView: React.FC<{
               }
             />
           ) : (
-            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} />
+            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} stageFilter={stageFilter} />
           )}
         </div>
       </Card>

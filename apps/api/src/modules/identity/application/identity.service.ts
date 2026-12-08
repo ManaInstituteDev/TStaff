@@ -432,6 +432,7 @@ export class IdentityService {
     decision: "APPROVED" | "REVISION_REQUIRED",
     feedback: string,
     roles: string[] = [],
+    score?: number,
   ) {
     if (!hasEffectiveRole(roles, "TRACKING_DIRECTOR") && (
       !this.assignmentsService ||
@@ -449,6 +450,7 @@ export class IdentityService {
         supervisorId,
         decision,
         feedback,
+        score,
       );
 
       // If approved, automatically promote the apprentice to INTERN!

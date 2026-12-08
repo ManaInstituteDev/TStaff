@@ -39,6 +39,7 @@ model Applicant {
   phoneNumber     String          @map("phone_number")
   age             Int?            @map("age") // D-01, FR-056: Strict positive integer, never derived
   provinceId      String?         @map("province_id")
+  city            String?
   initialSupervisorId String?     @map("initial_supervisor_id")
   initialSupervisorAssignedById String? @map("initial_supervisor_assigned_by_id")
   initialSupervisorAssignedAt DateTime? @map("initial_supervisor_assigned_at")
@@ -149,6 +150,7 @@ model ApprenticeEvaluation {
   status       String   @default("PENDING") // PENDING, APPROVED, REVISION_REQUIRED
   notes        String?  @db.Text
   feedback     String?  @db.Text
+  score        Float?
   completedDocuments Json? @map("completed_documents")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

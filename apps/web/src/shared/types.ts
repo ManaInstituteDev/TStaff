@@ -13,6 +13,7 @@ export interface CurrentUser {
   phoneNumber: string;
   fullName: string;
   avatarUrl?: string | null;
+  createdAt?: string | undefined;
   stage: UserStage;
   isSuspended: boolean;
   provinceId?: string | null;
@@ -37,6 +38,7 @@ export interface ApplicantItem {
   phoneNumber: string;
   age: number | null;
   provinceId: string;
+  city?: string | null;
   initialSupervisorId?: string | null;
   education?: string;
   educationLevel?: string | null;

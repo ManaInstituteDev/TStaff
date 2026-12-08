@@ -93,6 +93,7 @@ export class ApplicantsService {
       phoneNumber: dto.phoneNumber,
       age: dto.age,
       provinceId: dto.provinceId ?? null,
+      city: dto.city ?? null,
       initialSupervisorId: null,
       createdById: createdById ?? null,
       educationLevel: dto.education ?? null,

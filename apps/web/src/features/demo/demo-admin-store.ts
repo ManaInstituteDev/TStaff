@@ -494,7 +494,7 @@ export function assignDemoSupervisor(id: string, supervisorId: string) {
     const user = {
       id: crypto.randomUUID(), phoneNumber: applicant.phoneNumber, fullName: applicant.fullName,
       role: "APPRENTICE" as const, roles: ["APPRENTICE" as const], stage: "APPRENTICE" as const,
-      isSuspended: false, provinceId: applicant.provinceId,
+      isSuspended: false, provinceId: applicant.provinceId, createdAt: now,
     };
     const assigned = { ...applicant, status: "APPROVED" as const, initialSupervisorId: supervisorId, updatedAt: now };
     const managerId = current.users.find((item) => item.id === applicant.createdById && item.role === "PROVINCIAL_DIRECTOR")?.id;

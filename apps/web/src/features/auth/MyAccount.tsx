@@ -9,7 +9,7 @@ import { ProfileAvatarEditor } from "./ProfileAvatar.js";
 
 const personalFields = [
   ["firstName", "نام", 100], ["lastName", "نام خانوادگی", 100],
-  ["birthPlace", "محل تولد", 150], ["landline", "شماره تلفن", 25],
+  ["birthPlace", "محل تولد", 150], ["city", "شهر محل سکونت", 120], ["landline", "شماره تلفن", 25],
 ] as const;
 const backgroundFields = [
   ["education", "تحصیلات", 500], ["experience", "سوابق اجرایی", 3000], ["skills", "توانمندی‌ها", 2000],
@@ -131,8 +131,8 @@ export function MyAccount() {
           <fieldset disabled={busy} className="grid gap-3 text-sm sm:grid-cols-2">
             <legend className="mb-2 font-bold">اطلاعات شخصی</legend>
             {personalFields.map(([key, label, max]) => (
-              <label key={key}>{label}<input className={control} value={profile[key]} maxLength={max}
-                required={key === "firstName" || key === "lastName"} type={key === "landline" ? "tel" : "text"}
+              <label key={key}>{label}<input className={control} value={profile[key] ?? ""} maxLength={max}
+                required={key === "firstName" || key === "lastName" || key === "city" && (role === "APPRENTICE" || role === "INTERN")} type={key === "landline" ? "tel" : "text"}
                 onChange={(event) => change(key, event.target.value)} /></label>
             ))}
             <label>تاریخ تولد<input type="date" className={control} value={profile.birthDate}

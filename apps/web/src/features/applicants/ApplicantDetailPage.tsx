@@ -232,6 +232,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             nationalId: applicant.nationalId,
             age: applicant.age,
             provinceName: provinceNameFromId(applicant.provinceId) ?? applicant.provinceId,
+            city: activity.account.city ?? applicant.city ?? null,
             education: applicant.educationLevel ?? applicant.education,
             fieldOfStudy: applicant.fieldOfStudy,
             cases: activity.research.flatMap(({ snapshot }) => snapshot ? [snapshot] : []),
@@ -305,6 +306,10 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             <dd className="mt-1 font-semibold text-[#162F48]">
               {provinceNameFromId(applicant.provinceId) ?? applicant.provinceId}
             </dd>
+          </div>
+          <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+            <dt className="text-xs text-[#496479]">شهر</dt>
+            <dd className="mt-1 font-semibold text-[#162F48]">{applicant.city ?? "ثبت نشده"}</dd>
           </div>
           <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
             <dt className="text-xs text-[#496479]">مقطع و رشته</dt>

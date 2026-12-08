@@ -1,4 +1,4 @@
-import type { ProvincialDashboardRequest, ProvincialDirectoryCase } from "@tstaff/contracts";
+import { provinceNameFromId, type ProvincialDashboardRequest, type ProvincialDirectoryCase } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import type { WorkspaceListPerson } from "./SupervisorWorkspaceView.js";
@@ -6,6 +6,9 @@ import type { WorkspaceListPerson } from "./SupervisorWorkspaceView.js";
 type ProvincialApplicant = ApplicantItem & {
   accountStage?: WorkspaceListPerson["stage"] | null;
   cases?: ProvincialDirectoryCase[];
+  avatarUrl?: string | null;
+  apprenticeshipStartedAt?: string | null;
+  apprenticeshipScore?: number | null;
 };
 
 export function provincialProfilePath(id: string) {
@@ -24,11 +27,11 @@ export async function loadProvincialWorkspace() {
     matches.push(request);
     pending.set(request.applicantId, matches);
   }
-  const users = applicants.flatMap(({ id, fullName, phoneNumber, accountStage, cases }) => {
+  const users = applicants.flatMap(({ id, fullName, phoneNumber, provinceId, city, avatarUrl, apprenticeshipStartedAt, apprenticeshipScore, accountStage, cases }) => {
     if (!accountStage) return [];
     const followUps = pending.get(id) ?? [];
     return [{
-      id, fullName, phoneNumber, stage: accountStage, cases: cases ?? [],
+      id, fullName, phoneNumber, provinceName: provinceNameFromId(provinceId), city, avatarUrl, apprenticeshipStartedAt, apprenticeshipScore, stage: accountStage, cases: cases ?? [],
       pendingCount: followUps.length,
       oldestPendingAt: followUps.map(({ createdAt }) => createdAt).sort()[0] ?? null,
     }];
@@ -42,4 +45,12 @@ export async function loadProvincialWorkspace() {
 
 export async function loadProvincialPeople() {
   return (await loadProvincialWorkspace()).users;
+}
+
+
+export function activeProvincialCities(applicants: Pick<ProvincialApplicant, "accountStage" | "city" | "provinceId">[], provinceIds: readonly string[]) {
+  const provinces = new Set(provinceIds);
+  const names = applicants.flatMap(({ accountStage, city, provinceId }) => accountStage && city?.trim() && provinces.has(provinceId)
+    ? [city.normalize("NFKC").replace(/ي/g, "ی").replace(/ك/g, "ک").trim().replace(/\s+/g, " ")] : []);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b, "fa"));
 }

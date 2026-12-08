@@ -2,7 +2,7 @@ import { DEMO_CASE_RESOURCES } from "./demo-seed.js";
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
 import { getDemoTrackingWorklist } from "./demo-tracking-worklist.js";
 import { assertDemoChatAttachment, downloadDemoChatAttachment } from "./demo-chat-attachments.js";
-import { AccountProfileDetailsSchema, SendMessageDtoSchema } from "@tstaff/contracts";
+import { AccountProfileDetailsSchema, EvaluateStudyDtoSchema, SendMessageDtoSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson, getDemoProvincialRequests } from "./demo-provincial.js";
@@ -117,7 +117,7 @@ export async function requestDemo<T>(
       return {
         reportedNationalId: "", firstName, lastName: surname.join(" "), birthDate: "", maritalStatus: "", gender: "",
         birthPlace: "", landline: "", address: "", childrenCount: null, experience: "", skills: "",
-        education: applicant?.educationLevel ?? "", ...state.accountProfiles?.[me.id],
+        education: applicant?.educationLevel ?? "", ...(applicant?.city ? { city: applicant.city } : {}), ...state.accountProfiles?.[me.id],
         nationalId: applicant?.nationalId ?? null,
       };
     };
@@ -391,6 +391,7 @@ export async function requestDemo<T>(
         decisionMatch[1]!,
         body.decision,
         body.feedback.trim(),
+        EvaluateStudyDtoSchema.parse(body).score,
       );
       result = {};
     } else if (method === "POST" && ticketResolveMatch) {

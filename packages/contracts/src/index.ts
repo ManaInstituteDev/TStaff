@@ -77,6 +77,8 @@ export const ApplicantStatusSchema = z.enum([
 ]);
 export type ApplicantStatus = z.infer<typeof ApplicantStatusSchema>;
 
+const CitySchema = z.string().trim().min(1, "شهر را وارد کنید").max(120);
+
 export const CreateApplicantDtoSchema = z
   .object({
     fullName: z.string().min(3, "نام و نام خانوادگی باید حداقل ۳ کاراکتر باشد"),
@@ -86,6 +88,7 @@ export const CreateApplicantDtoSchema = z
       .regex(/^09\d{9}$/, "شماره همراه باید با 09 آغاز شده و ۱۱ رقم باشد"),
     age: IntegerAgeSchema,
     provinceId: z.string().uuid("شناسه استان نامعتبر است"),
+    city: CitySchema.optional(),
     education: z.string().min(2, "مقطع تحصیلی الزامی است"),
     fieldOfStudy: z.string().min(2, "رشته تحصیلی الزامی است"),
     notes: z.string().optional(),
@@ -97,6 +100,7 @@ export const ApplicantReferralSchema = z.object({
   lastName: z.string().trim().min(1).max(100),
   phoneNumber: z.string().regex(/^09\d{9}$/),
   provinceId: z.string().uuid().optional(),
+  city: CitySchema.optional(),
 }).strict();
 export const ApplicantIntakeSchema = z.union([
   CreateApplicantDtoSchema,
@@ -323,6 +327,7 @@ export const StudyEvaluationStatusSchema = z.object({
   status: z.enum(["PENDING", "APPROVED", "REVISION_REQUIRED"]),
   notes: z.string().nullable().optional(),
   feedback: z.string().nullable().optional(),
+  score: z.number().finite().nonnegative().nullable().optional(),
   completedDocuments: z.array(StudyDocumentSnapshotSchema),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -332,6 +337,7 @@ export type StudyEvaluationStatus = z.infer<typeof StudyEvaluationStatusSchema>;
 export const EvaluateStudyDtoSchema = z.object({
   decision: z.enum(["APPROVED", "REVISION_REQUIRED"]),
   feedback: z.string().min(5, "ثبت بازخورد یا توضیحات ارزیابی الزامی است"),
+  score: z.number().finite().nonnegative().optional(),
 });
 export type EvaluateStudyDto = z.infer<typeof EvaluateStudyDtoSchema>;
 
@@ -1043,6 +1049,7 @@ export const ProvincialPersonActivitySchema = z.object({
     occurredAt: z.string(),
   })),
   account: z.object({
+    city: z.string().nullable().optional(),
     stage: z.enum(["APPRENTICE", "INTERN"]),
     isActive: z.boolean(),
   }).nullable(),
@@ -1286,6 +1293,7 @@ export const AccountProfileDetailsSchema = z.object({
   maritalStatus: z.enum(["", "SINGLE", "MARRIED", "OTHER"]),
   gender: z.enum(["", "FEMALE", "MALE", "OTHER"]),
   birthPlace: z.string().trim().max(150),
+  city: CitySchema.optional(),
   landline: z.string().trim().regex(/^[0-9+ ()-]{0,25}$/),
   address: z.string().trim().max(500),
   childrenCount: z.number().int().min(0).max(99).nullable(),

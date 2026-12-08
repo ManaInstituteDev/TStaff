@@ -132,6 +132,7 @@ export const SupervisorUserProfileView: React.FC<{
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [evalFeedback, setEvalFeedback] = useState("");
+  const [evalScore, setEvalScore] = useState("");
   const [changeReasons, setChangeReasons] = useState<Record<string, string>>(
     {},
   );
@@ -192,6 +193,7 @@ export const SupervisorUserProfileView: React.FC<{
         `/users/study-evaluations/${profile.pendingStudyEvaluationId}/decide`,
         {
           decision,
+          ...(evalScore.trim() ? { score: Number(evalScore) } : {}),
           feedback:
             evalFeedback.trim() ||
             (decision === "APPROVED"
@@ -206,6 +208,7 @@ export const SupervisorUserProfileView: React.FC<{
           : "درخواست مطالعه مجدد ثبت شد",
       );
       setEvalFeedback("");
+      setEvalScore("");
       await load();
     } catch (error) {
       onNotify(
@@ -369,6 +372,10 @@ export const SupervisorUserProfileView: React.FC<{
               </dd>
             </div>
             <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+              <dt className="text-xs text-[#496479]">شهر</dt>
+              <dd className="mt-1 font-semibold text-[#162F48]">{profile.city ?? "ثبت نشده"}</dd>
+            </div>
+            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
               <dt className="text-xs text-[#496479]">شماره همراه</dt>
               <dd
                 dir="ltr"
@@ -467,6 +474,10 @@ export const SupervisorUserProfileView: React.FC<{
                   نیازمند تصمیم
                 </Badge>
               </div>
+              <label className="block text-sm">نمره کارآموزی (اختیاری)
+                <input type="number" min={0} step="any" value={evalScore} onChange={(event) => setEvalScore(event.target.value)}
+                  className="mt-1 block rounded-xl border border-[#087674]/20 bg-white p-2" />
+              </label>
               <textarea
                 rows={2}
                 value={evalFeedback}

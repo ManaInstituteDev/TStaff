@@ -24,7 +24,7 @@ export class ProvincialPeopleService {
       "findAggregateIdsByAction" | "queryEvents"
     >,
     @Inject(IdentityService)
-    private readonly identity: Pick<IdentityService, "getUsersByApplicantIds" | "getById" | "getStudyEvaluationForUser">,
+    private readonly identity: Pick<IdentityService, "getUsersByApplicantIds" | "getById" | "getStudyEvaluationForUser" | "getRecordedAccountDetails">,
     @Inject(ResearchService)
     private readonly research: Pick<ResearchService, "listCasesForResearchers">,
     @Inject(ChangeRequestsService)
@@ -42,17 +42,25 @@ export class ProvincialPeopleService {
     );
     const byApplicant = new Map(users.map((user) => [user.applicantId, user]));
     const cases = await this.research.listCasesForResearchers(users.map(({ id }) => id));
-    return applicants.map((applicant) => {
+    return Promise.all(applicants.map(async (applicant) => {
       const user = byApplicant.get(applicant.id);
+      const [profile, evaluation] = user ? await Promise.all([
+        this.identity.getRecordedAccountDetails(user.id),
+        this.identity.getStudyEvaluationForUser(user.id),
+      ]) : [null, null];
       return {
         ...applicant.toJSON(),
+        city: profile?.city ?? applicant.city,
+        avatarUrl: user?.avatarUrl ?? null,
+        apprenticeshipStartedAt: user?.createdAt.toISOString() ?? null,
+        apprenticeshipScore: evaluation?.score ?? null,
         accountStage: user?.stage ?? null,
         cases: user ? cases.filter((item) => item.researcherId === user.id).map((item) => {
           const { id, code, title, status, stages } = item.toJSON();
           return { id, code, title, status, stages: stages.map(({ stageType, status }) => ({ stageType, status })) };
         }) : [],
       };
-    });
+    }));
   }
 
   async requests(managerId: string) {
@@ -150,7 +158,9 @@ export class ProvincialPeopleService {
         action,
         occurredAt: createdAt.toISOString(),
       })),
-      account: user ? { stage: user.stage, isActive: user.isActive } : null,
+      account: user ? { stage: user.stage, isActive: user.isActive,
+        city: (await this.identity.getRecordedAccountDetails(user.id))?.city ?? applicant.city,
+      } : null,
       research: await Promise.all(cases.map(async (item) => {
         const { id, code, title, subject, status, updatedAt, version, stages } = item.toJSON();
         const history = await this.audit.queryEvents({ aggregateType: "ResearchCase", aggregateId: id, limit: 50 });

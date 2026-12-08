@@ -55,8 +55,7 @@ export class SupervisorWorkspaceService {
       }
     }
     const history = includeHistory ? await this.loadHistory(userId, canCreateResearch, cases.map((item) => item.id)) : undefined;
-    const accountDetails = includeHistory && canCreateResearch
-      ? await this.identity.getRecordedAccountDetails(userId) : null;
+    const accountDetails = canCreateResearch ? await this.identity.getRecordedAccountDetails(userId) : null;
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
@@ -66,6 +65,10 @@ export class SupervisorWorkspaceService {
       age: applicantDetails?.age ?? null,
       provinceId: applicantDetails?.provinceId ?? null,
       provinceName: applicantDetails?.provinceName ?? null,
+      city: accountDetails?.city ?? null,
+      avatarUrl: user.avatarUrl,
+      apprenticeshipStartedAt: user.createdAt.toISOString(),
+      apprenticeshipScore: canCreateResearch ? evaluation?.score ?? null : null,
       education: applicantDetails?.education ?? null,
       fieldOfStudy: applicantDetails?.fieldOfStudy ?? null,
       cases: snapshots,
@@ -75,7 +78,7 @@ export class SupervisorWorkspaceService {
       changeRequests,
       canCreateResearch,
       ...(history ? { history } : {}),
-      ...(accountDetails ? { accountDetails } : {}),
+      ...(includeHistory && accountDetails ? { accountDetails } : {}),
     };
   }
 
