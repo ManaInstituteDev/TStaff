@@ -25,7 +25,7 @@ type Notice = (
 export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
   canCreateResearch?: boolean;
   cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
-    stages?: SupervisorWorkspaceUser["cases"][number]["stages"];
+    stages?: Array<{ stageType: string; status: string }>;
   }>;
 };
 
