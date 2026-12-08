@@ -527,7 +527,6 @@ export const DEMO_CASE_RESOURCES: ResourceItem[] = [
     title: "آموزگار پایه ششم (نمونه)",
     description:
       "گفت‌وگوی نمونه درباره تجربه دانش‌آموزان در برنامه‌های گروهی مدرسه.",
-    qualitativeNotes: "سابقهٔ چندساله در آموزش پایه ششم و تجربهٔ اجرای فعالیت‌های گروهی در کلاس.",
     personAge: 38,
     position: "آموزگار",
     contactInfo: "09180001122",

@@ -26,13 +26,14 @@ const statusColor: Record<StageStatus, string> = {
 };
 
 export function ResearchStageProgress({ stages, className = "" }: {
-  stages?: readonly { stageType: StageType; status: StageStatus }[];
+  stages?: readonly { stageType: string; status: string }[];
   className?: string;
 }) {
   return (
     <span role="list" aria-label="پیشرفت مراحل پژوهش" className={`inline-grid grid-cols-4 gap-1.5 ${className}`}>
       {stageOrder.map(({ type, label }) => {
-        const status = stages?.find((stage) => stage.stageType === type)?.status ?? "PENDING";
+        const rawStatus = stages?.find((stage) => stage.stageType === type)?.status;
+        const status = rawStatus && rawStatus in statusColor ? rawStatus as StageStatus : "PENDING";
         const description = `${label}: ${statusLabel[status]}`;
         return (
           <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${statusColor[status]}`}>
