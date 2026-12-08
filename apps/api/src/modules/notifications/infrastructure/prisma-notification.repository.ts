@@ -45,10 +45,14 @@ export class PrismaNotificationRepository implements NotificationRepositoryPort 
       where.isRead = false;
     }
 
+    if (filter.cursor && !await this.prisma.notification.findFirst({
+      where: { ...where, id: filter.cursor }, select: { id: true },
+    })) return [];
     const rows = await this.prisma.notification.findMany({
       where,
       take: filter.limit || 20,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(filter.cursor ? { cursor: { id: filter.cursor }, skip: 1 } : {}),
     });
 
     return rows.map((r) => this.mapToDomain(r));

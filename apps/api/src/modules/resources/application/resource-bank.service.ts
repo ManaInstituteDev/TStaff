@@ -3,6 +3,7 @@ import type { CreateApplicantDto, ResourceBankItem, ResourceBankQuery } from "@t
 import { RESOURCE_BANK_REPOSITORY, type BankResource, type ResourceBankRepositoryPort } from "./ports/resource-bank.repository.port.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
 import { ApplicantsService } from "../../applicants/application/applicants.service.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 
@@ -20,6 +21,7 @@ export class ResourceBankService {
     @Inject(FilesService) private readonly files: FilesService,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
   async list(actor: BankActor, query: ResourceBankQuery) {
     const page = await this.repository.list(await this.scope(actor), query);
@@ -62,6 +64,10 @@ export class ResourceBankService {
       const referral = await this.repository.refer(id, recipientId, actor.id, source, notes);
       if (referral.revokedAt) throw new ConflictException("ارجاع قبلی لغو شده است؛ ابتدا دامنه دسترسی را بررسی کنید");
       await this.audit?.recordEvent({ aggregateType: "ResourceReferral", aggregateId: referral.id, actorId: actor.id, action: "RESOURCE_REFERRED", payload: { resourceId: id, recipientId } });
+      if (!existing && actor.id !== recipientId) await this.notifications?.createNotification({
+        userId: recipientId, type: "RESOURCE_REFERRED", title: "ارجاع ویژهٔ منبع",
+        body: "یک منبع برای بررسی به بانک منابع شما ارجاع شد.", isCritical: true,
+      });
       return referral;
     });
   }

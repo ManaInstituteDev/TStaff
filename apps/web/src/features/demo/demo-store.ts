@@ -5,6 +5,7 @@ import {
   IRAN_PROVINCES,
   provinceNameFromId,
   type ApplicantStatus,
+  type NotificationDto,
   type ApplicantIntake,
   type PublishedLibraryDocumentDto,
   type ResearchChangeRequestDto,
@@ -16,6 +17,7 @@ import type { ApplicantItem, CurrentUser, ResearchCaseItem, ResourceItem } from 
 import { safeStorage } from "../../shared/storage.js";
 import {
   DEMO_APPLICANTS,
+  DEMO_SUPERVISOR_ID,
   DEMO_ARCHIVE_JOBS,
   DEMO_AUDIT_EVENTS,
   DEMO_CASE_RESOURCES,
@@ -87,6 +89,7 @@ export interface DemoState {
   readVersions: Record<string, string[]>;
   studyDocumentIdsByUser?: Record<string, string[]>;
   evaluations: StudyEvaluationStatus[];
+  notifications: NotificationDto[];
   applicants: DemoApplicant[];
   archivedDocumentIds: string[];
   researchCases: ResearchCaseItem[];
@@ -123,6 +126,12 @@ function initialState(): DemoState {
       "20000000-0000-4000-8000-000000000002": DEMO_DOCUMENT_SEEDS.map(({ versionId }) => versionId),
     },
     evaluations: structuredClone([DEMO_PENDING_EVALUATION, ...DEMO_SCIENTIFIC_EVALUATIONS]),
+    notifications: [{
+      id: "87000000-0000-4000-8000-000000000091",
+      userId: DEMO_SUPERVISOR_ID, type: "STUDY_EVALUATION_REQUESTED", title: "درخواست ارزیابی مطالعه",
+      body: "درخواست کارآموز در کارتابل ارزیابی آمادهٔ بررسی است.", isRead: false,
+      isCritical: false, createdAt: DEMO_PENDING_EVALUATION.createdAt,
+    }],
     applicants: DEMO_APPLICANTS.map(resetLegacyDemoAdmission),
     archivedDocumentIds: [],
     researchCases: DEMO_RESEARCH_CASES.map((c) => ({ ...c, stages: c.stages.map((s) => ({ ...s })), supervisors: c.supervisors?.map((s) => ({ ...s })) })),
@@ -220,6 +229,12 @@ export function updateDemoState<T>(update: (state: DemoState) => { state: DemoSt
   const next = update(readDemoState());
   safeStorage.setItem(STORE_KEY, JSON.stringify(next.state));
   return next.result;
+}
+
+export function addDemoNotification(state: DemoState, userId: string, type: string, title: string, body: string): DemoState {
+  return { ...state, notifications: [{
+    id: crypto.randomUUID(), userId, type, title, body, isRead: false, isCritical: false, createdAt: new Date().toISOString(),
+  }, ...state.notifications] };
 }
 
 export function requireDemoSession(state: DemoState): CurrentUser {
@@ -356,7 +371,10 @@ export function requestDemoStudyEvaluation(notes?: string): StudyEvaluationStatu
       createdAt: now,
       updatedAt: now,
     };
-    return { state: { ...state, evaluations: [...state.evaluations.filter((i) => i.userId !== user.id), evaluation] }, result: evaluation };
+    const next = { ...state, evaluations: [...state.evaluations.filter((i) => i.userId !== user.id), evaluation] };
+    const supervisor = assignedDemoSupervisor(state, user);
+    return { state: supervisor ? addDemoNotification(next, supervisor.id, "STUDY_EVALUATION_REQUESTED",
+      "درخواست ارزیابی مطالعه", "درخواست کارآموز در کارتابل ارزیابی آمادهٔ بررسی است.") : next, result: evaluation };
   });
 }
 
@@ -391,7 +409,9 @@ export function decideDemoEvaluation(evaluationId: string, decision: "APPROVED" 
     const users = decision === "APPROVED"
       ? state.users.map((u) => (u.id === existing.userId ? { ...u, role: "INTERN" as const, roles: ["INTERN" as const], stage: "INTERN" as const } : u))
       : state.users;
-    return { state: { ...state, users, evaluations: state.evaluations.map((i) => (i.id === evaluationId ? evaluation : i)) }, result: undefined };
+    const next = { ...state, users, evaluations: state.evaluations.map((i) => (i.id === evaluationId ? evaluation : i)) };
+    return { state: addDemoNotification(next, apprentice.id, "STUDY_EVALUATION_DECIDED", "نتیجهٔ ارزیابی مطالعه",
+      decision === "APPROVED" ? "ارتقای شما به کارورز تأیید شد." : "بازخورد ارزیابی را در منابع آموزشی ببینید."), result: undefined };
   });
 }
 

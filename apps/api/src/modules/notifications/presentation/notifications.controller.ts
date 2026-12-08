@@ -6,11 +6,9 @@ import {
   Param,
   Query,
   Body,
-  Headers,
   UseGuards,
   HttpCode,
   HttpStatus,
-  BadRequestException,
   Inject,
   Req,
 } from "@nestjs/common";
@@ -22,7 +20,7 @@ import {
 import { NotificationsService } from "../application/notifications.service.js";
 import {
   StageGuard,
-  RequireStage,
+  RequireRoles,
 } from "../../../platform/security/stage.guard.js";
 
 @ApiTags("Notifications (سیستم اعلان‌ها)")
@@ -49,15 +47,10 @@ export class NotificationsController {
     description: "فهرست اعلان‌ها با موفقیت بازگردانده شد",
   })
   async getUserNotifications(
-    @Headers("x-user-id") headerUserId: string | undefined,
-    @Query("userId") queryUserId: string | undefined,
     @Query() query: unknown,
-    @Req() request?: any,
+    @Req() request: { user: { id: string } },
   ) {
-    const userId = request?.user?.id || headerUserId || queryUserId;
-    if (!userId) {
-      throw new BadRequestException("شناسه کاربر الزامی است");
-    }
+    const userId = request.user.id;
     const filter = NotificationQuerySchema.parse(query);
     const notifications =
       await this.notificationsService.getUserNotifications(userId, filter);
@@ -68,19 +61,14 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "دریافت تعداد اعلان‌های خوانده‌نشده کاربر" })
   async getUnreadCount(
-    @Headers("x-user-id") headerUserId: string | undefined,
-    @Query("userId") queryUserId: string | undefined,
-    @Req() request?: any,
+    @Req() request: { user: { id: string } },
   ) {
-    const userId = request?.user?.id || headerUserId || queryUserId;
-    if (!userId) {
-      throw new BadRequestException("شناسه کاربر الزامی است");
-    }
+    const userId = request.user.id;
     return this.notificationsService.getUnreadCount(userId);
   }
 
   @Post()
-  @RequireStage("INTERN")
+  @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "ایجاد اعلان جدید (با قابلیت علامت‌گذاری رویداد حساس D-04)",
@@ -105,14 +93,9 @@ export class NotificationsController {
   })
   async markAsRead(
     @Param("id") id: string,
-    @Headers("x-user-id") headerUserId: string | undefined,
-    @Query("userId") queryUserId: string | undefined,
-    @Req() request?: any,
+    @Req() request: { user: { id: string } },
   ) {
-    const userId = request?.user?.id || headerUserId || queryUserId;
-    if (!userId) {
-      throw new BadRequestException("شناسه کاربر الزامی است");
-    }
+    const userId = request.user.id;
     const notification = await this.notificationsService.markAsRead(id, userId);
     return notification.toJSON();
   }

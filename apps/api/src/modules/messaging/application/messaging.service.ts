@@ -14,6 +14,9 @@ import { IdentityService } from "../../identity/application/identity.service.js"
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { AuditService } from "../../audit/application/audit.service.js";
+import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 import { FilesService } from "../../files/application/files.service.js";
 import { ProvincialMessagingPolicy } from "./provincial-messaging.policy.js";
 
@@ -36,6 +39,9 @@ export class MessagingService {
     @Optional() @Inject(ProvincialMessagingPolicy)
     private readonly provincialPolicy?: ProvincialMessagingPolicy,
     @Optional() @Inject(FilesService) private readonly files?: FilesService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
   /**
@@ -260,12 +266,21 @@ export class MessagingService {
       attachmentId: dto.attachmentId,
     });
 
-    await this.messagingRepo.saveMessage(message);
-
-    const touched = conversation.touch();
-    await this.messagingRepo.saveConversation(touched);
-
-    return message;
+    const save = async () => {
+      await this.messagingRepo.saveMessage(message);
+      await this.messagingRepo.saveConversation(conversation.touch());
+      const recipient = conversation.participantIds.find((id) => id !== senderId);
+      if (recipient) await this.notifications?.createNotification({
+        userId: recipient, type: "PRIVATE_MESSAGE", title: "پیام خصوصی جدید",
+        body: "در بخش گفت‌وگوها پیام تازه‌ای دارید.", isCritical: false,
+      });
+      await this.audit?.recordEvent({
+        aggregateType: "Conversation", aggregateId: conversationId, actorId: senderId,
+        action: "PRIVATE_MESSAGE_SENT", payload: { messageId: message.id },
+      });
+      return message;
+    };
+    return this.transactions ? this.transactions.run(save) : save();
   }
 
   async uploadAttachment(conversationId: string, userId: string, file: Parameters<FilesService["upload"]>[0]) {

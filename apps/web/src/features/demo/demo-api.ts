@@ -151,6 +151,24 @@ export async function requestDemo<T>(
   } else if (method === "POST" && path === "/auth/logout") {
     logoutDemo();
     result = {};
+  } else if (method === "GET" && (path === "/notifications" || path === "/notifications/unread-count")) {
+    const state = readDemoState();
+    const user = requireDemoSession(state);
+    const rows = state.notifications.filter(({ userId }) => userId === user.id);
+    const cursor = queryOf(endpoint).get("cursor");
+    const cursorIndex = cursor ? rows.findIndex(({ id }) => id === cursor) : -1;
+    const limit = Math.min(100, Math.max(1, Number(queryOf(endpoint).get("limit")) || 20));
+    result = path.endsWith("unread-count") ? { unreadCount: rows.filter(({ isRead }) => !isRead).length }
+      : cursor && cursorIndex < 0 ? [] : rows.slice(cursorIndex + 1, cursorIndex + 1 + limit);
+  } else if (method === "PATCH" && /^\/notifications\/[^/]+\/read$/.test(path)) {
+    const id = path.split("/")[2];
+    result = updateDemoState((state) => {
+      const user = requireDemoSession(state);
+      const item = state.notifications.find((row) => row.id === id && row.userId === user.id);
+      if (!item) throw new Error("اعلان در دسترس نیست.");
+      const read = { ...item, isRead: true };
+      return { state: { ...state, notifications: state.notifications.map((row) => row.id === id ? read : row) }, result: read };
+    });
   } else if (method === "GET" && path === "/documents") {
     result = getDemoPublishedDocuments();
   } else if (method === "GET" && path === "/users/study-documents") {

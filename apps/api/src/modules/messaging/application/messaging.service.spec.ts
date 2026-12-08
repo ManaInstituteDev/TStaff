@@ -121,6 +121,18 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
     expect(history[0]?.content).toBe("سلام، منبع اول بررسی شد.");
   });
 
+  it("notifies only the other participant without copying the message (FR-030, FR-060, AT-10, AT-32)", async () => {
+    const createNotification = vi.fn(async () => {});
+    service = new MessagingService(repo, undefined, undefined, undefined, undefined, undefined, undefined, { createNotification } as never);
+    const conversation = await service.createOrGetDirectConversation(userA, userB);
+    await expect(service.sendMessage(conversation.id, userC, { content: "outside" })).rejects.toThrow(MessageUnauthorizedError);
+    expect(createNotification).not.toHaveBeenCalled();
+    await service.sendMessage(conversation.id, userA, { content: "private-message-text" });
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: userB, type: "PRIVATE_MESSAGE", isCritical: false }));
+    expect(JSON.stringify(createNotification.mock.calls)).not.toContain("private-message-text");
+  });
+
   it("blocks non-participant user C from sending message or reading history", async () => {
     const conv = await service.createOrGetDirectConversation(userA, userB);
 

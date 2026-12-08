@@ -13,6 +13,7 @@ import {
   readDemoState,
   requireDemoSession,
   getDemoResearchCase,
+  addDemoNotification,
   updateDemoState,
 } from "./demo-store.js";
 import { canDemoUsersChat } from "./demo-provincial.js";
@@ -140,8 +141,12 @@ export function createDemoSupportTicket(subject: string, description: string) {
       userFullName: user.fullName,
       userPhone: user.phoneNumber,
     };
+    const next = state.users.filter((item) => item.role === "SUPPORT_DIRECTOR" && item.id !== user.id)
+      .reduce((current, manager) => addDemoNotification(current, manager.id, "SUPPORT_TICKET_CREATED",
+        "درخواست پشتیبانی جدید", "یک درخواست تازه در کارتابل پشتیبانی ثبت شد."),
+      { ...state, supportTickets: [ticket, ...state.supportTickets] });
     return {
-      state: { ...state, supportTickets: [ticket, ...state.supportTickets] },
+      state: next,
       result: ticket,
     };
   });
@@ -158,7 +163,10 @@ export function resolveDemoSupportTicket(
     const tickets = state.supportTickets.map((t) =>
       t.id === id ? { ...t, status, response, updatedAt: now } : t,
     );
-    return { state: { ...state, supportTickets: tickets }, result: {} };
+    const ticket = tickets.find((item) => item.id === id);
+    const next = { ...state, supportTickets: tickets };
+    return { state: ticket ? addDemoNotification(next, ticket.userId, "SUPPORT_TICKET_UPDATED",
+      "به‌روزرسانی درخواست پشتیبانی", "نتیجهٔ درخواست خود را در بخش پشتیبانی ببینید.") : next, result: {} };
   });
 }
 
@@ -314,11 +322,8 @@ export function sendDemoMessage(conversationId: string, content: string, attachm
       c.id === conversationId ? { ...c, updatedAt: now } : c,
     );
     return {
-      state: {
-        ...state,
-        conversations,
-        messages: [...state.messages, message],
-      },
+      state: addDemoNotification({ ...state, conversations, messages: [...state.messages, message] },
+        peer.id, "PRIVATE_MESSAGE", "پیام خصوصی جدید", "در بخش گفت‌وگوها پیام تازه‌ای دارید."),
       result: message,
     };
   });

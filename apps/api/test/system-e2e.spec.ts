@@ -960,8 +960,9 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
     // Critical notification
     const notifRes = await request(app.getHttpServer())
       .post("/notifications")
-      .set("x-user-id", mainSupervisorId)
+      .set("x-user-id", trackingDirectorId)
       .set("x-user-stage", "INTERN")
+      .set("x-user-role", "TRACKING_DIRECTOR")
       .send({
         userId: internUserId,
         type: "SUPERVISOR_NOTE",

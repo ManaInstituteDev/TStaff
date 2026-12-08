@@ -1,3 +1,4 @@
+import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useRef, useState } from "react";
 import { LogOut, Menu, PanelRightClose, PanelRightOpen, RotateCcw, Settings, UserRound, X } from "lucide-react";
@@ -109,22 +110,25 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
         >
           {sidebarCollapsed ? <PanelRightOpen size={18} aria-hidden="true" /> : <PanelRightClose size={18} aria-hidden="true" />}
         </button>
-        <button
-          type="button"
-          className="workspace-sidebar__profile"
-          aria-label="پروفایل من"
-          aria-haspopup="dialog"
-          onClick={openProfile}
-        >
-          <ProfileAvatar
-            src={currentUser.avatarUrl}
-            initials={roleInitials[currentUser.role]}
-            large
-          />
-          <span className="workspace-sidebar__identity">
-            <strong>{currentUser.fullName || "پروفایل من"}</strong>
-          </span>
-        </button>
+        <div className="workspace-sidebar__account">
+          <button
+            type="button"
+            className="workspace-sidebar__profile"
+            aria-label="پروفایل من"
+            aria-haspopup="dialog"
+            onClick={openProfile}
+          >
+            <ProfileAvatar
+              src={currentUser.avatarUrl}
+              initials={roleInitials[currentUser.role]}
+              large
+            />
+            <span className="workspace-sidebar__identity">
+              <strong>{currentUser.fullName || "پروفایل من"}</strong>
+            </span>
+          </button>
+          <NotificationBell key={currentUser.id} />
+        </div>
 
         <button
           type="button"

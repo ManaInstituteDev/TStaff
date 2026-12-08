@@ -1,3 +1,4 @@
+import { NOTIFICATION_REPOSITORY } from "../src/modules/notifications/application/notifications.service.js";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { Test } from "@nestjs/testing";
 import { HttpStatus, type INestApplication } from "@nestjs/common";
@@ -112,6 +113,8 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
     users.set(internId, mk(internId, "09120001006", "INTERN", "کارورز پژوهش"));
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(NOTIFICATION_REPOSITORY)
+      .useValue({ save: async () => {} })
       .overrideProvider(TRANSACTION_RUNNER)
       .useValue({ run: async <T>(op: () => Promise<T>) => op() })
       .overrideProvider(USER_REPOSITORY)

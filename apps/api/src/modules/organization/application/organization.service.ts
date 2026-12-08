@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Optional } from "@nestjs/common";
 import { ORGANIZATION_REPOSITORY, type OrganizationRepositoryPort } from "./ports/organization.repository.port.js";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 
@@ -9,6 +10,7 @@ export class OrganizationService {
     @Inject(ORGANIZATION_REPOSITORY) private readonly repository: OrganizationRepositoryPort,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
   ) {}
   provinces() { return this.repository.provinces(); }
   provinceIds(managerId: string) { return this.repository.provinceIds(managerId); }
@@ -21,6 +23,10 @@ export class OrganizationService {
     await this.atomic(async () => {
       await this.repository.assignProvincialManager!(userId, managerId, actorId);
       await this.audit?.recordEvent({ aggregateType: "User", aggregateId: userId, actorId, action: "PROVINCIAL_MANAGER_REASSIGNED", payload: { managerId } });
+      await this.notifications?.createNotification({
+        userId, type: "PROVINCIAL_MANAGER_REASSIGNED", title: "تغییر مدیر استانی",
+        body: "مدیر استانی جدید برای حساب شما ثبت شد.", isCritical: true,
+      });
     });
   }
   async assignInitialProvincialManager(userId: string, managerId: string, provinceId: string) {

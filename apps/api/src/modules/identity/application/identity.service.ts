@@ -386,11 +386,18 @@ export class IdentityService {
     if (!this.documentsService)
       throw new Error("DocumentsService is required for study evaluation");
     const studySnapshot = await this.documentsService.getStudySnapshot(userId, user.studyDocumentIds);
-    return this.userRepo.createStudyEvaluation(
-      userId,
-      notes,
-      studySnapshot.completedDocuments,
-    );
+    const create = async () => {
+      const evaluation = await this.userRepo.createStudyEvaluation(userId, notes, studySnapshot.completedDocuments);
+      if (this.notificationsService && this.assignmentsService) {
+        const supervisor = (await this.assignmentsService.getSupervisorsForUser(userId))?.find(({ revokedAt }) => !revokedAt);
+        if (supervisor) await this.notificationsService.createNotification({
+          userId: supervisor.supervisorId, type: "STUDY_EVALUATION_REQUESTED", title: "درخواست ارزیابی مطالعه",
+          body: "درخواست کارآموز در کارتابل ارزیابی آمادهٔ بررسی است.", isCritical: false,
+        });
+      }
+      return evaluation;
+    };
+    return this.transactions ? this.transactions.run(create) : create();
   }
 
   async getPendingStudyEvaluations(supervisorId: string, roles: string[] = []) {
@@ -436,23 +443,31 @@ export class IdentityService {
       ))
     ))
       throw new ForbiddenException("این کارآموز به شما منتسب نشده است");
-    const updatedRecord = await this.userRepo.decideStudyEvaluation(
-      evaluationId,
-      supervisorId,
-      decision,
-      feedback,
-    );
+    const save = async () => {
+      const updatedRecord = await this.userRepo.decideStudyEvaluation(
+        evaluationId,
+        supervisorId,
+        decision,
+        feedback,
+      );
 
-    // If approved, automatically promote the apprentice to INTERN!
-    if (decision === "APPROVED") {
-      const user = await this.userRepo.findById(updatedRecord.userId);
-      if (user && user.stage === "APPRENTICE") {
-        const promoted = user.promoteToIntern();
-        await this.userRepo.save(promoted);
+      // If approved, automatically promote the apprentice to INTERN!
+      if (decision === "APPROVED") {
+        const user = await this.userRepo.findById(updatedRecord.userId);
+        if (user && user.stage === "APPRENTICE") {
+          const promoted = user.promoteToIntern();
+          await this.userRepo.save(promoted);
+        }
       }
-    }
 
-    return updatedRecord;
+      await this.notificationsService?.createNotification({
+        userId: updatedRecord.userId, type: "STUDY_EVALUATION_DECIDED", title: "نتیجهٔ ارزیابی مطالعه",
+        body: decision === "APPROVED" ? "ارتقای شما به کارورز تأیید شد." : "بازخورد ارزیابی را در منابع آموزشی ببینید.",
+        isCritical: false,
+      });
+      return updatedRecord;
+    };
+    return this.transactions ? this.transactions.run(save) : save();
   }
 
   /**
@@ -463,7 +478,20 @@ export class IdentityService {
     subject: string,
     description: string,
   ) {
-    return this.userRepo.createSupportTicket(userId, subject, description);
+    const create = async () => {
+      const ticket = await this.userRepo.createSupportTicket(userId, subject, description);
+      if (this.notificationsService) {
+        const managers = (await this.getDirectoryUsers()).filter((user) =>
+          user.isActive && user.id !== userId && user.roles.includes("SUPPORT_DIRECTOR"),
+        );
+        await Promise.all(managers.map(({ id }) => this.notificationsService!.createNotification({
+          userId: id, type: "SUPPORT_TICKET_CREATED", title: "درخواست پشتیبانی جدید",
+          body: "یک درخواست تازه در کارتابل پشتیبانی ثبت شد.", isCritical: false,
+        })));
+      }
+      return ticket;
+    };
+    return this.transactions ? this.transactions.run(create) : create();
   }
 
   async getSupportTickets() {
@@ -475,6 +503,14 @@ export class IdentityService {
     response: string,
     status: "RESOLVED" | "CLOSED",
   ) {
-    return this.userRepo.resolveSupportTicket(ticketId, response, status);
+    const resolve = async () => {
+      const ticket = await this.userRepo.resolveSupportTicket(ticketId, response, status);
+      await this.notificationsService?.createNotification({
+        userId: ticket.userId, type: "SUPPORT_TICKET_UPDATED", title: "به‌روزرسانی درخواست پشتیبانی",
+        body: "نتیجهٔ درخواست خود را در بخش پشتیبانی ببینید.", isCritical: false,
+      });
+      return ticket;
+    };
+    return this.transactions ? this.transactions.run(resolve) : resolve();
   }
 }

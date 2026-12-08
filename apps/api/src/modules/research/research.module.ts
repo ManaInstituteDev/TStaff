@@ -9,6 +9,7 @@ import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { ResourcesModule } from "../resources/resources.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { OrganizationModule } from "../organization/organization.module.js";
+import { NotificationsModule } from "../notifications/notifications.module.js";
 import { AuditModule } from "../audit/audit.module.js";
 import { ChangeRequestsController } from "./presentation/change-requests.controller.js";
 import { SupervisorWorkspaceController } from "./presentation/supervisor-workspace.controller.js";
@@ -18,7 +19,7 @@ import { CHANGE_REQUEST_REPOSITORY } from "./application/ports/change-request.re
 import { PrismaChangeRequestRepository } from "./infrastructure/prisma-change-request.repository.js";
 
 @Module({
-  imports: [AssignmentsModule, IdentityModule, OrganizationModule, AuditModule, forwardRef(() => ResourcesModule)],
+  imports: [AssignmentsModule, IdentityModule, OrganizationModule, AuditModule, NotificationsModule, forwardRef(() => ResourcesModule)],
   controllers: [ResearchController, ChangeRequestsController, SupervisorWorkspaceController],
   providers: [
     ResearchService,

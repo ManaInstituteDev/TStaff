@@ -2,6 +2,8 @@ import { Injectable, Inject, Optional } from "@nestjs/common";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../../../platform/transactions/transaction-runner.js";
 import { FilesService } from "../../files/application/files.service.js";
 import { hasEffectiveRole, ScenarioStructuredContentSchema } from "@tstaff/contracts";
+import { NotificationsService } from "../../notifications/application/notifications.service.js";
+import { IdentityService } from "../../identity/application/identity.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 import type {
   ApproveScenarioExecutiveDto,
@@ -39,6 +41,8 @@ export class ScenariosService {
     @Optional() @Inject(TRANSACTION_RUNNER) private readonly transactions?: TransactionRunner,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
     @Optional() @Inject(FilesService) private readonly files?: FilesService,
+    @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    @Optional() @Inject(IdentityService) private readonly identity?: IdentityService,
   ) {}
 
   /**
@@ -205,7 +209,21 @@ export class ScenariosService {
       action: phase === "EXECUTIVE" ? "SCENARIO_EXECUTIVE_APPROVED" : "SCENARIO_REVIEWED",
       actorId: reviewerId, payload,
     });
+    const notifications = this.notifications;
+    if (phase === "SCIENTIFIC" && dto.decision === "APPROVED" && notifications && this.identity) {
+      const recipients = (await this.identity.getDirectoryUsers()).filter((user) =>
+        user.isActive && user.roles.includes("EXECUTIVE_DIRECTOR"));
+      await Promise.all(recipients.map(({ id }) => notifications.createNotification({
+        userId: id, type: "SCENARIO_EXECUTIVE_REVIEW_REQUESTED", title: "سناریو در انتظار تأیید اجرایی",
+        body: "یک سناریوی تازه در کارتابل انتشار سناریو آمادهٔ بررسی است.", isCritical: false,
+      })));
+    }
     if (phase === "EXECUTIVE") {
+      const ownerId = notifications ? (await this.researchService.getCase(scenario.researchCaseId)).researcherId : null;
+      if (ownerId && ownerId !== reviewerId) await notifications?.createNotification({
+        userId: ownerId, type: "SCENARIO_PUBLISHED_INTERNAL", title: "انتشار سناریو",
+        body: "سناریوی شما در بانک داخلی منتشر شد.", isCritical: false,
+      });
       await this.audit?.recordEvent({
         aggregateType: "ResearchCase", aggregateId: scenario.researchCaseId,
         action: "SCENARIO_PUBLISHED_INTERNAL", actorId: reviewerId, payload,

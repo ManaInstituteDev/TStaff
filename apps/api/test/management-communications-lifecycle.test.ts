@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import { INestApplication, HttpStatus } from "@nestjs/common";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
+import { TRANSACTION_RUNNER, type TransactionRunner } from "../src/platform/transactions/transaction-runner.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
 
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
@@ -334,6 +335,8 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
     })
       .overrideProvider(USER_REPOSITORY)
       .useValue(userRepo)
+      .overrideProvider(TRANSACTION_RUNNER)
+      .useValue({ run: (operation) => operation() } satisfies TransactionRunner)
       .overrideProvider(NOTIFICATION_REPOSITORY)
       .useValue(notifRepo)
       .overrideProvider(AUDIT_REPOSITORY)
@@ -468,9 +471,9 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
     // Step A: Create critical notification
     const criticalNotifRes = await request(app.getHttpServer())
       .post("/notifications")
-      .set("x-user-id", supervisorId)
+      .set("x-user-id", trackingDirectorId)
       .set("x-user-stage", "INTERN")
-      .set("x-user-role", "SCIENTIFIC_SUPERVISOR")
+      .set("x-user-role", "TRACKING_DIRECTOR")
       .send({
         userId: traineeId,
         type: "USER_SUSPENDED",
@@ -595,6 +598,20 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
       .set("x-user-id", strangerId);
 
     expect(strangerRes.status).toBe(HttpStatus.FORBIDDEN);
+
+    const inbox = await request(app.getHttpServer())
+      .get(`/notifications?userId=${traineeId}`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-id", supervisorId);
+    expect(inbox.status).toBe(HttpStatus.OK);
+    const notification = inbox.body.find((item: any) => item.type === "PRIVATE_MESSAGE");
+    expect(notification).toMatchObject({ userId: supervisorId, isCritical: false, isRead: false });
+    expect(notification.body).not.toContain(msgRes.body.content);
+    const unauthorizedRead = await request(app.getHttpServer())
+      .patch(`/notifications/${notification.id}/read?userId=${supervisorId}`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-id", strangerId);
+    expect(unauthorizedRead.status).toBe(HttpStatus.FORBIDDEN);
 
     const upload = (actor: string) => request(app.getHttpServer())
       .post(`/conversations/${convId}/attachments`)

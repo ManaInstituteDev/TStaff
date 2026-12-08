@@ -306,6 +306,25 @@ describe("Demo Mode Store & Contract Parity", () => {
     expect(scopedBank.items.length).toBeLessThanOrEqual(nationwideBank.items.length);
   });
 
+  it("shows a private message notification only to the recipient and clears its unread count (FR-060, AT-32)", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST", body: JSON.stringify({ personaId }),
+    });
+    await login("scientific-supervisor");
+    const [conversation] = await requestDemo<Array<{ id: string }>>("/conversations");
+    await requestDemo(`/conversations/${conversation!.id}/messages`, {
+      method: "POST", body: JSON.stringify({ content: "private notification test text" }),
+    });
+    expect(await requestDemo("/notifications")).not.toContainEqual(expect.objectContaining({ type: "PRIVATE_MESSAGE" }));
+    await login("intern-active");
+    const rows = await requestDemo<Array<{ id: string; type: string; body: string }>>("/notifications");
+    const notification = rows.find(({ type }) => type === "PRIVATE_MESSAGE")!;
+    expect(notification.body).not.toContain("private notification test text");
+    expect(await requestDemo("/notifications/unread-count")).toEqual({ unreadCount: 1 });
+    await requestDemo(`/notifications/${notification.id}/read`, { method: "PATCH" });
+    expect(await requestDemo("/notifications/unread-count")).toEqual({ unreadCount: 0 });
+  });
+
   it("handles support tickets, direct conversations, settings, archives, and health endpoints", async () => {
     await requestDemo("/demo/login", {
       method: "POST",
