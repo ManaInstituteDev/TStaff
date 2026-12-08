@@ -1,12 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PrismaService, type Prisma } from "@tstaff/database";
 import type { ResourceBankItem, ResourceBankQuery } from "@tstaff/contracts";
-import type { BankScope, ResourceBankRepositoryPort } from "../application/ports/resource-bank.repository.port.js";
+import type { BankResource, BankScope, ResourceBankRepositoryPort } from "../application/ports/resource-bank.repository.port.js";
 
 const selection = {
-  id: true, title: true, personAge: true, position: true, contactInfo: true,
+  id: true, title: true, personAge: true, position: true, specialty: true, contactInfo: true, description: true,
+  researchCaseId: true,
+  interview: { select: { reports: { orderBy: { version: "desc" }, take: 1, select: { storedObjectId: true } } } },
   provinceId: true, province: true, county: true, createdAt: true,
-  organization: { select: { name: true, educationLevel: true, organizationType: true } },
+  organization: { select: { name: true, educationLevel: true, organizationType: true, description: true } },
   referrals: { select: { id: true, recipientId: true, status: true, applicantId: true, createdAt: true, revokedAt: true } },
 } satisfies Prisma.ResourceSelect;
 type BankRow = Prisma.ResourceGetPayload<{ select: typeof selection }>;
@@ -17,7 +19,7 @@ export class PrismaResourceBankRepository implements ResourceBankRepositoryPort 
   async list(scope: BankScope, query: ResourceBankQuery) {
     const where: Prisma.ResourceWhereInput = { AND: [this.access(scope),
       ...(query.provinceId ? [{ provinceId: query.provinceId }] : []),
-      ...(query.q ? [{ OR: ["title", "contactInfo", "position"].map((field) => ({ [field]: { contains: query.q, mode: "insensitive" } })) }] : []),
+      ...(query.q ? [{ OR: ["title", "contactInfo", "position", "specialty"].map((field) => ({ [field]: { contains: query.q, mode: "insensitive" } })) }] : []),
     ] };
     const [rows, total] = await Promise.all([
       this.prisma.resource.findMany({ where, select: selection, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (query.page - 1) * query.limit, take: query.limit }),
@@ -70,8 +72,10 @@ export class PrismaResourceBankRepository implements ResourceBankRepositoryPort 
       { referrals: { some: { recipientId: scope.actorId, revokedAt: null } } },
     ] };
   }
-  private dto(row: BankRow, scope: BankScope): ResourceBankItem {
+  private dto(row: BankRow, scope: BankScope): BankResource {
     return {
+      researchCaseId: row.researchCaseId, reportFileId: row.interview?.reports[0]?.storedObjectId ?? null,
+      specialty: row.specialty, description: row.description,
       id: row.id, fullName: row.title, age: row.personAge, position: row.position, contactInfo: row.contactInfo,
       provinceId: row.provinceId, province: row.province, county: row.county, organization: row.organization,
       referrals: row.referrals.filter((referral) => !referral.revokedAt && (scope.nationwide || referral.recipientId === scope.actorId)).map(({ id, recipientId, status, applicantId, createdAt }) => ({ id, recipientId, status, applicantId, createdAt: createdAt.toISOString() })),

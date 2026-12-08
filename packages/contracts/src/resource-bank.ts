@@ -9,9 +9,10 @@ export const ResourceBankQuerySchema = z.object({
 export type ResourceBankQuery = z.infer<typeof ResourceBankQuerySchema>;
 export const ResourceBankItemSchema = z.object({
   id: z.string(), fullName: z.string(), age: z.number().int().positive().nullable(),
-  position: z.string().nullable(), contactInfo: z.string().nullable(),
+  position: z.string().nullable(), specialty: z.string().nullable().optional(), description: z.string().nullable().optional(),
+  canDownloadReport: z.boolean().optional(), contactInfo: z.string().nullable(),
   provinceId: z.string().nullable(), province: z.string().nullable(), county: z.string().nullable(),
-  organization: z.object({ name: z.string(), educationLevel: z.string().nullable(), organizationType: z.string().nullable() }).nullable(),
+  organization: z.object({ name: z.string(), educationLevel: z.string().nullable(), organizationType: z.string().nullable(), description: z.string().nullable().optional() }).nullable(),
   referrals: z.array(z.object({ id: z.string(), recipientId: z.string(), status: z.string(), applicantId: z.string().nullable(), createdAt: z.string() })),
   createdAt: z.string(),
 });

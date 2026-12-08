@@ -14,6 +14,7 @@ import { IdentityService } from "../../identity/application/identity.service.js"
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 import { ResearchService } from "../../research/application/research.service.js";
 import { OrganizationService } from "../../organization/application/organization.service.js";
+import { FilesService } from "../../files/application/files.service.js";
 import { ProvincialMessagingPolicy } from "./provincial-messaging.policy.js";
 
 export const MESSAGING_REPOSITORY = Symbol("MESSAGING_REPOSITORY");
@@ -34,6 +35,7 @@ export class MessagingService {
     private readonly organization?: OrganizationService,
     @Optional() @Inject(ProvincialMessagingPolicy)
     private readonly provincialPolicy?: ProvincialMessagingPolicy,
+    @Optional() @Inject(FilesService) private readonly files?: FilesService,
   ) {}
 
   /**
@@ -246,6 +248,11 @@ export class MessagingService {
       throw new MessageUnauthorizedError();
     }
 
+    if (dto.attachmentId) {
+      if (!this.files) throw new MessageUnauthorizedError();
+      await this.files.assertReadyForUse(dto.attachmentId, senderId, "message");
+    }
+
     const message = Message.create({
       conversationId,
       senderId,
@@ -259,6 +266,21 @@ export class MessagingService {
     await this.messagingRepo.saveConversation(touched);
 
     return message;
+  }
+
+  async uploadAttachment(conversationId: string, userId: string, file: Parameters<FilesService["upload"]>[0]) {
+    await this.getConversationById(conversationId, userId);
+    if (!this.files) throw new MessageUnauthorizedError();
+    return this.files.upload(file, userId, "message");
+  }
+
+  async getAttachment(conversationId: string, messageId: string, userId: string) {
+    await this.getConversationById(conversationId, userId);
+    const message = await this.messagingRepo.findMessageById(messageId);
+    if (!this.files || !message?.attachmentId || message.conversationId !== conversationId) {
+      throw new MessageUnauthorizedError();
+    }
+    return this.files.getReadyFileForLibrary(message.attachmentId);
   }
 
   async getConversationMessages(

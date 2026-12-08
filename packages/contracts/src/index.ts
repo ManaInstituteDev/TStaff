@@ -452,6 +452,8 @@ export type AssignScientificSupervisorToUserDto = z.infer<
   typeof AssignScientificSupervisorToUserDtoSchema
 >;
 
+export const RESOURCE_PERSON_POSITIONS = ["معلم", "معاون پرورشی", "معاون آموزشی", "معاون (سایر)", "مدیر", "مشاور", "مربی"] as const;
+
 export const CreateResourceDtoSchema = z
   .object({
     type: ResourceTypeSchema,
@@ -469,6 +471,7 @@ export const CreateResourceDtoSchema = z
       .optional(),
     personAge: IntegerAgeSchema.optional(),
     position: z.string().min(2).max(255).optional(),
+    specialty: z.string().trim().max(255).optional(),
     provinceId: z.string().uuid("شناسه استان نامعتبر است").optional(),
     province: z.string().max(120).optional(),
     county: z.string().max(120).optional(),
@@ -501,6 +504,7 @@ export const UpdateResourceDtoSchema = z
     contactInfo: z.string().max(255).optional(),
     personAge: IntegerAgeSchema.optional(),
     position: z.string().min(2).max(255).optional(),
+    specialty: z.string().trim().max(255).optional(),
     provinceId: z.string().uuid("شناسه استان نامعتبر است").optional(),
     province: z.string().max(120).optional(),
     county: z.string().max(120).optional(),
@@ -819,10 +823,10 @@ export type CreateConversationDto = z.input<typeof CreateConversationDtoSchema>;
 export const SendMessageDtoSchema = z.object({
   content: z
     .string()
-    .min(1, "متن پیام الزامی است")
+    .trim()
     .max(5000, "متن پیام حداکثر ۵۰۰۰ کاراکتر است"),
   attachmentId: z.string().uuid("شناسه پیوست نامعتبر است").optional(),
-});
+}).refine(({ content, attachmentId }) => !!content || !!attachmentId, "متن پیام یا پیوست الزامی است");
 export type SendMessageDto = z.infer<typeof SendMessageDtoSchema>;
 
 export const MessageDtoSchema = z.object({

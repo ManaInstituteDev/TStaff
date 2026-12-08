@@ -1,6 +1,8 @@
+import { DEMO_CASE_RESOURCES } from "./demo-seed.js";
 import { demoScenarioRequest, getDemoScenarioAttachment } from "./demo-scenarios.js";
 import { getDemoTrackingWorklist } from "./demo-tracking-worklist.js";
-import { AccountProfileDetailsSchema } from "@tstaff/contracts";
+import { assertDemoChatAttachment, downloadDemoChatAttachment } from "./demo-chat-attachments.js";
+import { AccountProfileDetailsSchema, SendMessageDtoSchema } from "@tstaff/contracts";
 import { demoSources } from "./demo-sources.js";
 import { ApplicantIntakeSchema, ProfileAvatarDtoSchema, ReviewApplicantDecisionDtoSchema } from "@tstaff/contracts";
 import { getDemoProvincialCoverage, getDemoProvincialPeople, getDemoProvincialPerson, getDemoProvincialRequests } from "./demo-provincial.js";
@@ -352,10 +354,9 @@ export async function requestDemo<T>(
     } else if (method === "GET" && convMessagesMatch) {
       result = getDemoConversationMessages(convMessagesMatch[1]!);
     } else if (method === "POST" && convMessagesMatch) {
-      result = sendDemoMessage(
-        convMessagesMatch[1]!,
-        String(body.content ?? ""),
-      );
+      const { content, attachmentId } = SendMessageDtoSchema.parse(body);
+      if (attachmentId) await assertDemoChatAttachment(convMessagesMatch[1]!, attachmentId);
+      result = sendDemoMessage(convMessagesMatch[1]!, content, attachmentId);
     } else if (method === "POST" && readMatch) {
       markDemoDocumentRead(readMatch[1]!, readMatch[2]!);
       result = {};
@@ -421,15 +422,28 @@ export async function downloadDemo(
   const path = pathname(endpoint);
   const sample = path.match(/^\/stages\/([^/]+)\/submissions\/([^/]+)\/sample-download$/);
   const scenario = path.match(/^\/scenarios\/([^/]+)\/file$/);
+  const bankReport = path.match(/^\/resource-bank\/([^/]+)\/report$/);
   const sourceFile = path.match(/^\/files\/([^/]+)\/download$/);
+  if (bankReport) {
+    const item = getDemoResourceBankItem(bankReport[1]!);
+    const resource = (readDemoState().sourceResources ?? DEMO_CASE_RESOURCES).find(({ id }) => id === item.id);
+    const fileId = resource?.interview?.latestReport?.storedObjectId;
+    if (!item.canDownloadReport || !fileId) throw new Error("دریافت گزارش در محدوده دسترسی نیست.");
+    return downloadDemo(`/files/${fileId}/download`, filename);
+  }
+  const chatAttachment = path.match(/^\/conversations\/([^/]+)\/messages\/([^/]+)\/attachment$/);
   let file: Blob;
-  if (scenario) {
+  if (chatAttachment) {
+    const attachment = await downloadDemoChatAttachment(chatAttachment[1]!, chatAttachment[2]!);
+    file = attachment.file;
+    filename = attachment.name;
+  } else if (scenario) {
     const version = new URLSearchParams(endpoint.split("?")[1]).get("version");
     file = await getDemoScenarioAttachment(scenario[1]!, version === null ? undefined : Number(version));
   } else if (sourceFile) {
     const state = readDemoState();
     const id = sourceFile[1];
-    const resource = state.sourceResources?.find((item) =>
+    const resource = (state.sourceResources ?? DEMO_CASE_RESOURCES).find((item) =>
       item.interview?.latestReport?.storedObjectId === id ||
       state.sourceReportHistory?.[item.id]?.some((report) => report.storedObjectId === id));
     const stageAttachment = Object.entries(state.stageReports ?? []).flatMap(([stageId, reports]) =>
@@ -441,7 +455,10 @@ export async function downloadDemo(
     let response: Response | undefined;
     if (resource) {
       getDemoResearchCase(resource.researchCaseId);
-      response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
+      const sampleReport = DEMO_CASE_RESOURCES.find(({ id: resourceId }) => resourceId === resource.id)?.interview?.latestReport;
+      response = sampleReport?.storedObjectId === id
+        ? await fetch("/demo-documents/sample-interview-report.pdf")
+        : await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
     } else if (stageAttachment || scenarioCase) {
       const caseId = scenarioCase?.researchCaseId ?? state.researchCases.find((item) =>
         item.stages.some(({ id: stageId }) => stageId === stageAttachment?.stageId))?.id;
@@ -473,7 +490,7 @@ export async function downloadDemo(
   const objectUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = objectUrl;
-  link.download = filename;
+  link.download = file.type === "application/pdf" && !filename.toLowerCase().endsWith(".pdf") ? filename + ".pdf" : filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

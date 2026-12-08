@@ -45,6 +45,10 @@ class InMemoryMessagingRepository implements MessagingRepositoryPort {
     );
   }
 
+  async findMessageById(id: string): Promise<Message | null> {
+    return this.messages.get(id) ?? null;
+  }
+
   async saveMessage(message: Message): Promise<void> {
     this.messages.set(message.id, message);
   }
@@ -127,6 +131,21 @@ describe("MessagingService & 1:1 Direct Chat Constraints (FR-024, FR-030, AT-10,
     await expect(
       service.getConversationMessages(conv.id, userC),
     ).rejects.toThrow(MessageUnauthorizedError);
+  });
+
+  it("restricts a message attachment to its participants and validates the sender's file (FR-030, AT-10)", async () => {
+    const files = {
+      assertReadyForUse: vi.fn(async () => {}),
+      getReadyFileForLibrary: vi.fn(async () => ({ name: "test.png" })),
+    };
+    service = new MessagingService(repo, undefined, undefined, undefined, undefined, undefined, files as never);
+    const conversation = await service.createOrGetDirectConversation(userA, userB);
+    const attachmentId = crypto.randomUUID();
+    const message = await service.sendMessage(conversation.id, userA, { content: "", attachmentId });
+    expect(files.assertReadyForUse).toHaveBeenCalledWith(attachmentId, userA, "message");
+    await expect(service.getAttachment(conversation.id, message.id, userC)).rejects.toThrow(MessageUnauthorizedError);
+    expect(files.getReadyFileForLibrary).not.toHaveBeenCalled();
+    await expect(service.getAttachment(conversation.id, message.id, userB)).resolves.toMatchObject({ name: "test.png" });
   });
 
   it("only permits the registering provincial director and approved members or tracking/support staff (AT-10)", async () => {

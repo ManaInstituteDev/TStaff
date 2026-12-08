@@ -1,3 +1,4 @@
+import { acceptsMime, fileType, type FilePurpose } from "./file-types.js";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { basename, extname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -25,11 +26,6 @@ import {
 } from "./ports/files.ports.js";
 
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
-const FILE_TYPES = new Map([
-  [".pdf", { mime: "application/pdf", signature: Buffer.from("%PDF-") }],
-  [".docx", { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", signature: Buffer.from([0x50, 0x4b, 0x03, 0x04]) }],
-]);
-
 @Injectable()
 export class FilesService {
   private readonly logger = new Logger(FilesService.name);
@@ -45,14 +41,16 @@ export class FilesService {
     return Number.isSafeInteger(configured) && configured > 0 ? configured : DEFAULT_MAX_BYTES;
   }
 
-  async upload(file: { originalname: string; mimetype: string; size: number; buffer: Buffer }, uploadedById: string) {
+  async upload(file: { originalname: string; mimetype: string; size: number; buffer: Buffer }, uploadedById: string, purpose: FilePurpose = "document") {
     if (!file?.buffer || !file.size) throw new InvalidFileError("فایل خالی است");
     if (file.size !== file.buffer.length) throw new InvalidFileError("اندازه فایل با محتوای آن سازگار نیست");
     if (file.size > this.maxBytes) throw new FileTooLargeError(this.maxBytes);
     const extension = extname(file.originalname).toLowerCase();
-    const type = FILE_TYPES.get(extension);
-    if (!type || type.mime !== file.mimetype) throw new InvalidFileError("فقط فایل PDF یا DOCX پذیرفته می‌شود");
-    if (!file.buffer.subarray(0, type.signature.length).equals(type.signature)) {
+    const type = fileType(extension, purpose);
+    if (!type || (type.mime !== file.mimetype && !type.aliases?.includes(file.mimetype))) {
+      throw new InvalidFileError(purpose === "message" ? "نوع فایل پیوست مجاز نیست" : "فقط فایل PDF یا DOCX پذیرفته می‌شود");
+    }
+    if (!type.matches(file.buffer)) {
       throw new InvalidFileError("محتوای فایل با پسوند آن سازگار نیست");
     }
 
@@ -116,8 +114,9 @@ export class FilesService {
     return { id, originalName: stored.originalName, size: Number(stored.fileSizeBytes), scanStatus };
   }
 
-  async assertReadyForUse(id: string, userId: string): Promise<void> {
+  async assertReadyForUse(id: string, userId: string, purpose: FilePurpose = "document"): Promise<void> {
     const stored = await this.getStoredObject(id);
+    if (!acceptsMime(stored.mimeType, purpose)) throw new InvalidFileError("نوع فایل پیوست مجاز نیست");
     if (stored.uploadedById !== userId) throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند آن را به گزارش پیوست کند");
     if (stored.scanStatus !== "AVAILABLE" || !stored.isVirusScanned) {
       throw new FileNotReadyError("فایل تا پایان اسکن امنیتی قابل استفاده نیست");

@@ -1,3 +1,4 @@
+import { sendPrivateFile } from "../../../platform/http/private-file-response.js";
 import {
   Controller, Get, Inject, Param, Post, Req, Res, UploadedFile, UseGuards,
   UseInterceptors,
@@ -31,14 +32,6 @@ export class FilesController {
   async download(@Param("id") id: string, @Req() request: any, @Res() response: Response) {
     const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
     const file = await this.files.getDownload(id, request.user.id, roles);
-    response.setHeader("Cache-Control", "private, no-store");
-    response.setHeader("X-Content-Type-Options", "nosniff");
-    response.setHeader("Content-Type", file.mimeType);
-    response.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
-    file.stream.on("error", () => {
-      if (!response.headersSent) response.status(404).end();
-      else response.destroy();
-    });
-    file.stream.pipe(response);
+    sendPrivateFile(response, file);
   }
 }

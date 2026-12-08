@@ -49,6 +49,7 @@ export class ResourcesService {
       contactInfo: dto.contactInfo ?? null,
       personAge: dto.personAge ?? null,
       position: dto.position ?? null,
+      specialty: dto.specialty ?? null,
       provinceId: resolvedProvinceId,
       province: resolvedProvince,
       county: dto.county ?? null,

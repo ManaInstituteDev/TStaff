@@ -515,7 +515,7 @@ export const DEMO_CASE_RESOURCES: ResourceItem[] = [
       id: sampleId("85", slot), resourceId: sampleId("84", slot),
       intervieweeName: "آموزگار نمونه", intervieweeAge: 38,
       conductedAt: "2026-11-08T09:00:00.000Z", hasReport: true, reportsCount: 1,
-      latestReport: { id: sampleId("86", slot), title: "گزارش مصاحبهٔ آزمایشی", version: 1 },
+      latestReport: { id: sampleId("86", slot), title: "گزارش مصاحبهٔ آزمایشی", version: 1, storedObjectId: sampleId("86", slot) },
     },
   })),
   {

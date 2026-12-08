@@ -108,6 +108,7 @@ export interface ResourceItem {
   contactInfo?: string | null;
   personAge?: number | null;
   position?: string | null;
+  specialty?: string | null;
   provinceId?: string | null;
   province?: string | null;
   county?: string | null;

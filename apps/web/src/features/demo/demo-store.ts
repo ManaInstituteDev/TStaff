@@ -170,7 +170,13 @@ export function readDemoState(): DemoState {
         : seed.applicants,
       evaluations: Array.isArray(parsed.evaluations) ? addMissing(parsed.evaluations, DEMO_SCIENTIFIC_EVALUATIONS) : seed.evaluations,
       sourceResources: parsed.sourceResources
-        ? addMissing(parsed.sourceResources, DEMO_CASE_RESOURCES.filter(({ researchCaseId }) => DEMO_SCIENTIFIC_CASES.some(({ id }) => id === researchCaseId)))
+        ? addMissing(parsed.sourceResources.map((resource) => {
+          const report = resource.interview?.latestReport;
+          const seedReport = DEMO_CASE_RESOURCES.find(({ id }) => id === resource.id)?.interview?.latestReport;
+          return resource.interview?.hasReport && report && report.id === seedReport?.id && !report.storedObjectId && seedReport.storedObjectId
+            ? { ...resource, interview: { ...resource.interview, latestReport: { ...report, storedObjectId: seedReport.storedObjectId } } }
+            : resource;
+        }), DEMO_CASE_RESOURCES.filter(({ researchCaseId }) => DEMO_SCIENTIFIC_CASES.some(({ id }) => id === researchCaseId)))
         : undefined,
       researchCases: Array.isArray(parsed.researchCases) ? [
         ...parsed.researchCases.map((item) => ({

@@ -76,11 +76,13 @@ describe("ResourcesService & Strict 1:1 Interview Rule (D-07, AT-30)", () => {
     } as any);
   });
 
-  it("creates resources and records an interview for a resource", async () => {
+  it("records specialty separately from the position and keeps it through interview creation (FR-013, AT-04)", async () => {
     const resource = await service.createResource("case-1", {
       type: "INDIVIDUAL",
       title: "دکتر صابری",
       contactInfo: "09121113355",
+      position: "معلم",
+      specialty: "معلم ریاضی",
     });
 
     const interview = await service.createInterview(resource.id, {
@@ -96,6 +98,11 @@ describe("ResourcesService & Strict 1:1 Interview Rule (D-07, AT-30)", () => {
       resource.id,
     );
     expect(fetchedInterview?.id).toBe(interview.id);
+    expect((await service.getResourceById(resource.id)).toJSON()).toMatchObject({
+      position: "معلم", specialty: "معلم ریاضی",
+    });
+    const updated = await service.updateResource(resource.id, { specialty: "آموزش جبر" });
+    expect(updated.toJSON()).toMatchObject({ position: "معلم", specialty: "آموزش جبر" });
   });
 
   it("strictly blocks creating a second interview for the same resource (D-07, AT-30)", async () => {

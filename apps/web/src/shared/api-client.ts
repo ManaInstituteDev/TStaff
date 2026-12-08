@@ -107,6 +107,11 @@ class ApiClient {
     const response = await fetch(url, { headers, credentials: "include" });
     if (!response.ok) throw new Error("دریافت فایل مجاز نیست یا فایل در دسترس نیست");
     const file = await response.blob();
+    const encodedName = response.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    if (!filename && encodedName) {
+      try { filename = decodeURIComponent(encodedName); } catch { /* Use the default name below. */ }
+    }
+    filename ||= "پیوست";
     const extensions: Record<string, string> = {
       "application/pdf": ".pdf",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",

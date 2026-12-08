@@ -92,6 +92,11 @@ export class PrismaMessagingRepository implements MessagingRepositoryPort {
     return rows.map((r) => this.mapConversationToDomain(r));
   }
 
+  async findMessageById(id: string): Promise<Message | null> {
+    const row = await this.prisma.message.findUnique({ where: { id } });
+    return row ? Message.reconstitute(row) : null;
+  }
+
   async saveMessage(message: Message): Promise<void> {
     await this.prisma.message.upsert({
       where: { id: message.id },

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, MessageSquare, Send, Shield, User } from "lucide-react";
+import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, Shield, User, X } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
@@ -8,8 +8,14 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { getRoleLabel } from "../../app/navigation.js";
+import { isDemoMode } from "../demo/demo-mode.js";
+import { uploadDemoChatAttachment } from "../demo/demo-chat-attachments.js";
 import { useAuth } from "../auth/AuthContext.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+
+const attachmentExtensions = ".pdf,.docx,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.wav,.ogg";
+type UploadedAttachment = { id: string; scanStatus: "AVAILABLE" | "QUARANTINED" | "REJECTED" };
+type AttachmentDraft = { file: File; upload?: UploadedAttachment };
 
 export interface DirectChatViewProps {
   onNotify: (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
@@ -45,6 +51,8 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const [threadError, setThreadError] = useState<string | null>(null);
   const [inputMessage, setInputMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [attachment, setAttachment] = useState<AttachmentDraft | null>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const [startingWithId, setStartingWithId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const currentThread = useRef(conversationId);
@@ -103,6 +111,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   useEffect(() => {
     setMessages([]);
     setInputMessage("");
+    setAttachment(null);
     setThreadError(null);
     if (conversationId) {
       void loadMessages(conversationId);
@@ -165,16 +174,34 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
 
   const handleSendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!conversationId || sending || threadError || !inputMessage.trim()) return;
+    if (!conversationId || sending || threadError || (!inputMessage.trim() && !attachment)) return;
     setSending(true);
     try {
+      let attachmentId: string | undefined;
+      if (attachment) {
+        const path = `/conversations/${encodeURIComponent(conversationId)}/attachments`;
+        const uploaded = attachment.upload?.scanStatus === "AVAILABLE" ? attachment.upload
+          : attachment.upload?.scanStatus === "QUARANTINED"
+            ? await apiClient.post<UploadedAttachment>(`/files/${attachment.upload.id}/rescan`)
+            : isDemoMode()
+              ? await uploadDemoChatAttachment(conversationId, attachment.file)
+              : await apiClient.upload<UploadedAttachment>(path, attachment.file);
+        if (conversationId === currentThread.current) setAttachment({ ...attachment, upload: uploaded });
+        if (uploaded.scanStatus !== "AVAILABLE") {
+          onNotify("warning", uploaded.scanStatus === "REJECTED" ? "فایل رد شد" : "فایل منتظر اسکن امنیتی است");
+          return;
+        }
+        attachmentId = uploaded.id;
+      }
       const sent = await apiClient.post<MessageDto>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
         content: inputMessage.trim(),
+        ...(attachmentId ? { attachmentId } : {}),
       });
       if (conversationId === currentThread.current) {
         ++messagesRequest.current;
         setMessages((prev) => prev.some(({ id }) => id === sent.id) ? prev : [...prev, sent]);
         setInputMessage("");
+        setAttachment(null);
       }
       void loadInbox(true);
     } catch (error) {
@@ -241,7 +268,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                         )}
                       </div>
                       {conv.lastMessage ? (
-                        <p className="mt-1.5 truncate text-xs text-[#496479]">{conv.lastMessage.content}</p>
+                        <p className="mt-1.5 truncate text-xs text-[#496479]">{conv.lastMessage.content || "پیوست"}</p>
                       ) : (
                         <p className="mt-1.5 text-xs text-[#536E84]">بدون پیام ثبت‌شده</p>
                       )}
@@ -326,7 +353,15 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                               : "rounded-bl-none border border-[#087674]/20 bg-[#EAF3FA]/70 text-[#162F48]"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                          {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
+                          {msg.attachmentId && (
+                            <button type="button" className="inline-flex items-center gap-1 py-2 font-semibold underline"
+                              onClick={() => void apiClient.download(
+                                `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(msg.id)}/attachment`, "",
+                              ).catch(() => onNotify("error", "دریافت پیوست انجام نشد"))}>
+                              <Paperclip className="h-4 w-4" aria-hidden="true" /> دریافت پیوست
+                            </button>
+                          )}
                           <div
                             className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                               isMe ? "text-[#EAF3FA]/80" : "text-[#496479]"
@@ -348,24 +383,45 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                 <div ref={messagesEndRef} />
               </div>
 
-              <form onSubmit={(e) => void handleSendMessage(e)} className="flex gap-2 border-t border-[#087674]/15 bg-[#EAF3FA]/40 p-3">
-                <input
-                  aria-label="متن پیام"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder="پیام خود را بنویسید..."
-                  className="flex-1 rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  loading={sending}
-                  disabled={!inputMessage.trim() || sending}
-                  icon={<Send className="h-4 w-4 -scale-x-100" />}
-                >
-                  ارسال
-                </Button>
+              <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2 border-t border-[#087674]/15 bg-[#EAF3FA]/40 p-3">
+                {attachment && (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 break-all" dir="auto">{attachment.file.name}</span>
+                    <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={() => setAttachment(null)}
+                      icon={<X className="h-4 w-4" aria-hidden="true" />}>حذف پیوست</Button>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <input ref={attachmentInput} type="file" accept={attachmentExtensions} hidden
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) setAttachment({ file });
+                      event.target.value = "";
+                    }} />
+                  <button type="button" aria-label="افزودن پیوست" disabled={sending || !!threadError}
+                    className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-[#087674]/20 text-[#087674]"
+                    onClick={() => attachmentInput.current?.click()}>
+                    <Paperclip className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    aria-label="متن پیام"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    placeholder="پیام خود را بنویسید..."
+                    disabled={sending}
+                    className="min-w-0 flex-1 rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    loading={sending}
+                    disabled={(!inputMessage.trim() && !attachment) || sending || !!threadError}
+                    icon={<Send className="h-4 w-4 -scale-x-100" />}
+                  >
+                    ارسال
+                  </Button>
+                </div>
               </form>
             </Card>
           )}

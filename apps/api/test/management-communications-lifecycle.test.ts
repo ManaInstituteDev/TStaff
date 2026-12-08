@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+import { FilesService } from "../src/modules/files/application/files.service.js";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import { INestApplication, HttpStatus } from "@nestjs/common";
@@ -131,6 +133,10 @@ class MockMessagingRepository {
       c.hasParticipant(userId),
     );
   }
+  async findMessageById(id: string) {
+    return this.msgs.get(id) ?? null;
+  }
+
   async saveMessage(m: Message) {
     this.msgs.set(m.id, m);
   }
@@ -332,6 +338,14 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
       .useValue(notifRepo)
       .overrideProvider(AUDIT_REPOSITORY)
       .useValue(auditRepo)
+      .overrideProvider(FilesService)
+      .useValue({
+        upload: async () => ({ id: "87000000-0000-4000-8000-000000000001", scanStatus: "AVAILABLE" }),
+        assertReadyForUse: async () => {},
+        getReadyFileForLibrary: async () => ({
+          stream: Readable.from([Buffer.from("%PDF-test")]), name: "test.pdf", mimeType: "application/pdf",
+        }),
+      })
       .overrideProvider(MESSAGING_REPOSITORY)
       .useValue(msgRepo)
       .overrideProvider(ARCHIVE_JOB_REPOSITORY)
@@ -581,6 +595,36 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
       .set("x-user-id", strangerId);
 
     expect(strangerRes.status).toBe(HttpStatus.FORBIDDEN);
+
+    const upload = (actor: string) => request(app.getHttpServer())
+      .post(`/conversations/${convId}/attachments`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "INTERN")
+      .set("x-user-id", actor)
+      .attach("file", Buffer.from("%PDF-test"), { filename: "test.pdf", contentType: "application/pdf" });
+    expect((await upload(strangerId)).status).toBe(HttpStatus.FORBIDDEN);
+    const uploaded = await upload(traineeId);
+    expect(uploaded.status).toBe(HttpStatus.CREATED);
+
+    const attachmentMessage = await request(app.getHttpServer())
+      .post(`/conversations/${convId}/messages`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", "INTERN")
+      .set("x-user-id", traineeId)
+      .send({ content: "", attachmentId: uploaded.body.id });
+    expect(attachmentMessage.status).toBe(HttpStatus.CREATED);
+    expect(attachmentMessage.body.attachmentId).toBe(uploaded.body.id);
+
+    const download = (actor: string, role: string) => request(app.getHttpServer())
+      .get(`/conversations/${convId}/messages/${attachmentMessage.body.id}/attachment`)
+      .set("x-user-stage", "INTERN")
+      .set("x-user-role", role)
+      .set("x-user-id", actor);
+    const downloaded = await download(supervisorId, "SCIENTIFIC_SUPERVISOR");
+    expect(downloaded.status).toBe(HttpStatus.OK);
+    expect(downloaded.headers["content-disposition"]).toContain("test.pdf");
+    expect(downloaded.body).toEqual(Buffer.from("%PDF-test"));
+    expect((await download(strangerId, "INTERN")).status).toBe(HttpStatus.FORBIDDEN);
   });
 
   it("4. Persistent Archival Snapshot without physical deletion (FR-025, FR-039, AT-14, AT-27, BR-19)", async () => {

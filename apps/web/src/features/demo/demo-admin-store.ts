@@ -5,12 +5,14 @@ import {
 } from "@tstaff/contracts";
 import {
   DEMO_AUDIT_EVENTS,
+  DEMO_CASE_RESOURCES,
   DEMO_CONTACTS,
   DEMO_DIRECTORY_USERS,
 } from "./demo-seed.js";
 import {
   readDemoState,
   requireDemoSession,
+  getDemoResearchCase,
   updateDemoState,
 } from "./demo-store.js";
 import { canDemoUsersChat } from "./demo-provincial.js";
@@ -30,7 +32,23 @@ export function getDemoResourceBankPage(
     .filter((s) => s.managerId === user.id && !s.revokedAt)
     .map((s) => s.provinceId);
   const needle = (q ?? "").trim().toLowerCase();
-  const visible = state.resourceBank.filter((item) => {
+  const sources = state.sourceResources ?? DEMO_CASE_RESOURCES;
+  const bankById = new Map(state.resourceBank.map((item) => [item.id, item]));
+  for (const source of sources) {
+    const original = bankById.get(source.id);
+    bankById.set(source.id, {
+      id: source.id, fullName: source.title, age: source.personAge ?? null, position: source.position ?? null,
+      specialty: source.specialty ?? null, description: source.description ?? null, contactInfo: source.contactInfo ?? null,
+      provinceId: source.provinceId ?? null, province: source.province ?? null, county: source.county ?? null,
+      organization: source.organization ? {
+        name: source.organization.name, educationLevel: source.organization.educationLevel ?? null,
+        organizationType: source.organization.organizationType ?? null, description: source.organization.description ?? null,
+      } : null,
+      referrals: original?.referrals ?? [],
+      createdAt: source.createdAt ?? original?.createdAt ?? "",
+    });
+  }
+  const visible = [...bankById.values()].filter((item) => {
     const scopeAllowed =
       ["TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(user.role) ||
       (item.provinceId && activeScopes.includes(item.provinceId)) ||
@@ -40,13 +58,22 @@ export function getDemoResourceBankPage(
     if (!scopeAllowed) return false;
     if (provinceId && item.provinceId !== provinceId) return false;
     if (!needle) return true;
-    return `${item.fullName} ${item.position ?? ""} ${item.province ?? ""} ${item.county ?? ""} ${item.organization?.name ?? ""}`
+    return `${item.fullName} ${item.position ?? ""} ${item.specialty ?? ""} ${item.province ?? ""} ${item.county ?? ""} ${item.organization?.name ?? ""}`
       .toLowerCase()
       .includes(needle);
   });
   const start = (page - 1) * limit;
   return {
-    items: visible.slice(start, start + limit),
+    items: visible.slice(start, start + limit).map((item) => {
+      const source = sources.find(({ id }) => id === item.id);
+      if (!source?.interview?.latestReport?.storedObjectId) return item;
+      try {
+        getDemoResearchCase(source.researchCaseId);
+        return { ...item, canDownloadReport: true };
+      } catch {
+        return item;
+      }
+    }),
     total: visible.length,
     page,
     limit,
@@ -265,7 +292,7 @@ export function getDemoConversationMessages(conversationId: string) {
   return state.messages.filter((m) => m.conversationId === conversationId).slice(-100);
 }
 
-export function sendDemoMessage(conversationId: string, content: string) {
+export function sendDemoMessage(conversationId: string, content: string, attachmentId?: string) {
   return updateDemoState((state) => {
     const me = requireDemoSession(state);
     const conversation = state.conversations.find((c) => c.id === conversationId && c.participantIds.includes(me.id));
@@ -280,7 +307,7 @@ export function sendDemoMessage(conversationId: string, content: string) {
       conversationId,
       senderId: me.id,
       content,
-      attachmentId: null,
+      attachmentId: attachmentId ?? null,
       createdAt: now,
     };
     const conversations = state.conversations.map((c) =>

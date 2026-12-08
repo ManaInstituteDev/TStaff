@@ -10,6 +10,7 @@ export interface ResourceProps {
   contactInfo: string | null;
   personAge?: number | null;
   position?: string | null;
+  specialty?: string | null;
   provinceId?: string | null;
   province?: string | null;
   county?: string | null;
@@ -31,6 +32,7 @@ export class Resource {
     contactInfo?: string | null;
     personAge?: number | null;
     position?: string | null;
+    specialty?: string | null;
     provinceId?: string | null;
     province?: string | null;
     county?: string | null;
@@ -45,6 +47,7 @@ export class Resource {
       contactInfo: params.contactInfo ?? null,
       personAge: params.personAge ?? null,
       position: params.position ?? null,
+      specialty: params.specialty || null,
       provinceId: params.provinceId ?? null,
       province: params.province ?? null,
       county: params.county ?? null,
@@ -78,6 +81,7 @@ export class Resource {
     contactInfo?: string | undefined;
     personAge?: number | undefined;
     position?: string | undefined;
+    specialty?: string | undefined;
     provinceId?: string | null | undefined;
     province?: string | undefined;
     county?: string | undefined;
@@ -89,6 +93,7 @@ export class Resource {
       ...(params.contactInfo !== undefined ? { contactInfo: params.contactInfo || null } : {}),
       ...(params.personAge !== undefined ? { personAge: params.personAge } : {}),
       ...(params.position !== undefined ? { position: params.position || null } : {}),
+      ...(params.specialty !== undefined ? { specialty: params.specialty || null } : {}),
       ...(params.provinceId !== undefined ? { provinceId: params.provinceId } : {}),
       ...(params.province !== undefined ? { province: params.province || null } : {}),
       ...(params.county !== undefined ? { county: params.county || null } : {}),
@@ -146,6 +151,7 @@ export class Resource {
       contactInfo: this.props.contactInfo,
       personAge: this.props.personAge ?? null,
       position: this.props.position ?? null,
+      specialty: this.props.specialty ?? null,
       provinceId: this.props.provinceId ?? null,
       province: this.props.province ?? null,
       county: this.props.county ?? null,

@@ -1,3 +1,5 @@
+import { extname } from "node:path";
+import { fileType } from "../application/file-types.js";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
@@ -26,7 +28,7 @@ export class S3PrivateFileStorage implements PrivateFileStoragePort {
       Key: objectKey,
       Body: contents,
       ContentLength: contents.length,
-      ContentType: objectKey.endsWith(".pdf") ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ContentType: fileType(extname(objectKey), "message")?.mime ?? "application/octet-stream",
       ...(encryption ? { ServerSideEncryption: "AES256" as const } : {}),
       IfNoneMatch: "*",
     }));

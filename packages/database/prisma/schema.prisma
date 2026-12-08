@@ -375,6 +375,7 @@ model Resource {
   contactInfo    String?        @map("contact_info")
   personAge      Int?           @map("person_age")
   position       String?
+  specialty      String?
   province       String?
   provinceId     String?        @map("province_id")
   county         String?
