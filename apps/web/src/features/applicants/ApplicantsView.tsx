@@ -256,6 +256,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const filteredApplicants = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const matches = applicants.filter((a) => {
+      if (a.status === "APPROVED") return false;
       if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
@@ -293,7 +294,6 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const statusFilters = [
     { key: "ALL", label: "همه پرونده‌ها" },
     { key: "IN_REVIEW", label: "در انتظار بررسی" },
-    { key: "APPROVED", label: provincialPeople ? "تأییدشده" : "تأییدشده (کارآموز)" },
     { key: "PENDING", label: "در صف پذیرش علمی" },
     { key: "APPROVED_PENDING_ASSIGNMENT", label: "در انتظار تعیین مدیر علمی" },
     { key: "REJECTED", label: "ردشده" },

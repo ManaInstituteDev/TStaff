@@ -49,13 +49,6 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const q = searchParams.get("q") ?? "";
   const provinceId = searchParams.get("provinceId") ?? "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
-  const effectiveProvinceId = isProvincial
-    ? allowedProvinceIds.length === 1
-      ? allowedProvinceIds[0]!
-      : allowedProvinceIds.includes(provinceId)
-        ? provinceId
-        : ""
-    : provinceId;
 
   const [pageData, setPageData] = useState<ResourceBankPage | null>(null);
   const [detail, setDetail] = useState<ResourceBankItem | null>(null);
@@ -66,6 +59,13 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const effectiveProvinceId = isProvincial
+    ? allowedProvinceIds.length === 1
+      ? allowedProvinceIds[0]!
+      : allowedProvinceIds.includes(provinceId)
+        ? provinceId
+        : ""
+    : provinceId;
 
   const loadScopesAndManagers = useCallback(async () => {
     try {
