@@ -75,7 +75,8 @@ describe("FilesService (FR-016, FR-058, AT-05, AT-30)", () => {
     await expect(service.upload({ ...options, buffer: Buffer.alloc(png.length) }, "sender", "message"))
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
     const image = await service.upload(options, "sender", "message");
-    await expect(service.assertReadyForUse(image.id, "sender", "message")).resolves.toBeUndefined();
+    await expect(service.assertReadyForUse(image.id, "sender", "message"))
+      .resolves.toEqual({ id: image.id, originalName: "image.png" });
     await expect(service.assertReadyForUse(image.id, "other", "message")).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(service.assertReadyForUse(image.id, "sender")).rejects.toMatchObject({ code: "BAD_REQUEST" });
 

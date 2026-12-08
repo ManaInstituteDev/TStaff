@@ -17,6 +17,7 @@ import { USER_REPOSITORY } from "../src/modules/identity/application/identity.se
 import { RESEARCH_REPOSITORY } from "../src/modules/research/application/research.service.js";
 import { ASSIGNMENT_REPOSITORY } from "../src/modules/assignments/application/assignments.service.js";
 import { CHANGE_REQUEST_REPOSITORY } from "../src/modules/research/application/ports/change-request.repository.port.js";
+import { RESEARCHER_SCORE_REPOSITORY } from "../src/modules/research/application/ports/researcher-score.repository.port.js";
 import { AUDIT_REPOSITORY } from "../src/modules/audit/application/audit.service.js";
 import { NOTIFICATION_REPOSITORY } from "../src/modules/notifications/application/notifications.service.js";
 import { ORGANIZATION_REPOSITORY } from "../src/modules/organization/application/ports/organization.repository.port.js";
@@ -623,6 +624,12 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
             throw new StaleRevisionError(cur?.version ?? 0, expectedVersion);
           changeRequests.set(item.id, item);
         },
+      })
+      .overrideProvider(RESEARCHER_SCORE_REPOSITORY)
+      .useValue({
+        findByUserId: async () => null,
+        findByUserIds: async () => [],
+        save: async () => {},
       })
       .overrideProvider(AUDIT_REPOSITORY)
       .useValue({
