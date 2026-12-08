@@ -631,7 +631,6 @@ export type CreateStageSubmissionDto = z.infer<
 >;
 
 export const SubmitReviewDecisionDtoSchema = z.object({
-  feedbackFileId: z.string().uuid().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   reason: z
     .string()
@@ -642,6 +641,7 @@ export const SubmitReviewDecisionDtoSchema = z.object({
     .int()
     .positive("نسخه مورد انتظار باید عدد صحیح مثبت باشد"),
   caseVersion: z.number().int().positive("نسخه پرونده باید عدد صحیح مثبت باشد"),
+  feedbackFileId: z.string().uuid().optional(),
   idempotencyKey: z
     .string()
     .min(10, "کلید یکتایی حداقل ۱۰ کاراکتر است")
@@ -747,6 +747,7 @@ export const SubmitScenarioDtoSchema = z.object({
 export type SubmitScenarioDto = z.infer<typeof SubmitScenarioDtoSchema>;
 
 export const ReviewScenarioDtoSchema = z.object({
+  feedbackFileId: z.string().uuid().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   reason: z
     .string()
@@ -1253,6 +1254,7 @@ export const ScenarioDecisionDtoSchema = z.object({
   id: z.string(),
   reviewerId: z.string(),
   reviewerName: z.string().nullable().optional(),
+  feedbackFileId: z.string().uuid().nullable().optional(),
   decision: z.enum(["APPROVED", "CHANGES_REQUESTED"]),
   expectedVersion: z.number().int().positive(),
   actualVersion: z.number().int().positive(),

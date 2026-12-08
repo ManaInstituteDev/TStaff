@@ -10,12 +10,15 @@ import {
 import type { ScenarioRepositoryPort } from "./ports/scenario.repository.port.js";
 import type { ResearchService } from "../../research/application/research.service.js";
 import type { AssignmentsService } from "../../assignments/application/assignments.service.js";
+import type { FilesService } from "../../files/application/files.service.js";
 
 describe("ScenariosService (Unit / Domain Application)", () => {
   let scenariosService: ScenariosService;
   let mockScenarioRepo: ScenarioRepositoryPort;
   let mockResearchService: Partial<ResearchService>;
   let mockAssignmentsService: Partial<AssignmentsService>;
+  const assertReadyForUse = vi.fn(async (_id: string, _owner: string) => {});
+  const feedbackFileId = "86000000-0000-4000-8000-000000000001";
 
   const caseId = "case-uuid-42";
   const authorId = "researcher-user-1";
@@ -23,9 +26,11 @@ describe("ScenariosService (Unit / Domain Application)", () => {
   const unauthorizedUserId = "unauthorized-user-99";
 
   beforeEach(() => {
+    assertReadyForUse.mockClear();
     const scenarios: Scenario[] = [];
 
     mockScenarioRepo = {
+      findCaseIdsByFeedbackFileId: vi.fn(async () => []),
       create: vi.fn(async (s: Scenario) => {
         scenarios.push(s);
       }),
@@ -71,6 +76,9 @@ describe("ScenariosService (Unit / Domain Application)", () => {
       mockScenarioRepo,
       mockResearchService as ResearchService,
       mockAssignmentsService as AssignmentsService,
+      undefined,
+      undefined,
+      { assertReadyForUse } as unknown as FilesService,
     );
   });
 
@@ -167,11 +175,16 @@ describe("ScenariosService (Unit / Domain Application)", () => {
         expectedVersion: 2,
         caseVersion: 1,
         idempotencyKey: "rev-sc-key-01",
+        feedbackFileId,
       },
     );
 
     expect(approved.status).toBe("PENDING_EXECUTIVE_APPROVAL");
     expect(approved.version).toBe(3);
+    expect(assertReadyForUse).toHaveBeenCalledWith(feedbackFileId, supervisorId);
+    expect(mockScenarioRepo.saveDecision).toHaveBeenCalledWith(expect.objectContaining({
+      scenarioId: scenario.id, phase: "SCIENTIFIC", feedbackFileId,
+    }));
     expect(await scenariosService.getInternalBank()).toEqual([]);
     const dto = { expectedVersion: 3, reason: "تأیید اجرای سناریو", idempotencyKey: "executive-decision-001" };
     await expect(scenariosService.approveExecutive(scenario.id, supervisorId, dto, ["TRACKING_DIRECTOR"])).rejects.toThrow();
@@ -225,8 +238,10 @@ describe("ScenariosService (Unit / Domain Application)", () => {
         expectedVersion: 2,
         caseVersion: 1,
         idempotencyKey: "unauth-sc-key-1",
+        feedbackFileId,
       }),
     ).rejects.toThrow(UnauthorizedSupervisorError);
+    expect(assertReadyForUse).not.toHaveBeenCalled();
   });
 });
 

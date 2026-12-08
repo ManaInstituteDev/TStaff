@@ -67,12 +67,12 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
   return (
     <section
       className="scientific-dashboard__card scientific-dashboard__queue"
-      aria-label="کارتابل مدیریت"
+      aria-label={tracking ? "کارتابل مدیریت" : "افراد نیازمند اقدام"}
     >
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2>کارتابل مدیریت</h2>
-          <p>{description ?? (tracking ? "افراد و پرونده‌های پذیرش شبکه" : "افراد نیازمند اقدام")}</p>
+          <h2>{tracking ? "کارتابل مدیریت" : "افراد نیازمند اقدام"}</h2>
+          {(description || tracking) && <p>{description ?? "افراد و پرونده‌های پذیرش شبکه"}</p>}
         </div>
         {action}
       </header>

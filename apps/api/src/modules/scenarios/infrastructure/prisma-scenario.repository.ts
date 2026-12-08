@@ -99,6 +99,14 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
     }));
   }
 
+  async findCaseIdsByFeedbackFileId(fileId: string): Promise<string[]> {
+    const rows = await this.prisma.reviewDecision.findMany({
+      where: { feedbackFileId: fileId, scenarioReviewPhase: "SCIENTIFIC" },
+      select: { scenario: { select: { researchCaseId: true } } },
+    });
+    return rows.flatMap(({ scenario }) => scenario ? [scenario.researchCaseId] : []);
+  }
+
   async findDecisions(scenarioId: string): Promise<ScenarioDecisionDto[]> {
     const rows = await this.prisma.reviewDecision.findMany({
       where: { scenarioId },
@@ -126,6 +134,7 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
       actualVersion: row.actualVersion,
       phase: row.scenarioReviewPhase === "EXECUTIVE" ? "EXECUTIVE" : "SCIENTIFIC",
       contentVersion: row.scenarioContentVersion,
+      feedbackFileId: row.feedbackFileId,
       reason: row.reason,
       decidedAt: row.decidedAt.toISOString(),
     }));
@@ -178,6 +187,7 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
         actualVersion: decision.actualVersion,
         scenarioReviewPhase: decision.phase ?? "SCIENTIFIC",
         scenarioContentVersion: decision.contentVersion ?? null,
+        feedbackFileId: decision.feedbackFileId ?? null,
         reason: decision.reason,
         idempotencyKey: decision.idempotencyKey,
         decidedAt: decision.decidedAt,
@@ -199,6 +209,7 @@ export class PrismaScenarioRepository implements ScenarioRepositoryPort {
       decision: raw.decision as ScenarioReviewDecisionRecord["decision"],
       phase: raw.scenarioReviewPhase === "EXECUTIVE" ? "EXECUTIVE" : "SCIENTIFIC",
       contentVersion: raw.scenarioContentVersion,
+      feedbackFileId: raw.feedbackFileId,
       expectedVersion: raw.expectedVersion,
       actualVersion: raw.actualVersion,
       reason: raw.reason,

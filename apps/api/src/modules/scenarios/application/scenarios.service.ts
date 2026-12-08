@@ -149,6 +149,7 @@ export class ScenariosService {
 
     // Rule D-05 / FR-061 / AT-33:
     // Assert prerequisite stages are valid and none are in REVIEW_REQUIRED
+    if (dto.feedbackFileId) await this.assertReadyAttachment(dto.feedbackFileId, reviewerId);
     const updated = dto.decision === "APPROVED"
       ? scenario.approveScientifically(dto.expectedVersion, this.researchService.scenarioPrerequisiteVersions(
           await this.researchService.assertPrerequisitesApprovedForScenario(scenario.researchCaseId),
@@ -185,7 +186,7 @@ export class ScenariosService {
   private async recordDecision(
     scenario: Scenario, updated: Scenario, reviewerId: string, roles: string[],
     phase: NonNullable<ScenarioReviewDecisionRecord["phase"]>,
-    dto: ApproveScenarioExecutiveDto & Pick<ReviewScenarioDto, "decision">,
+    dto: ApproveScenarioExecutiveDto & Pick<ReviewScenarioDto, "decision" | "feedbackFileId">,
   ): Promise<void> {
     await this.scenarioRepo.saveWithVersionCheck(updated, dto.expectedVersion);
     const contentVersion = updated.submittedContentVersion ?? scenario.submittedContentVersion ?? scenario.version;
@@ -193,6 +194,7 @@ export class ScenariosService {
       id: crypto.randomUUID(), scenarioId: scenario.id, reviewerId, decision: dto.decision,
       phase, contentVersion, expectedVersion: dto.expectedVersion, actualVersion: scenario.version,
       reason: dto.reason, idempotencyKey: dto.idempotencyKey, decidedAt: new Date(),
+      ...(phase === "SCIENTIFIC" && dto.feedbackFileId ? { feedbackFileId: dto.feedbackFileId } : {}),
     });
     const payload = {
       scenarioId: scenario.id, phase, contentVersion, decision: dto.decision,
@@ -246,6 +248,10 @@ export class ScenariosService {
     return visible;
   }
 
+  async getFileCaseIds(fileId: string): Promise<string[]> {
+    return this.scenarioRepo.findCaseIdsByFeedbackFileId(fileId);
+  }
+
   async getScenarioById(id: string): Promise<Scenario> {
     const scenario = await this.scenarioRepo.findById(id);
     if (!scenario) {
@@ -256,7 +262,10 @@ export class ScenariosService {
 
   private async validateAttachment(content: string, authorId: string) {
     const fileId = this.attachmentId(content);
-    if (!fileId) return;
+    if (fileId) await this.assertReadyAttachment(fileId, authorId);
+  }
+
+  private async assertReadyAttachment(fileId: string, authorId: string) {
     if (!this.files) throw new ScenariosDomainError("فایل سناریو در دسترس نیست", "BAD_REQUEST");
     await this.files.assertReadyForUse(fileId, authorId);
   }

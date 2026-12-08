@@ -436,14 +436,17 @@ export async function downloadDemo(
       (reports ?? []).flatMap((report) => (report.decisions ?? []).filter(({ feedbackFileId }) => feedbackFileId === id)
         .map(() => ({ stageId, report }))),
     )[0];
+    const scenarioCase = state.caseScenarios?.find((item) =>
+      item.decisions.some(({ feedbackFileId }) => feedbackFileId === id));
     let response: Response | undefined;
     if (resource) {
       getDemoResearchCase(resource.researchCaseId);
       response = await (await caches.open("tstaff-demo-source-reports")).match(`/demo-source-files/${id}`);
-    } else if (stageAttachment) {
-      const ownerCase = state.researchCases.find((item) => item.stages.some(({ id: stageId }) => stageId === stageAttachment.stageId));
-      if (!ownerCase) throw new Error("پرونده پیوست بازخورد پیدا نشد.");
-      getDemoResearchCase(ownerCase.id);
+    } else if (stageAttachment || scenarioCase) {
+      const caseId = scenarioCase?.researchCaseId ?? state.researchCases.find((item) =>
+        item.stages.some(({ id: stageId }) => stageId === stageAttachment?.stageId))?.id;
+      if (!caseId) throw new Error("پرونده پیوست بازخورد پیدا نشد.");
+      getDemoResearchCase(caseId);
       response = await (await caches.open("tstaff-demo-stage-feedback")).match(`/demo-stage-feedback-files/${id}`);
     } else {
       throw new Error("فایل گزارش یافت نشد.");

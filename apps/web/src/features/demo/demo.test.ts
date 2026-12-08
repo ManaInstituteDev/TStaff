@@ -229,6 +229,7 @@ describe("Demo Mode Store & Contract Parity", () => {
     const pending = await post(`/scenarios/${scenario!.id}/review`, {
       decision: "APPROVED", expectedVersion: scenario!.version, caseVersion: scenario!.caseVersion,
       reason: "تأیید علمی سناریوی نمونه", idempotencyKey: "demo-scientific-approval-1",
+      feedbackFileId: "86000000-0000-4000-8000-000000000001",
     }) as { version: number; submittedContentVersion: number; status: string };
     expect(pending.status).toBe("PENDING_EXECUTIVE_APPROVAL");
     expect(await requestDemo("/executive/scenarios/bank")).toEqual([]);
@@ -241,7 +242,8 @@ describe("Demo Mode Store & Contract Parity", () => {
     const published = await approve();
     expect(published).toMatchObject({ status: "APPROVED_INTERNAL", decisions: [
       { phase: "EXECUTIVE", contentVersion: pending.submittedContentVersion },
-      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion },
+      { phase: "SCIENTIFIC", contentVersion: pending.submittedContentVersion,
+        feedbackFileId: "86000000-0000-4000-8000-000000000001" },
     ] });
     expect(await requestDemo("/executive/scenarios/bank"))
       .toContainEqual(expect.objectContaining({ id: scenario!.id }));

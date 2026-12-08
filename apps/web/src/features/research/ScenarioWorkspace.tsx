@@ -1,5 +1,6 @@
 import { useAuth } from "../auth/AuthContext.js";
 import { isDemoMode } from "../demo/demo-mode.js";
+import { uploadDemoStageFeedback } from "../demo/demo-store.js";
 import { statusLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -106,6 +107,7 @@ export const ScenarioWorkspace: React.FC<{
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reviewReason, setReviewReason] = useState("");
+  const [feedbackFile, setFeedbackFile] = useState<File | null>(null);
 
   const dirty =
     editing &&
@@ -120,6 +122,7 @@ export const ScenarioWorkspace: React.FC<{
   const select = (item: ScenarioItem | null, edit = false) => {
     setScenario(item);
     setReviewReason("");
+    setFeedbackFile(null);
     setTitle(item?.title ?? "");
     setSummary(item?.summary ?? "");
     const previous = parseContent(item?.content);
@@ -187,15 +190,27 @@ export const ScenarioWorkspace: React.FC<{
     if (!scenario || reviewReason.trim().length < 5) return;
     setBusy(true);
     try {
+      let feedbackFileId: string | undefined;
+      if (feedbackFile) {
+        const uploaded = isDemoMode()
+          ? await uploadDemoStageFeedback(feedbackFile)
+          : await apiClient.upload<{ id: string; scanStatus: string }>("/files", feedbackFile);
+        if (uploaded.scanStatus !== "AVAILABLE") {
+          onNotify("warning", "فایل در قرنطینه است", "پس از پایان اسکن امنیتی، درخواست را دوباره ثبت کنید.");
+          return;
+        }
+        feedbackFileId = uploaded.id;
+      }
       await apiClient.post(`/scenarios/${encodeURIComponent(scenario.id)}/review`, {
+        ...(feedbackFileId ? { feedbackFileId } : {}),
         decision, reason: reviewReason.trim(), caseVersion, expectedVersion: scenario.version,
         idempotencyKey: crypto.randomUUID(),
       });
       onNotify("success", decision === "APPROVED" ? "سناریو به کارتابل اجرایی فرستاده شد" : "درخواست اصلاح ثبت شد");
+      await Promise.all([load(scenario.id), onWorkflowChanged()]);
     } catch (error) {
       onNotify("error", "ثبت تصمیم انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      await Promise.all([load(scenario.id), onWorkflowChanged()]);
       setBusy(false);
     }
   }
@@ -234,6 +249,11 @@ export const ScenarioWorkspace: React.FC<{
             <div className="space-y-2 border-t pt-3">
               <Input label="نظر بررسی" value={reviewReason} maxLength={2000}
                 onChange={(event) => setReviewReason(event.target.value)} />
+              <label className="block text-xs font-medium">
+                پیوست راهنما (اختیاری، PDF یا Word)
+                <input type="file" accept=".pdf,.docx" disabled={busy} className="mt-2 block max-w-full"
+                  onChange={(event) => setFeedbackFile(event.target.files?.[0] ?? null)} />
+              </label>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={busy || reviewReason.trim().length < 5} onClick={() => void review("APPROVED")}>تأیید علمی</Button>
                 <Button variant="secondary" disabled={busy || reviewReason.trim().length < 5} onClick={() => void review("CHANGES_REQUESTED")}>درخواست اصلاح</Button>
@@ -365,6 +385,10 @@ export const ScenarioWorkspace: React.FC<{
                   </span>
                 </div>
                 <p className="text-[#162F48]">{d.reason}</p>
+                {d.feedbackFileId && <Button size="sm" variant="secondary" onClick={() => {
+                  void apiClient.download(`/files/${d.feedbackFileId}/download`, "پیوست راهنما")
+                    .catch(() => onNotify("error", "دریافت فایل انجام نشد"));
+                }}>دریافت پیوست راهنما</Button>}
               </li>
             ))}
           </ul>
