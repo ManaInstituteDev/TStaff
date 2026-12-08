@@ -380,8 +380,22 @@
   font-size: 0.77rem;
 }
 .workspace-bar nav {
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   color: var(--muted);
+}
+.workspace-bar nav a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace-bar nav svg {
+  flex: none;
+}
+@media (max-width: 639px) {
+  .workspace-bar nav a {
+    min-height: 2.75rem;
+  }
 }
 .workspace-bar nav a:first-child,
 .workspace-bar a[aria-current] {

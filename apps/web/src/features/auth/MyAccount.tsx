@@ -102,7 +102,7 @@ export function MyAccount() {
     }
   };
 
-  const control = "mt-1 block w-full rounded-lg border border-[var(--line)] bg-white p-2 text-sm";
+  const control = "mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-[var(--line)] bg-white p-2 text-base sm:text-sm";
   return (
     <div className="space-y-5">
       <ProfileAvatarEditor />
@@ -128,7 +128,7 @@ export function MyAccount() {
       {profile && role === "APPRENTICE" && !isAccountProfileComplete(profile) && <p className="text-sm">برای درخواست ارتقا به کارورز، اطلاعات حساب را تکمیل و ذخیره کنید.</p>}
       {profile && (
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-          <fieldset disabled={busy} className="grid gap-3 text-sm sm:grid-cols-2">
+          <fieldset disabled={busy} className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
             <legend className="mb-2 font-bold">اطلاعات شخصی</legend>
             {personalFields.map(([key, label, max]) => (
               <label key={key}>{label}<input className={control} value={profile[key] ?? ""} maxLength={max}

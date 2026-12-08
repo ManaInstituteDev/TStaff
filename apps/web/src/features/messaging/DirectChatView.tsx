@@ -306,7 +306,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
           ) : (
             <Card variant="default" padding="none" className="flex h-[70dvh] flex-col sm:h-[65vh] overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-[#087674]/15 bg-[#EAF3FA]/60 px-2 py-2 sm:px-4 sm:py-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <Link
                     to="/messages"
                     aria-label="بازگشت به فهرست گفت‌وگوها"
@@ -314,11 +314,11 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                   >
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#087674]/15 text-[#087674]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#087674]/15 text-[#087674]">
                     <User className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-[#162F48]">
+                    <h2 className="break-words text-sm font-bold text-[#162F48]">
                       {activeConversation?.otherParticipant?.fullName ?? "گفت‌وگوی مستقیم"}
                     </h2>
                     <span className="text-[11px] text-[#496479]">
@@ -385,7 +385,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
 
               <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2 border-t border-[#087674]/15 bg-[#EAF3FA]/40 p-3">
                 {attachment && (
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="min-w-0 break-all" dir="auto">{attachment.file.name}</span>
                     <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={() => setAttachment(null)}
                       icon={<X className="h-4 w-4" aria-hidden="true" />}>حذف پیوست</Button>
@@ -409,15 +409,16 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                     onChange={(e) => setInputMessage(e.target.value)}
                     placeholder="پیام خود را بنویسید..."
                     disabled={sending}
-                    className="min-w-0 flex-1 rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-2.5 py-2.5 text-base text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none sm:px-3.5 sm:text-sm"
                   />
                   <Button
                     type="submit"
                     variant="primary"
                     size="md"
                     loading={sending}
+                    className="shrink-0 max-sm:px-2"
                     disabled={(!inputMessage.trim() && !attachment) || sending || !!threadError}
-                    icon={<Send className="h-4 w-4 -scale-x-100" />}
+                    icon={<Send aria-hidden="true" className="hidden h-4 w-4 -scale-x-100 sm:block" />}
                   >
                     ارسال
                   </Button>

@@ -34,12 +34,12 @@ export const Card: React.FC<CardProps> = ({
   }[variant];
 
   return (
-    <div data-card={variant} className={`${variantStyle} ${className}`} {...props}>
+    <div data-card={variant} className={`min-w-0 ${variantStyle} ${className}`} {...props}>
       {(title || action) && (
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[#087674]/10 pb-2 sm:mb-4 sm:flex-nowrap sm:gap-4 sm:pb-3">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[#087674]/10 pb-2 sm:mb-4 sm:gap-4 sm:pb-3">
           <div className="min-w-0">
             {title && (
-              <h3 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
+              <h3 className="flex items-center gap-2 break-words text-base font-bold text-[#162F48] [&>svg]:shrink-0">
                 {title}
               </h3>
             )}

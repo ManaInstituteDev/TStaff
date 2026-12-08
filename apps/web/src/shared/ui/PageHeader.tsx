@@ -40,7 +40,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           {breadcrumbs.map((crumb, index) => (
             <React.Fragment key={`${crumb.label}-${index}`}>
               {index > 0 && (
-                <ChevronLeft className="h-3.5 w-3.5 text-[#627A91]" />
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#627A91]" />
               )}
               {crumb.to ? (
                 <Link
@@ -63,23 +63,23 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </nav>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="space-y-1">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-56 space-y-1">
           {roleLabel && <span className="atlas-eyebrow">{roleLabel}</span>}
-          {title && <h1 className="text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
+          {title && <h1 className="break-words text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
             {title}
           </h1>}
 
         </div>
 
-        {(actions || backHref) && <div className="flex flex-wrap items-center gap-2">
+        {(actions || backHref) && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {actions}
           {backHref && (
             <Link
               to={backHref}
-              className="apple-btn inline-flex items-center gap-1.5 rounded-apple-md border border-[var(--line)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:bg-[#EAF4FA]"
+              className="apple-btn inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-apple-md border border-[var(--line)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:bg-[#EAF4FA] sm:min-h-9"
             >
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               <span>{backText}</span>
             </Link>
           )}

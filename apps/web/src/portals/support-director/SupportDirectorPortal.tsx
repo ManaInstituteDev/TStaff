@@ -22,6 +22,7 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
+import { ResponsiveDisclosure } from "../../shared/ui/ResponsiveDisclosure.js";
 import {
   EmptyState,
   ErrorState,
@@ -65,7 +66,34 @@ const ticketStatuses = {
 function TicketQueue({ tickets }: { tickets: SupportTicketItem[] }) {
   return (
     <Card id="ticket-queue" title="صف تیکت‌ها" variant="default">
-      <div className="overflow-x-auto overscroll-x-contain" role="region" aria-label="جدول کاربران" tabIndex={0}>
+      <ul className="grid gap-2 min-[900px]:hidden">
+        {tickets.map((ticket) => {
+          const status = ticketStatuses[ticket.status];
+          return (
+            <li key={ticket.id}>
+              <ResponsiveDisclosure
+                title={ticket.subject}
+                subtitle={ticket.userFullName || ticket.user?.fullName || ticket.userId}
+                status={<Badge variant={status.tone} size="sm">{status.label}</Badge>}
+              >
+                <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+                  <bdi>{ticket.userPhone || ticket.user?.phoneNumber || "—"}</bdi>
+                  <time dateTime={ticket.updatedAt || ticket.createdAt}>
+                    {new Date(ticket.updatedAt || ticket.createdAt).toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran" })}
+                  </time>
+                </div>
+                <Link
+                  to={`/support/tickets/${encodeURIComponent(ticket.id)}`}
+                  className="flex min-h-11 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-muted)] px-3 text-sm font-semibold text-[var(--forest)]"
+                >
+                  {ticket.response ? "مشاهده پاسخ" : "بررسی و پاسخ"}
+                </Link>
+              </ResponsiveDisclosure>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto overscroll-x-contain min-[900px]:block" role="region" aria-label="جدول تیکت‌ها" tabIndex={0}>
         <table className="workspace-table">
           <thead>
             <tr>

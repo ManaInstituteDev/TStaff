@@ -20,11 +20,11 @@ export const Input: React.FC<InputProps> = ({
   const inputId = id || props.name || generatedId;
 
   return (
-    <div className="flex w-full flex-col gap-1.5 text-right">
+    <div className="flex w-full min-w-0 flex-col gap-1.5 text-start">
       {label && (
         <label
           htmlFor={inputId}
-          className="flex items-center justify-between text-xs font-semibold text-[#162F48]"
+          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 break-words text-xs font-semibold text-[#162F48]"
         >
           <span>{label}</span>
           {props.required && <span className="text-[11px] text-[#B43A31]">* الزامی</span>}
@@ -38,7 +38,7 @@ export const Input: React.FC<InputProps> = ({
         )}
         <input
           id={inputId}
-          className={`w-full rounded-apple-md border bg-white text-sm text-[#162F48] placeholder-[#5B7182] ${
+          className={`w-full min-w-0 rounded-apple-md border bg-white text-base text-[#162F48] placeholder-[#5B7182] sm:text-sm ${
             error
               ? "border-[#B43A31] focus:ring-[#B43A31]/25"
               : "border-[#087674]/20 hover:border-[#087674]/40 focus:border-[#087674] focus:ring-[#087674]/20"
