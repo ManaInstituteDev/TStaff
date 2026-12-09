@@ -16,6 +16,7 @@ import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { PendingActionDot } from "./PendingActionDot.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
+import { sortWorkspacePeople, type WorkspaceSortField } from "./workspace-people-sort.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -261,6 +262,26 @@ export const SupervisorWorkspaceView: React.FC<{
 
   const q = searchParams.get("q") ?? "";
   const pendingOnly = searchParams.get("pending") === "1";
+  const sortOptions: Array<readonly [WorkspaceSortField, string]> = [
+    ["name", "نام"],
+    ["supervisor", "مدیر علمی منتسب"],
+    ["pending", "تعداد اقدام‌های باز"],
+    ...(stageFilter === "APPRENTICE"
+      ? [["started", "تاریخ شروع کارآموزی"], ["apprenticeshipScore", "نمرهٔ کارآموزی"]] as const
+      : [["research", "عنوان پژوهش"], ["researcherScore", "نمرهٔ پژوهشگر"]] as const),
+  ];
+  const sortField = sortOptions.find(([field]) => field === searchParams.get("sort"))?.[0];
+  const descending = searchParams.get("order") === "desc";
+
+  function setSort(field: string, order: string) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("page");
+    if (field) next.set("sort", field);
+    else next.delete("sort");
+    if (field && order === "desc") next.set("order", "desc");
+    else next.delete("order");
+    setSearchParams(next, { replace: true });
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -303,12 +324,12 @@ export const SupervisorWorkspaceView: React.FC<{
     : users;
   const pendingUsers = scopedUsers.filter((user) => user.pendingCount > 0);
   const needle = q.trim().toLowerCase();
-  const filtered = (pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
+  const filtered = sortWorkspacePeople((pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
     if (!needle) return true;
     const searchable =
       `${user.fullName} ${user.phoneNumber} ${user.cases.map((project) => project.title).join(" ")}`.toLowerCase();
     return searchable.includes(needle);
-  });
+  }), sortField, descending);
   const showResults = !loading && !loadError && filtered.length > 0;
   const pageSize = readOnly ? 5 : workspacePageSize;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -335,6 +356,23 @@ export const SupervisorWorkspaceView: React.FC<{
               onChange={(e) => setFilterQuery(e.target.value, pendingOnly)}
               className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2.5 pr-9 pl-3 text-sm text-[#162F48] placeholder:text-[#536E84] focus:border-[#087674] focus:outline-none"
             />
+          </div>
+
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <label htmlFor="workspace-sort" className="text-xs font-semibold">مرتب‌سازی</label>
+            <select id="workspace-sort" value={sortField ?? ""} onChange={(event) => setSort(event.target.value, descending ? "desc" : "asc")}
+              className="min-h-11 max-w-full rounded-xl border border-[var(--line)] bg-white px-2 text-sm sm:min-h-9">
+              <option value="">ترتیب پیش‌فرض</option>
+              {sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {sortField && (
+              <select aria-label="جهت مرتب‌سازی" value={descending ? "desc" : "asc"}
+                onChange={(event) => setSort(sortField, event.target.value)}
+                className="min-h-11 rounded-xl border border-[var(--line)] bg-white px-2 text-sm sm:min-h-9">
+                <option value="asc">صعودی</option>
+                <option value="desc">نزولی</option>
+              </select>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -366,7 +404,6 @@ export const SupervisorWorkspaceView: React.FC<{
             </button>
           </div>
         </div>
-        {stageFilter === "INTERN" && <p className="mt-3 text-[11px] leading-5 text-[var(--muted)]">سطح‌بندی نمره: ۰ تا کمتر از ۵ · ۵ تا کمتر از ۱۰ · ۱۰ تا کمتر از ۱۵ · ۱۵ تا ۲۰</p>}
         <div className={`mt-3 border-t border-[var(--line)] pt-1 ${showResults ? (stageFilter ? "hidden min-[900px]:block" : "hidden") : ""}`}>
           {loading ? (
             <LoadingState message="در حال بارگذاری کارتابل پژوهشگران..." />
