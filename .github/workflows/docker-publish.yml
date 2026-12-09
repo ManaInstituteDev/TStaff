@@ -42,6 +42,6 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: ghcr.io/manainstitutedev/tstaff-${{ matrix.service }}:latest
+          tags: ghcr.io/saliakhim/tstaff_remote-${{ matrix.service }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
