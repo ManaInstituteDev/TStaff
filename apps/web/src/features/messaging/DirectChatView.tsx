@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, User, X } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -39,9 +39,10 @@ interface ConversationSummary {
 export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const { currentUser } = useAuth();
   const scientific = currentUser?.role === "SCIENTIFIC_SUPERVISOR";
-  const { conversationId } = useParams();
+  const { conversationId: routeConversationId } = useParams();
   const navigate = useNavigate();
 
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [contacts, setContacts] = useState<ConversationContactDto[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<MessageDto[]>([]);
@@ -59,6 +60,12 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const inboxRequest = useRef(0);
   const messagesRequest = useRef(0);
   currentThread.current = conversationId;
+
+  useEffect(() => {
+    if (!routeConversationId) return;
+    setConversationId(routeConversationId);
+    navigate("/messages", { replace: true });
+  }, [routeConversationId, navigate]);
 
   const loadInbox = useCallback(async (background = false, includeContacts = !background) => {
     const request = ++inboxRequest.current;
@@ -154,7 +161,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
   const openOrStartConversation = async (participantId: string) => {
     const existing = conversations.find((c) => c.otherParticipant?.id === participantId);
     if (existing) {
-      navigate(`/messages/${encodeURIComponent(existing.id)}`);
+      setConversationId(existing.id);
       return;
     }
     setStartingWithId(participantId);
@@ -164,7 +171,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
         type: "DIRECT_SUPERVISOR_TRAINEE",
       });
       await loadInbox();
-      navigate(`/messages/${encodeURIComponent(created.id)}`);
+      setConversationId(created.id);
     } catch (error) {
       onNotify("error", "آغاز گفت‌وگو ناموفق بود", error instanceof Error ? error.message : undefined);
     } finally {
@@ -250,10 +257,12 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                 {conversations.map((conv) => {
                   const selected = conv.id === conversationId;
                   return (
-                    <Link
+                    <button
                       key={conv.id}
-                      to={`/messages/${encodeURIComponent(conv.id)}`}
-                      className={`block rounded-xl border p-3 transition ${
+                      type="button"
+                      onClick={() => setConversationId(conv.id)}
+                      aria-pressed={selected}
+                      className={`block w-full rounded-xl border p-3 text-start transition ${
                         selected
                           ? "border-[#087674] bg-[#087674]/10"
                           : "border-[#087674]/15 bg-[#EAF3FA]/40 hover:border-[#087674]/35"
@@ -272,7 +281,7 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                       ) : (
                         <p className="mt-1.5 text-xs text-[#536E84]">بدون پیام ثبت‌شده</p>
                       )}
-                    </Link>
+                    </button>
                   );
                 })}
                 {scientific && contactRows}
@@ -307,13 +316,14 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
             <Card variant="default" padding="none" className="flex h-[70dvh] flex-col sm:h-[65vh] overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-[#087674]/15 bg-[#EAF3FA]/60 px-2 py-2 sm:px-4 sm:py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <Link
-                    to="/messages"
+                  <button
+                    type="button"
+                    onClick={() => setConversationId(null)}
                     aria-label="بازگشت به فهرست گفت‌وگوها"
                     className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-[#087674] hover:bg-[#087674]/10 lg:hidden"
                   >
                     <ArrowRight className="h-4 w-4" />
-                  </Link>
+                  </button>
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#087674]/15 text-[#087674]">
                     <User className="h-4 w-4" />
                   </div>
