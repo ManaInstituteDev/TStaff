@@ -848,10 +848,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   return (
     <div className="space-y-5">
       {currentUser?.role === "INTERN" ? (
-        <div className="research-home-header">
-          <h1 className="text-xl font-bold sm:text-2xl">مسئله‌پژوهی</h1>
-          <DailyCalendar title="مسئله‌پژوهی" showTitle={false} />
-        </div>
+        <DailyCalendar title="کارنما" />
       ) : (
         <PageHeader
           title="پرونده‌های پژوهش"
@@ -962,7 +959,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         />
       ) : (
         <Card
-          title={isIntern ? "پژوهش‌های فعال" : "پرونده‌ها"}
+          title={isIntern ? "پژوهش فعال" : "پرونده‌ها"}
           variant="default"
         >
           {isIntern && (
@@ -1086,7 +1083,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
         </Card>
       )}
       {isIntern && !loading && !loadError && (
-        <Card title="تاریخچهٔ پژوهش‌ها" variant="default">
+        <Card title="تاریخچه" variant="default">
           {history.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">
               هنوز پژوهشی در تاریخچه نیست.

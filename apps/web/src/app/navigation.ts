@@ -22,7 +22,7 @@ export function getRoleLabel(role: string): string {
 }
 
 const userItems: NavigationItem[] = [
-  { to: "/library", label: "منابع آموزشی" },
+  { to: "/library", label: "کتابخانه" },
   { to: "/messages", label: "گفت‌وگو" },
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
@@ -30,7 +30,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/apprentice/dashboard", label: "داشبورد" },
     userItems[1]!,
   ],
-  INTERN: [{ to: "/projects", label: "مسئله‌پژوهی" }, ...userItems],
+  INTERN: [{ to: "/projects", label: "کارنما" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "داشبورد" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },

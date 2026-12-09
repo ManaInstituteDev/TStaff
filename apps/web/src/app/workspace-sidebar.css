@@ -741,35 +741,6 @@
   }
 }
 
-.research-home-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.research-home-header .scientific-dashboard__date {
-  min-height: 0;
-  padding: 0.5rem 0.75rem;
-  gap: 0.625rem;
-  border-radius: 0.875rem;
-}
-
-.research-home-header .scientific-dashboard__calendar-icon {
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-}
-
-.research-home-header .scientific-dashboard__calendar-text time {
-  font-size: 0.875rem;
-}
-
-.research-home-header .scientific-dashboard__calendar-text p:last-child {
-  display: none;
-}
-
 @media (max-width: 899px) {
   .workspace-sidebar__account {
     grid-column: 2;
