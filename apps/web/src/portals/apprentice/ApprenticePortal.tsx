@@ -23,7 +23,7 @@ export const ApprenticePortal: React.FC<ApprenticePortalProps> = ({
   if (activeTab === "chat") return <DirectChatView onNotify={onNotify} />;
   return (
     <div className="space-y-5">
-      <DailyCalendar title="داشبورد" />
+      <DailyCalendar title="کارنما" />
       <LibraryDocumentsView isApprentice onNotify={onNotify} showHeader={false} />
     </div>
   );

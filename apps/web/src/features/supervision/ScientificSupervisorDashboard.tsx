@@ -457,7 +457,7 @@ export function ScientificSupervisorDashboard() {
 
   return (
     <div className="scientific-dashboard">
-      <DailyCalendar title="داشبورد مدیر علمی" />
+      <DailyCalendar title="کارنما مدیر علمی" />
       {state.status === "loading" ? (
         <LoadingState message="در حال دریافت آمار و کارهای نیازمند اقدام…" />
       ) : state.status === "error" ? (

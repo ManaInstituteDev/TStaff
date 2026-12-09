@@ -152,7 +152,7 @@ function AppContent() {
     [],
   );
   const notifyDashboardError = useCallback(
-    (message: string) => addToast("error", "داشبورد بارگذاری نشد", message),
+    (message: string) => addToast("error", "کارنما بارگذاری نشد", message),
     [addToast],
   );
   const notices = (

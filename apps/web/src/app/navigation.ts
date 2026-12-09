@@ -27,12 +27,12 @@ const userItems: NavigationItem[] = [
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: [
-    { to: "/apprentice/dashboard", label: "داشبورد" },
-    userItems[1]!,
+    { to: "/apprentice/dashboard", label: "کارنما" },
+    { ...userItems[1]!, label: "گپ" },
   ],
   INTERN: [{ to: "/projects", label: "کارنما" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
-    { to: "/supervision/dashboard", label: "داشبورد" },
+    { to: "/supervision/dashboard", label: "کارنما" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
     {
       to: "/supervision/people",
@@ -47,13 +47,13 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/messages", label: "گفت‌وگو" },
   ],
   PROVINCIAL_DIRECTOR: [
-    { to: "/province/metrics", label: "داشبورد" },
+    { to: "/province/metrics", label: "کارنما" },
     { to: "/admissions", label: "افراد" },
     { to: "/messages", label: "چت آنلاین" },
     { to: "/resource-bank", label: "بانک منابع" },
   ],
   EXECUTIVE_DIRECTOR: [
-    { to: "/tracking/pipeline", label: "داشبورد" },
+    { to: "/tracking/pipeline", label: "کارنما" },
     { to: "/executive/scenarios", label: "بانک سناریو" },
     { to: "/tracking/managers", label: "مدیران" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },

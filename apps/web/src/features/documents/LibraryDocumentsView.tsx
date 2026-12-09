@@ -218,9 +218,14 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
         <Card variant="default" title="پیشرفت مطالعه">
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#162F48]">
             <p>{progress.readRequiredCount} از {progress.requiredCount} منبع الزامی مطالعه شده</p>
-            <Badge variant={approved ? "success" : pending ? "warning" : progress.canRequestEvaluation ? "info" : "neutral"}>
-              {approved ? "ارزیابی تأیید شد" : pending ? "در انتظار ارزیابی" : evaluation?.status === "REVISION_REQUIRED" ? "نیازمند بازبینی" : progress.canRequestEvaluation ? "آمادهٔ درخواست ارزیابی" : "در حال مطالعه"}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={approved ? "success" : pending ? "warning" : progress.canRequestEvaluation ? "info" : "neutral"}>
+                {approved ? "ارزیابی تأیید شد" : pending ? "در انتظار ارزیابی" : evaluation?.status === "REVISION_REQUIRED" ? "نیازمند بازبینی" : progress.canRequestEvaluation ? "آمادهٔ درخواست ارزیابی" : "در حال مطالعه"}
+              </Badge>
+              {progress.canRequestEvaluation && !pending && !approved && (
+                <Button type="button" size="sm" onClick={() => setStudyDialog(true)}>آزمون</Button>
+              )}
+            </div>
           </div>
         </Card>
       )}
@@ -231,12 +236,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       ) : documents.length === 0 ? (
         <EmptyState title="هنوز سندی منتشر نشده است" icon={<FileText size={24} />} />
       ) : (
-        <Card variant="default" title="اسناد منتشرشده" action={isApprentice && (
-          pending || approved ? <Button variant="primary" size="sm" disabled>{pending ? "در انتظار بررسی" : "بررسی تأیید شد"}</Button>
-          : <Button variant="primary" size="sm" disabled={!profileComplete || !progress.canRequestEvaluation} onClick={() => setStudyDialog(true)}>
-              درخواست بررسی
-            </Button>
-        )}>
+        <Card variant="default" title="اسناد منتشرشده">
           <ul className="grid gap-2 min-[900px]:hidden">
             {documents.map((document) => (
               <li key={document.id}>
@@ -274,7 +274,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
         </Card>
       )}
       <Modal isOpen={studyDialog} onClose={() => { if (!isSubmitting) setStudyDialog(false); }} title="درخواست بررسی" maxWidth="sm">
-        <div className="space-y-4">
+        {profileComplete ? <div className="space-y-4">
 <label className="block text-sm">
               یادداشت برای مدیر علمی (اختیاری)
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} rows={3} className="mt-2 w-full rounded-xl border p-3" />
@@ -282,7 +282,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
           <Button variant="primary" loading={isSubmitting} onClick={() => void submitEvaluation()}>
             ارسال درخواست
           </Button>
-        </div>
+        </div> : <p className="text-sm">برای ارسال درخواست ارزیابی، ابتدا اطلاعاتت را در «حساب من» تکمیل کن.</p>}
       </Modal>
     </section>
   );

@@ -48,7 +48,7 @@ export function ProvincialDirectorPortal() {
 
   return (
     <div className="scientific-dashboard">
-      <DailyCalendar title="داشبورد مدیر استانی" />
+      <DailyCalendar title="کارنما مدیر استانی" />
       {loading ? (
         <LoadingState message="در حال دریافت آمار…" />
       ) : error ? (

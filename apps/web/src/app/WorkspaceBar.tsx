@@ -16,7 +16,7 @@ export function WorkspaceBar({ role }: { role: SystemRole }) {
       <nav aria-label="موقعیت در پنل">
         <Link to={home} aria-current={pathname === home ? "page" : undefined}>
           <LayoutGrid size={16} aria-hidden="true" />
-          {role === "INTERN" ? "مسئله‌پژوهی" : "داشبورد"}
+          کارنما
         </Link>
         {current && current.to !== home && (
           <>

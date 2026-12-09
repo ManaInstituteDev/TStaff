@@ -316,7 +316,7 @@ export const SupervisorUserProfileView: React.FC<{
           title="پروفایل پژوهشگر"
           breadcrumbs={[
             {
-              label: dashboardReturn ? "داشبورد" : "پژوهشگران",
+              label: dashboardReturn ? "کارنما" : "پژوهشگران",
               to: dashboardReturn ?? peoplePath,
             },
             { label: "جزئیات" },
@@ -337,7 +337,7 @@ export const SupervisorUserProfileView: React.FC<{
         subtitle={`${profile.stage === "INTERN" ? "کارورز پژوهشگر" : "کارآموز"} · ${profile.phoneNumber}`}
         breadcrumbs={[
           {
-            label: dashboardReturn ? "داشبورد" : provincial || tracking ? "افراد" : "پژوهشگران",
+            label: dashboardReturn ? "کارنما" : provincial || tracking ? "افراد" : "پژوهشگران",
             to: dashboardReturn ?? (provincial
               ? `/admissions?tab=${profile.stage === "INTERN" ? "researchers" : "apprentices"}`
               : peoplePath),
