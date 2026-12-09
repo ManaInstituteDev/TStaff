@@ -6,6 +6,8 @@ import { getHomePath, getNavigation } from "./navigation.js";
 export function WorkspaceBar({ role }: { role: SystemRole }) {
   const { pathname } = useLocation();
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/messages" || path.startsWith("/messages/")) return null;
+
   const home = getHomePath(role);
   const items = getNavigation(role);
   if (path === home || items.some((item) => path === item.to)) return null;

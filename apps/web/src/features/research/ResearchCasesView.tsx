@@ -505,7 +505,6 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
     return (
       <div className="research-detail space-y-3">
         <PageHeader
-          title={selectedCase.title}
           breadcrumbs={[
             ...(isTracking
               ? [{ label: "کارتابل مدیریت", to: "/tracking/pipeline" }]
@@ -519,27 +518,23 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
               : [{ label: "مسئله‌پژوهی", to: "/projects" }]),
             { label: projectBreadcrumb(selectedCase.code) },
           ]}
-          backTo={{
-            label: isTracking ? "بازگشت به فهرست" : researcherId
-              ? "بازگشت به پروفایل پژوهشگر"
-              : "بازگشت به پژوهش‌ها",
-            to: parentPath,
-          }}
-          actions={
-            canReview ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<RotateCcw className="h-3.5 w-3.5" />}
-                onClick={() => setRollbackOpen(true)}
-              >
-                بازگشت به مرحله قبلی
-              </Button>
-            ) : undefined
-          }
         />
 
+        <h1 className="break-words text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
+          {selectedCase.title}
+        </h1>
         {stageNavigation}
+
+        {canReview && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<RotateCcw className="h-3.5 w-3.5" />}
+            onClick={() => setRollbackOpen(true)}
+          >
+            بازگشت به مرحله قبلی
+          </Button>
+        )}
 
         {selectedCase.researcherId === currentUser?.id &&
           !demoMode &&

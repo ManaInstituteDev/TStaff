@@ -63,7 +63,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </nav>
       )}
 
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+      {(title || roleLabel || actions || backHref) && <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-56 space-y-1">
           {roleLabel && <span className="atlas-eyebrow">{roleLabel}</span>}
           {title && <h1 className="break-words text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
@@ -84,7 +84,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             </Link>
           )}
         </div>}
-      </div>
+      </div>}
     </header>
   );
 };
