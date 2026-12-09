@@ -212,7 +212,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
             { label: "پذیرش متقاضیان", to: admissionsPath },
             { label: "جزئیات" },
           ]}
-          backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
+          backTo={{ label: provincialPerson ? "بازگشت به کاربران" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         />}
         <ErrorState
           message={error ?? "پرونده یافت نشد یا دسترسی ندارید."}
@@ -285,7 +285,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
           { label: "پذیرش متقاضیان", to: admissionsPath },
           { label: applicant.fullName },
         ]}
-        backTo={{ label: provincialPerson ? "بازگشت به افراد" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
+        backTo={{ label: provincialPerson ? "بازگشت به کاربران" : "بازگشت به فهرست پذیرش", to: admissionsPath }}
         actions={
           <Badge variant={badge.variant} dot>
             {badge.label}

@@ -356,7 +356,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
 
   return (
     <div className={compact ? "space-y-3" : "space-y-5"}>
-      {provincialPeople && <h1 className="sr-only">افراد</h1>}
+      {provincialPeople && <h1 className="sr-only">کاربران</h1>}
       {!compact && !provincialPeople && <PageHeader
         title="پذیرش و ارزیابی علمی متقاضیان"
         subtitle="ثبت پرونده پیش از ساخت کاربر، اعتبارسنجی سن عدد صحیح و ایجاد حساب کاربری فقط پس از تأیید علمی"
@@ -708,7 +708,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       )}
 
       {provincialPeople && !loading && !error && pageCount > 1 && (
-        <nav aria-label="صفحه‌بندی افراد" className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
+        <nav aria-label="صفحه‌بندی کاربران" className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
           {page > 1 && (
             <Link rel="prev" className="rounded-xl px-2 py-2 hover:bg-[var(--surface)]" to={pageLink(page - 1)}>قبلی</Link>
           )}

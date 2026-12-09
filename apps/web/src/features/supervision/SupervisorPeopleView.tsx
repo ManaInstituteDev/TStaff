@@ -42,7 +42,7 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
 
   return (
     <div className="space-y-3">
-      <nav aria-label="گروه افراد" className="flex flex-wrap gap-2">
+      <nav aria-label="گروه کاربران" className="flex flex-wrap gap-2">
         {visibleTabs.map(({ id, label }) => (
           <Link
             key={id}

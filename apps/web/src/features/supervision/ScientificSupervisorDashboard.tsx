@@ -67,12 +67,12 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
   return (
     <section
       className="scientific-dashboard__card scientific-dashboard__queue"
-      aria-label={tracking ? "کارتابل مدیریت" : "افراد نیازمند اقدام"}
+      aria-label={tracking ? "کارتابل مدیریت" : "کاربران نیازمند اقدام"}
     >
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2>{tracking ? "کارتابل مدیریت" : "افراد نیازمند اقدام"}</h2>
-          {(description || tracking) && <p>{description ?? "افراد و پرونده‌های پذیرش شبکه"}</p>}
+          <h2>{tracking ? "کارتابل مدیریت" : "کاربران نیازمند اقدام"}</h2>
+          {(description || tracking) && <p>{description ?? "کاربران و پرونده‌های پذیرش شبکه"}</p>}
         </div>
         {action}
       </header>
@@ -82,7 +82,7 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
             className="min-w-40 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"
             value={query} onChange={(event) => changeFilter(event.target.value, pendingOnly)} />
           {[
-            { pending: false, label: "همهٔ افراد", count: rows.length },
+            { pending: false, label: "همهٔ کاربران", count: rows.length },
             { pending: true, label: "نیازمند اقدام", count: rows.filter(({ count }) => count > 0).length },
           ].map(({ pending, label, count }) => (
             <button type="button" key={label} aria-pressed={pendingOnly === pending}
@@ -385,9 +385,9 @@ function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
   const scale = step * 4;
 
   return (
-    <section className="scientific-dashboard__card" aria-label="آمار افراد">
+    <section className="scientific-dashboard__card" aria-label="آمار کاربران">
       <header className="scientific-dashboard__heading">
-        <h2>آمار افراد</h2>
+        <h2>آمار کاربران</h2>
       </header>
       <div className="scientific-dashboard__plot">
         <div className="scientific-dashboard__ticks" aria-hidden="true">
@@ -427,7 +427,7 @@ function PeopleChart({ groups }: Pick<ScientificDashboardData, "groups">) {
       </div>
       <div className="scientific-dashboard__legend">
         <span>
-          <i className="scientific-dashboard__dot" /> سایر افراد
+          <i className="scientific-dashboard__dot" /> سایر کاربران
         </span>
         <span>
           <i className="scientific-dashboard__dot scientific-dashboard__dot--pending" />{" "}

@@ -127,7 +127,7 @@ export function demoSources(method: string, path: string, body: unknown) {
       const next = transition("SUBMITTED", "SOURCES_SUBMITTED");
       const supervisor = research.supervisors?.find(({ isActive, role }) => isActive && role === "MAIN_SUPERVISOR");
       return { state: supervisor ? addDemoNotification(next, supervisor.userId, "RESEARCH_REVIEW_REQUESTED",
-        "منابع پژوهش در انتظار بررسی", "مورد تازه در کارتابل افراد نیازمند اقدام قرار گرفت.") : next, result: {} };
+        "منابع پژوهش در انتظار بررسی", "مورد تازه در کارتابل کاربران نیازمند اقدام قرار گرفت.") : next, result: {} };
     }
     if (adding) {
       const data = CreateResourceDtoSchema.parse(body);

@@ -37,7 +37,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
     {
       to: "/supervision/people",
-      label: "افراد",
+      label: "کاربران",
       relatedPaths: [
         "/supervision/users",
         "/supervision/evaluations",
@@ -49,7 +49,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   ],
   PROVINCIAL_DIRECTOR: [
     { to: "/province/metrics", label: "کارنما" },
-    { to: "/admissions", label: "افراد" },
+    { to: "/admissions", label: "کاربران" },
     chatItem,
     { to: "/resource-bank", label: "بانک منابع" },
   ],

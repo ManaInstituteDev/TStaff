@@ -63,7 +63,7 @@ export function MyAccount() {
     }
     if (role === "PROVINCIAL_DIRECTOR") {
       metrics.push(apiClient.get<{ registeredPeople: number; reviewingPeople: number }>("/reporting/provincial-coverage").then((coverage) => [
-        { label: "افراد معرفی‌شده", value: coverage.registeredPeople },
+        { label: "کاربران معرفی‌شده", value: coverage.registeredPeople },
         { label: "پذیرش در حال بررسی", value: coverage.reviewingPeople },
       ]));
     }

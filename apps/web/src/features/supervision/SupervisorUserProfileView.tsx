@@ -166,7 +166,7 @@ export const SupervisorUserProfileView: React.FC<{
       const profileId = userId.startsWith("~")
         ? resolveWorkspaceProfileId(userId, (await apiClient.get<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace")).users)
         : userId;
-      if (!profileId) throw new Error("پژوهشگر در فهرست افراد قابل دسترسی یافت نشد.");
+      if (!profileId) throw new Error("پژوهشگر در فهرست کاربران قابل دسترسی یافت نشد.");
       const data = await apiClient.get<SupervisorTraineeProfile>(
         `/scientific-supervisors/me/trainees/${encodeURIComponent(profileId)}`,
       );
@@ -338,7 +338,7 @@ export const SupervisorUserProfileView: React.FC<{
         subtitle={`${profile.stage === "INTERN" ? "کارورز پژوهشگر" : "کارآموز"} · ${profile.phoneNumber}`}
         breadcrumbs={[
           {
-            label: dashboardReturn ? "کارنما" : provincial || tracking ? "افراد" : "پژوهشگران",
+            label: dashboardReturn ? "کارنما" : provincial || tracking ? "کاربران" : "پژوهشگران",
             to: dashboardReturn ?? (provincial
               ? `/admissions?tab=${profile.stage === "INTERN" ? "researchers" : "apprentices"}`
               : peoplePath),

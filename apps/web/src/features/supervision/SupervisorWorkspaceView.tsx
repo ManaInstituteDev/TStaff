@@ -105,7 +105,7 @@ function WorkspacePagination({ page, total, onPageChange }: {
     .filter((number) => number >= 1 && number <= total).sort((a, b) => a - b);
   const buttonClass = "inline-flex h-9 min-w-8 items-center justify-center rounded-full text-sm font-semibold disabled:opacity-40";
   return (
-    <nav aria-label="صفحه‌بندی کارتابل افراد" className="flex flex-wrap items-center justify-center gap-1">
+    <nav aria-label="صفحه‌بندی کارتابل کاربران" className="flex flex-wrap items-center justify-center gap-1">
       <button type="button" aria-label="صفحهٔ قبل" disabled={page === 1} className={buttonClass} onClick={() => onPageChange(page - 1)}>
         <ChevronRight size={17} aria-hidden="true" />
       </button>
@@ -193,7 +193,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
         );
       })}
     </ul>
-    <div className="hidden overflow-x-auto overscroll-x-contain min-[900px]:block" role="region" aria-label="جدول افراد" tabIndex={0}>
+    <div className="hidden overflow-x-auto overscroll-x-contain min-[900px]:block" role="region" aria-label="جدول کاربران" tabIndex={0}>
       <table className="w-full text-start text-sm">
         <thead className="text-xs text-[var(--muted)]">
           <tr>
@@ -340,12 +340,12 @@ export const SupervisorWorkspaceView: React.FC<{
     <div className="space-y-3">
       <Card variant="default" padding="sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className={stageFilter ? "text-lg font-bold max-[899px]:sr-only" : "sr-only"}>{stageFilter === "APPRENTICE" ? "کارآموزان" : stageFilter === "INTERN" ? "پژوهشگران" : "کارتابل افراد"}</h1>
+          <h1 className={stageFilter ? "text-lg font-bold max-[899px]:sr-only" : "sr-only"}>{stageFilter === "APPRENTICE" ? "کارآموزان" : stageFilter === "INTERN" ? "پژوهشگران" : "کارتابل کاربران"}</h1>
           <div className="relative flex-1 max-[899px]:basis-full">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
-              aria-label="جست‌وجوی فرد یا پرونده"
+              aria-label="جست‌وجوی کاربر یا پرونده"
               placeholder={
                 stageFilter
                   ? "نام، شماره همراه یا عنوان و کد پژوهش"
@@ -385,7 +385,7 @@ export const SupervisorWorkspaceView: React.FC<{
                   : "border border-[#087674]/20 bg-[#EAF3FA]/60 text-[#162F48]"
               }`}
             >
-              همهٔ افراد ({dashboardNumber.format(scopedUsers.length)})
+              همهٔ کاربران ({dashboardNumber.format(scopedUsers.length)})
             </button>
             <button
               type="button"

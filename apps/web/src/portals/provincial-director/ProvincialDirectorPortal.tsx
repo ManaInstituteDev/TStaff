@@ -78,7 +78,7 @@ export function ProvincialDirectorPortal() {
                     </Badge>
                   ))
                 ) : (
-                  <span className="text-[var(--muted)]">شهری برای افراد ثبت نشده است</span>
+                  <span className="text-[var(--muted)]">شهری برای کاربران ثبت نشده است</span>
                 )}
               </div>
             </Card>
