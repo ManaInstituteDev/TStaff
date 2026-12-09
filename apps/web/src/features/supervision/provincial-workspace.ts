@@ -33,7 +33,7 @@ export async function loadProvincialWorkspace() {
     if (!accountStage) return [];
     const followUps = pending.get(id) ?? [];
     return [{
-      id, fullName, phoneNumber, provinceName: provinceNameFromId(provinceId), city, avatarUrl, scientificSupervisorName, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, stage: accountStage, cases: cases ?? [],
+      id, fullName, phoneNumber, provinceId, provinceName: provinceNameFromId(provinceId), city, avatarUrl, scientificSupervisorName, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, stage: accountStage, cases: cases ?? [],
       pendingCount: followUps.length,
       oldestPendingAt: followUps.map(({ createdAt }) => createdAt).sort()[0] ?? null,
     }];

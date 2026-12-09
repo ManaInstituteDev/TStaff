@@ -36,6 +36,7 @@ const PEOPLE_PAGE_SIZE = 5;
 
 export interface ApplicantsViewProps {
   compact?: boolean;
+  provinceId?: string;
   onNotify: (
     type: "success" | "error" | "info" | "warning",
     title: string,
@@ -43,7 +44,7 @@ export interface ApplicantsViewProps {
   ) => void;
 }
 
-export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compact = false }) => {
+export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compact = false, provinceId }) => {
   const { currentUser } = useAuth();
   const provincialPeople = currentUser?.role === "PROVINCIAL_DIRECTOR";
   const trackingPeople = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
@@ -281,6 +282,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     const needle = q.trim().toLowerCase();
     const matches = applicants.filter((a) => {
       if (a.status === "APPROVED") return false;
+      if (provinceId && a.provinceId !== provinceId) return false;
       if (filterStatus !== "ALL" && a.status !== filterStatus) return false;
       if (!needle) return true;
       return `${a.fullName} ${a.nationalId} ${a.phoneNumber} ${a.fieldOfStudy}`
@@ -291,7 +293,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
     return matches.sort((a, b) =>
       Number(needsAdmissionAction(b.status)) - Number(needsAdmissionAction(a.status)),
     );
-  }, [applicants, compact, filterStatus, q]);
+  }, [applicants, compact, filterStatus, provinceId, q]);
 
   const requestedPage = Number(searchParams.get("page") ?? 1);
   const pageCount = Math.max(1, Math.ceil(filteredApplicants.length / PEOPLE_PAGE_SIZE));

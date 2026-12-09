@@ -17,6 +17,7 @@ import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { PendingActionDot } from "./PendingActionDot.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { sortWorkspacePeople, type WorkspaceSortField } from "./workspace-people-sort.js";
+import { peopleProvince } from "./province-people-stats.js";
 import { workspaceProfilePath } from "./profile-address.js";
 
 type Notice = (
@@ -26,6 +27,7 @@ type Notice = (
 ) => void;
 
 export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "scientificSupervisorName" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
+  provinceId?: SupervisorWorkspaceUser["provinceId"];
   canCreateResearch?: boolean;
   cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
     stages?: Array<{ stageType: string; status: string }>;
@@ -252,8 +254,9 @@ export const SupervisorWorkspaceView: React.FC<{
   stageFilter?: "INTERN" | "APPRENTICE";
   readOnly?: boolean;
   loadPeople?: () => Promise<WorkspaceListPerson[]>;
+  provinceId?: string;
   profilePath?: typeof workspaceProfilePath;
-}> = ({ onNotify, stageFilter, readOnly = false, loadPeople, profilePath }) => {
+}> = ({ onNotify, stageFilter, readOnly = false, loadPeople, profilePath, provinceId }) => {
   const [users, setUsers] = useState<WorkspaceListPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -318,9 +321,8 @@ export const SupervisorWorkspaceView: React.FC<{
     setSearchParams(next, { replace: true });
   };
 
-  const scopedUsers = stageFilter
-    ? users.filter((user) => user.stage === stageFilter)
-    : users;
+  const scopedUsers = users.filter((user) =>
+    (!stageFilter || user.stage === stageFilter) && (!provinceId || peopleProvince(user) === provinceId));
   const pendingUsers = scopedUsers.filter((user) => user.pendingCount > 0);
   const needle = q.trim().toLowerCase();
   const filtered = sortWorkspacePeople((pendingOnly ? pendingUsers : scopedUsers).filter((user) => {
