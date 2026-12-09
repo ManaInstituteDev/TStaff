@@ -317,35 +317,40 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   };
 
   const stageNavigation = selectedCase ? (
-    <Card variant="default" padding={selectedStage ? "sm" : "md"}>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {stages.map(({ type, label }) => {
-          const stage = selectedCase.stages.find(
-            (item) => item.stageType === type,
-          );
-          if (!stage) return null;
-          const tileStyle = stageAppearance[stage.status].tile;
-          return (
-            <button
-              type="button"
-              key={stage.id}
-              aria-current={selectedStage?.id === stage.id ? "page" : undefined}
-              onClick={() =>
-                navigate(
-                  `/projects/${selectedCase.id}/stages/${stage.stageType}${context}`,
-                )
-              }
-              className={`rounded-xl border ${selectedStage ? "p-2" : "p-4"} text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
-            >
-              <div className="text-xs font-bold text-[#162F48]">{label}</div>
-              <div className="mt-2 text-xs font-medium text-[#496479]">
-                {statusLabel[stage.status]}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </Card>
+    <div className="space-y-3">
+      <h1 className="break-words text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
+        {selectedCase.title}
+      </h1>
+      <Card variant="default" padding={selectedStage ? "sm" : "md"}>
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {stages.map(({ type, label }) => {
+            const stage = selectedCase.stages.find(
+              (item) => item.stageType === type,
+            );
+            if (!stage) return null;
+            const tileStyle = stageAppearance[stage.status].tile;
+            return (
+              <button
+                type="button"
+                key={stage.id}
+                aria-current={selectedStage?.id === stage.id ? "page" : undefined}
+                onClick={() =>
+                  navigate(
+                    `/projects/${selectedCase.id}/stages/${stage.stageType}${context}`,
+                  )
+                }
+                className={`rounded-xl border ${selectedStage ? "p-2" : "p-4"} text-right transition hover:-translate-y-0.5 hover:border-[#087674] ${tileStyle}`}
+              >
+                <div className="text-xs font-bold text-[#162F48]">{label}</div>
+                <div className="mt-2 text-xs font-medium text-[#496479]">
+                  {statusLabel[stage.status]}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
   ) : null;
 
   if (selectedCase && selectedStage) {
@@ -520,9 +525,6 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
           ]}
         />
 
-        <h1 className="break-words text-xl font-bold tracking-tight text-[var(--ink)] md:text-2xl">
-          {selectedCase.title}
-        </h1>
         {stageNavigation}
 
         {canReview && (
