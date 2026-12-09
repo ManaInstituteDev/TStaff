@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build-and-push:
+    if: github.repository == 'ManaInstituteDev/TStaff'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -42,6 +43,6 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: ghcr.io/saliakhim/tstaff_remote-${{ matrix.service }}:latest
+          tags: ghcr.io/manainstitutedev/tstaff-${{ matrix.service }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
