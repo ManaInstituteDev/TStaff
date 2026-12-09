@@ -330,6 +330,10 @@ export const SupervisorUserProfileView: React.FC<{
     );
   }
 
+  const showResearcherScore = profile.stage === "INTERN" &&
+    (profile.researcherScore != null || (!provincial && profile.canCreateResearch));
+  const canEditResearcherScore = !tracking && !provincial && profile.canCreateResearch;
+
   return (
     <div className="flex flex-col gap-6">
       {!provincial?.embedded && <PageHeader
@@ -346,142 +350,141 @@ export const SupervisorUserProfileView: React.FC<{
         ]}
       />}
 
-      {/* 1. Personal Profile Section */}
-      <Card variant="default" className="order-last">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
-            <UserRound className="h-5 w-5 text-[#087674]" />
-            اطلاعات کاربری
-          </h2>
-          <div className="flex items-center gap-2">
-            <Badge
-              variant={profile.stage === "INTERN" ? "info" : "neutral"}
-              size="sm"
-            >
-              {profile.stage === "INTERN" ? "کارورز" : "کارآموز"}
-            </Badge>
-            {profile.pendingCount > 0 && (
-              <Badge variant="danger" dot size="sm">
-                {profile.pendingCount} مورد نیازمند اقدام
-              </Badge>
-            )}
-          </div>
-        </div>
-
-        {!provincial && !profile.canCreateResearch ? (
-          <div className="flex items-start gap-3 rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/70 p-4 text-xs leading-6 text-[#162F48]">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#087674]" />
-            <div>
-              شما صرفاً به پژوهش(های) منتسب‌شده دسترسی دارید و اطلاعات کامل
-              پروفایل هویتی برای این نوع انتساب نمایش داده نمی‌شود.
-            </div>
-          </div>
-        ) : (
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">کد ملی</dt>
-              <dd className="mt-1 font-mono font-semibold text-[#162F48]">
-                {profile.nationalId || "ثبت نشده"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">سن (عدد صحیح)</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">
-                {profile.age ? `${profile.age} سال` : "ثبت نشده"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">استان</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">
-                {profile.provinceName || "ثبت نشده"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">شهر</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">{profile.city ?? "ثبت نشده"}</dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-              <dt className="text-xs text-[#496479]">شماره همراه</dt>
-              <dd
-                dir="ltr"
-                className="mt-1 text-right font-mono font-semibold text-[#162F48]"
-              >
-                {profile.phoneNumber}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[#EAF3FA]/55 p-3 sm:col-span-2">
-              <dt className="text-xs text-[#496479]">تحصیلات و رشته</dt>
-              <dd className="mt-1 font-semibold text-[#162F48]">
-                {[
-                  profile.accountDetails?.education || profile.education,
-                  profile.fieldOfStudy,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "ثبت نشده"}
-              </dd>
-            </div>
-            {provincial && (
-              <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
-                <dt className="text-xs text-[#496479]">مدیر علمی منتسب</dt>
-                <dd className="mt-1 font-semibold text-[#162F48]">{provincial.activity.supervisorName ?? "تعیین نشده"}</dd>
+      <div className={`grid items-start gap-4 ${showResearcherScore ? "min-[1050px]:grid-cols-[minmax(0,1fr)_13rem]" : ""}`}>
+        <div className="min-w-0 space-y-4">
+          <Card variant="default">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
+                <UserRound className="h-5 w-5 text-[#087674]" />
+                اطلاعات کاربری
+              </h2>
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={profile.stage === "INTERN" ? "info" : "neutral"}
+                  size="sm"
+                >
+                  {profile.stage === "INTERN" ? "کارورز" : "کارآموز"}
+                </Badge>
+                {profile.pendingCount > 0 && (
+                  <Badge variant="danger" dot size="sm">
+                    {profile.pendingCount} مورد نیازمند اقدام
+                  </Badge>
+                )}
               </div>
-            )}
-            {[
-                ["نام", profile.accountDetails?.firstName],
-                ["نام خانوادگی", profile.accountDetails?.lastName],
-                ["کد ملی خوداظهاری", profile.accountDetails?.reportedNationalId],
-                ["تاریخ تولد", profile.accountDetails?.birthDate],
-                ["محل تولد", profile.accountDetails?.birthPlace],
-                [
-                  "جنسیت",
-                  { FEMALE: "زن", MALE: "مرد", OTHER: "سایر", "": "" }[
-                    profile.accountDetails?.gender ?? ""
-                  ],
-                ],
-                [
-                  "وضعیت تأهل",
-                  { SINGLE: "مجرد", MARRIED: "متأهل", OTHER: "سایر", "": "" }[
-                    profile.accountDetails?.maritalStatus ?? ""
-                  ],
-                ],
-                ["تعداد فرزندان", profile.accountDetails?.childrenCount],
-                ["تلفن ثابت", profile.accountDetails?.landline],
-                ["نشانی", profile.accountDetails?.address],
-                ["سوابق", profile.accountDetails?.experience],
-                ["مهارت‌ها", profile.accountDetails?.skills],
-            ].filter(([, value]) => !provincial || value != null).map(([label, value]) => (
-                <div key={label} className="rounded-xl bg-[#EAF3FA]/55 p-3">
-                  <dt className="text-xs text-[#496479]">{label}</dt>
-                  <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#162F48]">
-                    {value === "" || value == null ? "ثبت نشده" : value}
+            </div>
+
+            {!provincial && !profile.canCreateResearch ? (
+              <div className="flex items-start gap-3 rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/70 p-4 text-xs leading-6 text-[#162F48]">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#087674]" />
+                <div>
+                  شما صرفاً به پژوهش(های) منتسب‌شده دسترسی دارید و اطلاعات کامل
+                  پروفایل هویتی برای این نوع انتساب نمایش داده نمی‌شود.
+                </div>
+              </div>
+            ) : (
+              <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                  <dt className="text-xs text-[#496479]">کد ملی</dt>
+                  <dd className="mt-1 font-mono font-semibold text-[#162F48]">
+                    {profile.nationalId || "ثبت نشده"}
                   </dd>
                 </div>
-              ))}
-          </dl>
-        )}
-      </Card>
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                  <dt className="text-xs text-[#496479]">سن (عدد صحیح)</dt>
+                  <dd className="mt-1 font-semibold text-[#162F48]">
+                    {profile.age ? `${profile.age} سال` : "ثبت نشده"}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                  <dt className="text-xs text-[#496479]">استان</dt>
+                  <dd className="mt-1 font-semibold text-[#162F48]">
+                    {profile.provinceName || "ثبت نشده"}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                  <dt className="text-xs text-[#496479]">شهر</dt>
+                  <dd className="mt-1 font-semibold text-[#162F48]">{profile.city ?? "ثبت نشده"}</dd>
+                </div>
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                  <dt className="text-xs text-[#496479]">شماره همراه</dt>
+                  <dd
+                    dir="ltr"
+                    className="mt-1 text-right font-mono font-semibold text-[#162F48]"
+                  >
+                    {profile.phoneNumber}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-[#EAF3FA]/55 p-3 sm:col-span-2">
+                  <dt className="text-xs text-[#496479]">تحصیلات و رشته</dt>
+                  <dd className="mt-1 font-semibold text-[#162F48]">
+                    {[
+                      profile.accountDetails?.education || profile.education,
+                      profile.fieldOfStudy,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "ثبت نشده"}
+                  </dd>
+                </div>
+                {provincial && (
+                  <div className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                    <dt className="text-xs text-[#496479]">مدیر علمی منتسب</dt>
+                    <dd className="mt-1 font-semibold text-[#162F48]">{provincial.activity.supervisorName ?? "تعیین نشده"}</dd>
+                  </div>
+                )}
+                {[
+                    ["نام", profile.accountDetails?.firstName],
+                    ["نام خانوادگی", profile.accountDetails?.lastName],
+                    ["کد ملی خوداظهاری", profile.accountDetails?.reportedNationalId],
+                    ["تاریخ تولد", profile.accountDetails?.birthDate],
+                    ["محل تولد", profile.accountDetails?.birthPlace],
+                    [
+                      "جنسیت",
+                      { FEMALE: "زن", MALE: "مرد", OTHER: "سایر", "": "" }[
+                        profile.accountDetails?.gender ?? ""
+                      ],
+                    ],
+                    [
+                      "وضعیت تأهل",
+                      { SINGLE: "مجرد", MARRIED: "متأهل", OTHER: "سایر", "": "" }[
+                        profile.accountDetails?.maritalStatus ?? ""
+                      ],
+                    ],
+                    ["تعداد فرزندان", profile.accountDetails?.childrenCount],
+                    ["تلفن ثابت", profile.accountDetails?.landline],
+                    ["نشانی", profile.accountDetails?.address],
+                    ["سوابق", profile.accountDetails?.experience],
+                    ["مهارت‌ها", profile.accountDetails?.skills],
+                ].filter(([, value]) => !provincial || value != null).map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-[#EAF3FA]/55 p-3">
+                      <dt className="text-xs text-[#496479]">{label}</dt>
+                      <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-[#162F48]">
+                        {value === "" || value == null ? "ثبت نشده" : value}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            )}
+          </Card>
 
-      {profile.stage === "INTERN" && (profile.researcherScore != null || (!provincial && profile.canCreateResearch)) && <Card variant="default" title="نمره‌دهی پژوهشگر" subtitle="نمره از ۰ تا ۲۰ در چهار سطح مساوی">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {RESEARCHER_SCORE_LEVELS.map((level, index) => <div key={level.key} className={`rounded-xl border p-2 text-center text-xs ${profile.researcherScore != null && getResearcherScoreLevel(profile.researcherScore) === level.key ? "border-[var(--forest)] bg-[var(--forest)]/10 font-bold text-[var(--forest)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
-            <strong className="block">{level.label}</strong>
-            <span>{index === 3 ? "۱۵ تا ۲۰" : `${index * 5} تا کمتر از ${(index + 1) * 5}`}</span>
-          </div>)}
+          <ResearchProfileStats cases={profile.cases} />
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="min-w-36 flex-1">
-          <p className="text-xs text-[var(--muted)]">نمره فعلی: <strong className="text-[var(--ink)]">{profile.researcherScore == null ? "ثبت نشده" : `${profile.researcherScore} از ۲۰ · ${RESEARCHER_SCORE_LEVELS.find((level) => level.key === currentResearcherScoreLevel)?.label}`}</strong></p>
-            {!tracking && !provincial && profile.canCreateResearch && <label className="mt-2 block text-xs font-semibold">ثبت یا ویرایش نمره
-              <input type="number" min="0" max="20" step="0.1" inputMode="decimal" value={researcherScoreInput} onChange={(event) => setResearcherScoreInput(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm" />
-            </label>}
+
+        {showResearcherScore && <Card variant="default" padding="sm" title="نمره‌دهی پژوهشگر" className="w-full max-w-[18rem]">
+          <div className="grid gap-2">
+            <p className="text-xs text-[var(--muted)]">نمره فعلی: <strong className="text-[var(--ink)]">{profile.researcherScore == null ? "ثبت نشده" : `${profile.researcherScore} از ۲۰ · ${RESEARCHER_SCORE_LEVELS.find((level) => level.key === currentResearcherScoreLevel)?.label}`}</strong></p>
+            {canEditResearcherScore && <>
+              <label className="block text-xs font-semibold">نمره از ۰ تا ۲۰
+                <input type="number" min="0" max="20" step="0.1" inputMode="decimal" value={researcherScoreInput} onChange={(event) => setResearcherScoreInput(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--line)] bg-white px-2 py-1 text-base sm:min-h-9 sm:text-sm" />
+              </label>
+              <Button type="button" size="sm" loading={busyKey === "researcher-score"} disabled={busyKey !== null} onClick={() => void saveResearcherScore()}>ثبت نمره</Button>
+            </>}
           </div>
-          {!tracking && !provincial && profile.canCreateResearch && <Button type="button" loading={busyKey === "researcher-score"} disabled={busyKey !== null} onClick={() => void saveResearcherScore()}>ثبت نمره</Button>}
-        </div>
-      </Card>}
+        </Card>}
+      </div>
 
       {/* 2. Pending Actions Section */}
       {provincial?.activity.requests?.length ? (
-        <section className="order-first space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
+        <section className="space-y-3" aria-label="درخواست‌ها و موارد نیازمند رسیدگی">
           {provincial.activity.requests.map(({ id, title, status, createdAt }) => (
             <Card key={id} variant="elevated" className="space-y-2 border-[#087674]/20">
               <h3 className="text-sm font-bold text-[#162F48]">{title}</h3>
@@ -498,7 +501,7 @@ export const SupervisorUserProfileView: React.FC<{
       {!provincial && (profile.pendingStudyEvaluationId ||
         profile.changeRequests.length > 0) && (
         <section
-          className="order-first space-y-3"
+          className="space-y-3"
           aria-label="درخواست‌ها و موارد نیازمند رسیدگی"
         >
           {profile.pendingStudyEvaluationId && (
@@ -657,10 +660,8 @@ export const SupervisorUserProfileView: React.FC<{
         </section>
       )}
 
-      <ResearchProfileStats cases={profile.cases} />
-
       {/* 3. Authorized Research Cases */}
-      <section className="order-2 space-y-3" aria-label="مسئله‌پژوهی">
+      <section className="space-y-3" aria-label="مسئله‌پژوهی">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
             <FolderGit2 className="h-5 w-5 text-[#087674]" />
@@ -749,7 +750,7 @@ export const SupervisorUserProfileView: React.FC<{
       </section>
 
       {/* 4. Combined Chronological History */}
-      <section className="order-3 space-y-3" aria-label="تاریخچه مرتبط">
+      <section className="space-y-3" aria-label="تاریخچه مرتبط">
         <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
           <History className="h-5 w-5 text-[#087674]" />
           تاریخچه رخدادهای مرتبط ({profile.history?.length ?? 0})
