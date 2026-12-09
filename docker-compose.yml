@@ -15,7 +15,7 @@ services:
       retries: 5
 
   api:
-    image: ghcr.io/saliakhim/tstaff_remote-api:latest
+    image: ghcr.io/manainstitutedev/tstaff-api:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -38,7 +38,7 @@ services:
       - "4000"
 
   worker:
-    image: ghcr.io/saliakhim/tstaff_remote-worker:latest
+    image: ghcr.io/manainstitutedev/tstaff-worker:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -48,7 +48,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://tstaff:tstaff_change_me@postgres:5432/tstaff}
 
   web:
-    image: ghcr.io/saliakhim/tstaff_remote-web:latest
+    image: ghcr.io/manainstitutedev/tstaff-web:latest
     restart: unless-stopped
     depends_on:
       - api
