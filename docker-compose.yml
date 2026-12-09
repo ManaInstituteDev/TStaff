@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tstaff}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tstaff_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-tstaff}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tstaff} -d ${POSTGRES_DB:-tstaff}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://tstaff:tstaff_change_me@postgres:5432/tstaff}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      SESSION_SECRET: ${SESSION_SECRET:-replace-with-secure-32-char-secret}
+      COOKIE_SECRET: ${COOKIE_SECRET:-replace-with-secure-cookie-secret}
+      PRIVATE_FILES_DIR: /var/lib/tstaff/private-files
+      FILE_MAX_BYTES: ${FILE_MAX_BYTES:-26214400}
+    command: >
+      sh -c "./packages/database/node_modules/.bin/prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      && node apps/api/dist/main.js"
+    volumes:
+      - private_files:/var/lib/tstaff/private-files
+    expose:
+      - "4000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://tstaff:tstaff_change_me@postgres:5432/tstaff}
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+        VITE_WS_URL: ${VITE_WS_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+
+volumes:
+  postgres_data:
+  private_files:
