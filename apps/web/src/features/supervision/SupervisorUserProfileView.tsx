@@ -17,14 +17,16 @@ import {
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import type {
   ResearchChangeRequestDto,
-  StageStatus,
+
   StageType,
   SupervisorTraineeProfile,
+  SupervisorWorkspaceUser,
   ProvincialPersonActivity,
 } from "@tstaff/contracts";
 import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS } from "@tstaff/contracts";
 import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
+import { resolveWorkspaceProfileId } from "./profile-address.js";
 import { ResearchProfileStats } from "./ResearchProfileStats.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -49,15 +51,6 @@ const STAGE_LABELS: Record<StageType, string> = {
   EXPLANATION: "تبیین مسئله",
   PRESCRIPTION: "تجویز راهکار",
   SCENARIO: "سناریونویسی",
-};
-
-const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
-  PENDING: "شروع‌نشده",
-  IN_PROGRESS: "در حال انجام",
-  SUBMITTED: "در انتظار بررسی",
-  REVIEW_REQUIRED: "نیازمند بازبینی",
-  APPROVED: "تأییدشده",
-  REVISION_REQUESTED: "نیازمند اصلاح",
 };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -170,8 +163,12 @@ export const SupervisorUserProfileView: React.FC<{
     setLoading(true);
     setLoadError(null);
     try {
+      const profileId = userId.startsWith("~")
+        ? resolveWorkspaceProfileId(userId, (await apiClient.get<{ users: SupervisorWorkspaceUser[] }>("/scientific-supervisors/me/workspace")).users)
+        : userId;
+      if (!profileId) throw new Error("پژوهشگر در فهرست افراد قابل دسترسی یافت نشد.");
       const data = await apiClient.get<SupervisorTraineeProfile>(
-        `/scientific-supervisors/me/trainees/${encodeURIComponent(userId)}`,
+        `/scientific-supervisors/me/trainees/${encodeURIComponent(profileId)}`,
       );
       setProfile(data);
       setResearcherScoreInput(data.researcherScore == null ? "" : String(data.researcherScore));
@@ -350,8 +347,6 @@ export const SupervisorUserProfileView: React.FC<{
         ]}
       />}
 
-      <div className={`grid items-start gap-4 ${showResearcherScore ? "min-[1050px]:grid-cols-[minmax(0,1fr)_13rem]" : ""}`}>
-        <div className="min-w-0 space-y-4">
           <Card variant="default">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-bold text-[#162F48]">
@@ -373,6 +368,7 @@ export const SupervisorUserProfileView: React.FC<{
               </div>
             </div>
 
+            <div className={`grid items-start gap-4 ${showResearcherScore ? "min-[1050px]:grid-cols-[minmax(0,1fr)_13rem]" : ""}`}>
             {!provincial && !profile.canCreateResearch ? (
               <div className="flex items-start gap-3 rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/70 p-4 text-xs leading-6 text-[#162F48]">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#087674]" />
@@ -464,12 +460,8 @@ export const SupervisorUserProfileView: React.FC<{
                   ))}
               </dl>
             )}
-          </Card>
-
-          <ResearchProfileStats cases={profile.cases} />
-        </div>
-
-        {showResearcherScore && <Card variant="default" padding="sm" title="نمره‌دهی پژوهشگر" className="w-full max-w-[18rem]">
+        {showResearcherScore && <section className="w-full max-w-[18rem] rounded-xl border border-[var(--line)] bg-[var(--surface-muted)] p-3" aria-labelledby="researcher-score-heading">
+          <h3 id="researcher-score-heading" className="mb-2 text-sm font-bold">نمره‌دهی پژوهشگر</h3>
           <div className="grid gap-2">
             <p className="text-xs text-[var(--muted)]">نمره فعلی: <strong className="text-[var(--ink)]">{profile.researcherScore == null ? "ثبت نشده" : `${profile.researcherScore} از ۲۰ · ${RESEARCHER_SCORE_LEVELS.find((level) => level.key === currentResearcherScoreLevel)?.label}`}</strong></p>
             {canEditResearcherScore && <>
@@ -479,8 +471,10 @@ export const SupervisorUserProfileView: React.FC<{
               <Button type="button" size="sm" loading={busyKey === "researcher-score"} disabled={busyKey !== null} onClick={() => void saveResearcherScore()}>ثبت نمره</Button>
             </>}
           </div>
-        </Card>}
-      </div>
+        </section>}
+            </div>
+          </Card>
+      <ResearchProfileStats cases={profile.cases} />
 
       {/* 2. Pending Actions Section */}
       {provincial?.activity.requests?.length ? (
@@ -690,55 +684,20 @@ export const SupervisorUserProfileView: React.FC<{
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {casePageData.items.map((c) => (
-              <Card
+              <Link
                 key={c.id}
-                variant="default"
-                className="flex flex-col justify-between gap-3"
+                to={`/projects/${encodeURIComponent(c.id)}?${provincial ? "applicantId" : "researcherId"}=${encodeURIComponent(profile.id)}`}
+                className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               >
-                <div>
+                <Card variant="default" className="h-full transition hover:border-[var(--forest)]">
                   <div className="flex items-center justify-between gap-2">
                     <ResearchStageProgress stages={c.stages} className="w-20" />
-                    {!provincial && <div className="flex items-center gap-2 text-xs text-[#496479]">
-                      <span>{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>
-                    </div>}
+                    {!provincial && <span className="text-xs text-[#496479]">{c.canReview ? "اختیار بررسی" : "فقط مشاهده"}</span>}
                   </div>
-                  <h3 className="mt-2 text-base font-bold text-[#162F48]">
-                    {c.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#496479]">
-                    موضوع: {c.subject}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {c.stages.map((s) => (
-                      <Badge
-                        key={s.id}
-                        size="sm"
-                        variant={
-                          s.status === "APPROVED"
-                            ? "success"
-                            : s.status === "SUBMITTED" ||
-                                s.status === "REVIEW_REQUIRED"
-                              ? "warning"
-                              : s.status === "REVISION_REQUESTED"
-                                ? "danger"
-                                : "neutral"
-                        }
-                      >
-                        {STAGE_LABELS[s.stageType]}:{" "}
-                        {STAGE_STATUS_LABELS[s.status]}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex justify-end border-t border-[#087674]/10 pt-2">
-                  <Link
-                    to={`/projects/${encodeURIComponent(c.id)}?${provincial ? "applicantId" : "researcherId"}=${encodeURIComponent(profile.id)}`}
-                    className="rounded-xl bg-[#087674] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#07595E]"
-                  >
-                    {provincial ? "مشاهده مراحل و گزارش‌ها" : "مشاهده مراحل و محتوا"}
-                  </Link>
-                </div>
-              </Card>
+                  <h3 className="mt-2 break-words text-base font-bold text-[#162F48]">{c.title}</h3>
+                  <p className="mt-1 break-words text-xs text-[#496479]">موضوع: {c.subject}</p>
+                </Card>
+              </Link>
             ))}
           </div>
         )}

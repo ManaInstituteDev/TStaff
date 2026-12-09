@@ -3,6 +3,7 @@ import { StaticRouter } from "react-router-dom";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { describe, expect, it } from "vitest";
 import { WorkspaceUserCards, WorkspaceUsersTable } from "./SupervisorWorkspaceView.js";
+import { resolveWorkspaceProfileId, workspaceProfilePath } from "./profile-address.js";
 
 const apprentice: SupervisorWorkspaceUser = {
   id: "assigned/user",
@@ -29,7 +30,7 @@ describe("mobile scientific workspace (FR-027, AT-24)", () => {
   it("shows apprentice details and links to the existing profile", () => {
     const markup = renderCards([apprentice]);
 
-    expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
+    expect(markup).toContain(`href="/supervision/users/~${encodeURIComponent("کارآموز-نمونه")}"`);
     expect(markup).toContain("کارآموز نمونه");
     expect(markup).not.toContain("09120000000");
     expect(markup).not.toContain("در انتظار ارزیابی مطالعه");
@@ -60,10 +61,19 @@ it("links profiles and active research separately in the workspace table (FR-027
   expect(markup).toContain('scope="col" class="p-3 text-start">مدیر علمی منتسب');
   expect(markup.match(/مدیر نمونه/g)).toHaveLength(2);
   expect(markup).toContain("نیازمند اقدام");
-  expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
+  expect(markup).toContain(`href="/supervision/users/~${encodeURIComponent("کارآموز-نمونه")}"`);
   expect(markup).toContain('href="/projects/case%2Fone?researcherId=assigned%2Fuser"');
   expect(markup).not.toContain("پژوهش آرشیوشده");
   expect(markup).not.toContain("قدیمی‌ترین اقدام باز");
+});
+
+it("resolves named links only within the permitted directory and disambiguates duplicate names (FR-027, AT-24)", () => {
+  const people = [apprentice, { ...apprentice, id: "another" }];
+  const path = workspaceProfilePath(apprentice.id, apprentice.fullName, people);
+  const segment = decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
+  expect(resolveWorkspaceProfileId(segment, people)).toBe(apprentice.id);
+  expect(resolveWorkspaceProfileId(segment, people.slice(1))).toBeUndefined();
+  expect(resolveWorkspaceProfileId("~کارآموز-نمونه", people)).toBeUndefined();
 });
 
 it("shows start date, score and photo for apprentices without listing phone numbers (FR-026, FR-027, AT-15, AT-24)", () => {

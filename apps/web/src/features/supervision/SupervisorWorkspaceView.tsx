@@ -17,6 +17,7 @@ import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { PendingActionDot } from "./PendingActionDot.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { sortWorkspacePeople, type WorkspaceSortField } from "./workspace-people-sort.js";
+import { workspaceProfilePath } from "./profile-address.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -54,21 +55,18 @@ function location(person: WorkspaceListPerson) {
   return [person.provinceName, person.city || "شهر ثبت نشده"].filter(Boolean).join(" · ");
 }
 
-function workspaceProfilePath(userId: string): string {
-  return `/supervision/users/${encodeURIComponent(userId)}`;
-}
-
-export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = workspaceProfilePath }: {
+export function WorkspaceUserCards({ users, mobileOnly = true, directory = users, profilePath = workspaceProfilePath }: {
   users: WorkspaceListPerson[];
+  directory?: WorkspaceListPerson[];
   mobileOnly?: boolean;
-  profilePath?: (id: string) => string;
+  profilePath?: typeof workspaceProfilePath;
 }) {
   return (
     <ul className={mobileOnly ? "space-y-3 min-[900px]:hidden" : "grid gap-3 sm:grid-cols-2"}>
       {users.map((user) => (
         <li key={user.id}>
           <Link
-            to={profilePath(user.id)}
+            to={profilePath(user.id, user.fullName, directory)}
             className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           >
             <div className="flex items-center gap-3">
@@ -128,9 +126,10 @@ function WorkspacePagination({ page, total, onPageChange }: {
   );
 }
 
-export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false, stageFilter }: {
+export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath, readOnly = false, stageFilter, directory = users }: {
   users: WorkspaceListPerson[];
-  profilePath?: (id: string) => string;
+  profilePath?: typeof workspaceProfilePath;
+  directory?: WorkspaceListPerson[];
   readOnly?: boolean;
   stageFilter?: "APPRENTICE" | "INTERN" | undefined;
 }) {
@@ -167,7 +166,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
     <>
     <ul className="grid gap-2 min-[900px]:hidden">
       {users.map((user) => {
-        const personPath = profilePath(user.id);
+        const personPath = profilePath(user.id, user.fullName, directory);
         return (
           <li key={user.id}>
             <ResponsiveDisclosure
@@ -211,7 +210,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
         </thead>
         <tbody className="divide-y divide-[var(--line)]">
           {users.map((user) => {
-            const personPath = profilePath(user.id);
+            const personPath = profilePath(user.id, user.fullName, directory);
             return (
               <tr
                 key={user.id}
@@ -253,7 +252,7 @@ export const SupervisorWorkspaceView: React.FC<{
   stageFilter?: "INTERN" | "APPRENTICE";
   readOnly?: boolean;
   loadPeople?: () => Promise<WorkspaceListPerson[]>;
-  profilePath?: (id: string) => string;
+  profilePath?: typeof workspaceProfilePath;
 }> = ({ onNotify, stageFilter, readOnly = false, loadPeople, profilePath }) => {
   const [users, setUsers] = useState<WorkspaceListPerson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -430,14 +429,14 @@ export const SupervisorWorkspaceView: React.FC<{
               }
             />
           ) : (
-            <WorkspaceUsersTable users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} stageFilter={stageFilter} />
+            <WorkspaceUsersTable directory={users} users={readOnly ? pageUsers : filtered} profilePath={profilePath} readOnly={readOnly} stageFilter={stageFilter} />
           )}
         </div>
       </Card>
-      {stageFilter && showResults && <WorkspaceUserCards users={readOnly ? pageUsers : filtered} profilePath={profilePath} />}
+      {stageFilter && showResults && <WorkspaceUserCards directory={users} users={readOnly ? pageUsers : filtered} profilePath={profilePath} />}
       {(!stageFilter || readOnly) && showResults && (
         <>
-          {!stageFilter && <WorkspaceUserCards users={pageUsers} mobileOnly={false} profilePath={profilePath} />}
+          {!stageFilter && <WorkspaceUserCards directory={users} users={pageUsers} mobileOnly={false} profilePath={profilePath} />}
           {pageCount > 1 && <WorkspacePagination page={page} total={pageCount} onPageChange={(nextPage) => {
             const next = new URLSearchParams(searchParams);
             if (nextPage === 1) next.delete("page");
