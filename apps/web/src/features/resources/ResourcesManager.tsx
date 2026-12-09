@@ -615,7 +615,7 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
               <ResourceReadOnlyStep resource={selectedResource} step={wizardStep}
                 onDownloadError={() => onNotify("error", "دریافت گزارش انجام نشد")} />
               <Button type="button" size="sm" variant="ghost" onClick={() => navigate(sourcePath)}>
-                بازگشت به منابع و مصاحبه‌ها
+                بازگشت به مصاحبه
               </Button>
             </>
           )}

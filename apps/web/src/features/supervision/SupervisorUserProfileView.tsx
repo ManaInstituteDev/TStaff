@@ -47,7 +47,7 @@ type Notice = (
 ) => void;
 
 const STAGE_LABELS: Record<StageType, string> = {
-  SOURCES: "منابع و مصاحبه‌ها",
+  SOURCES: "مصاحبه",
   EXPLANATION: "تبیین مسئله",
   PRESCRIPTION: "تجویز راهکار",
   SCENARIO: "سناریونویسی",

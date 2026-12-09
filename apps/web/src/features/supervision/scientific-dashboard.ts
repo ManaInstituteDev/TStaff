@@ -8,7 +8,7 @@ const people = [
   { stage: "APPRENTICE", label: "کارآموز" },
 ] as const;
 const researchStages = [
-  { key: "SOURCES", label: "منابع و مصاحبه‌ها", color: "var(--figma-gold)" },
+  { key: "SOURCES", label: "مصاحبه", color: "var(--figma-gold)" },
   { key: "EXPLANATION", label: "تبیین مسئله", color: "var(--figma-teal)" },
   { key: "PRESCRIPTION", label: "تجویز راهکار", color: "var(--figma-blue)" },
   { key: "SCENARIO", label: "سناریونویسی", color: "var(--figma-sidebar)" },

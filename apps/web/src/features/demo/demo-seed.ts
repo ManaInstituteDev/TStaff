@@ -780,7 +780,7 @@ export const DEMO_SETTINGS: SystemSetting[] = [
   {
     key: "deadline_days.SOURCES",
     value: "14",
-    description: "مهلت مرحله ۱: منابع و مصاحبه‌ها (روز)",
+    description: "مهلت مرحله ۱: مصاحبه (روز)",
     updatedAt: createdAt,
   },
   {

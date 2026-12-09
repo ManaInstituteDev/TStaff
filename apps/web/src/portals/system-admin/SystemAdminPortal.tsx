@@ -62,7 +62,7 @@ interface ManagerRow {
 const DEADLINE_KEYS = [
   {
     key: "deadline_days.SOURCES",
-    label: "مهلت مرحله ۱: منابع و مصاحبه‌ها (روز)",
+    label: "مهلت مرحله ۱: مصاحبه (روز)",
     fallback: "14",
   },
   {

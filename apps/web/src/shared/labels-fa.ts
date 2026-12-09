@@ -14,7 +14,7 @@ export const statusLabelFa = (status: string) => ({
 }[status] ?? "نامشخص");
 
 export const stageLabelFa = (stage: string) => ({
-  SOURCES: "منابع و مصاحبه‌ها", EXPLANATION: "تبیین مسئله",
+  SOURCES: "مصاحبه", EXPLANATION: "تبیین مسئله",
   PRESCRIPTION: "تجویز راهکار", SCENARIO: "سناریونویسی",
 }[stage] ?? "مرحله پژوهش");
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, Shield, User, X } from "lucide-react";
+import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, User, X } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";
@@ -325,10 +325,6 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                       {activeConversation?.otherParticipant ? getRoleLabel(activeConversation.otherParticipant.role) : "کانال مستقیم دونفره"}
                     </span>
                   </div>
-                </div>
-                <div className="hidden items-center gap-1.5 text-[11px] text-[#087674] sm:flex">
-                  <Shield className="h-3.5 w-3.5" />
-                  <span>ارتباط دونفره ایمن</span>
                 </div>
               </div>
 

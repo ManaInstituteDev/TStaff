@@ -40,7 +40,7 @@ type Notice = (
 ) => void;
 
 const stages: Array<{ type: StageType; label: string }> = [
-  { type: "SOURCES", label: "منابع و مصاحبه‌ها" },
+  { type: "SOURCES", label: "مصاحبه" },
   { type: "EXPLANATION", label: "تبیین مسئله" },
   { type: "PRESCRIPTION", label: "تجویز راهکار" },
   { type: "SCENARIO", label: "سناریونویسی" },
