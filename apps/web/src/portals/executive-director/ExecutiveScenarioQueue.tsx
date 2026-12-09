@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { ApproveScenarioExecutiveDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -23,6 +23,8 @@ export function ExecutiveScenarioQueue({ onNotify, embedded = false }: {
   embedded?: boolean;
   onNotify: (kind: "success" | "error", title: string, message?: string) => void;
 }) {
+  const [searchParams] = useSearchParams();
+  const requestedScenarioId = searchParams.get("scenarioId");
   const [view, setView] = useState<"pending" | "bank">("pending");
   const [items, setItems] = useState<ExecutiveScenarioItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +46,11 @@ export function ExecutiveScenarioQueue({ onNotify, embedded = false }: {
   }, [view]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!requestedScenarioId) return;
+    const requested = items.find(({ id }) => id === requestedScenarioId);
+    if (requested) setSelection(requested);
+  }, [items, requestedScenarioId]);
   useAutoRefresh(() => load(true), embedded && !loading && !busy && !selection);
 
   async function approve() {

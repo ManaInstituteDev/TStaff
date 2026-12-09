@@ -16,10 +16,11 @@ import "./scientific-dashboard.css";
 type WorkQueueRow = ScientificDashboardData["rows"][number] & {
   managers?: { scientific: string | null; provincial: string | null };
   assignmentPath?: string;
+  searchText?: string;
 };
 
-export function WorkQueue({ rows, action, tracking = false, description }: {
-  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean; description?: string | undefined;
+export function WorkQueue({ rows, action, tracking = false }: {
+  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -28,7 +29,7 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
   const pendingOnly = tracking && searchParams.get("pending") === "1";
   const filtered = rows.filter((row) =>
     (!pendingOnly || row.count > 0) &&
-    [row.name, row.phoneNumber, row.group, row.managers?.scientific, row.managers?.provincial]
+    [row.name, row.phoneNumber, row.group, row.searchText, row.managers?.scientific, row.managers?.provincial]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase()),
   );
   const pagination = paginateDashboardRows(filtered, requestedPage);
@@ -67,22 +68,21 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
   return (
     <section
       className="scientific-dashboard__card scientific-dashboard__queue"
-      aria-label={tracking ? "کارتابل مدیریت" : "کاربران نیازمند اقدام"}
+      aria-label={tracking ? "نیازمند اقدام" : "کاربران نیازمند اقدام"}
     >
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2>{tracking ? "کارتابل مدیریت" : "کاربران نیازمند اقدام"}</h2>
-          {(description || tracking) && <p>{description ?? "کاربران و پرونده‌های پذیرش شبکه"}</p>}
+          <h2>{tracking ? "نیازمند اقدام" : "کاربران نیازمند اقدام"}</h2>
         </div>
         {action}
       </header>
       {tracking && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input type="search" aria-label="جست‌وجوی کارتابل" placeholder="نام، شماره همراه یا نام مدیر"
+          <input type="search" aria-label="جست‌وجوی کارتابل" placeholder="نام، شماره همراه، سناریو یا مدیر"
             className="min-w-40 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"
             value={query} onChange={(event) => changeFilter(event.target.value, pendingOnly)} />
           {[
-            { pending: false, label: "همهٔ کاربران", count: rows.length },
+            { pending: false, label: "همهٔ موارد", count: rows.length },
             { pending: true, label: "نیازمند اقدام", count: rows.filter(({ count }) => count > 0).length },
           ].map(({ pending, label, count }) => (
             <button type="button" key={label} aria-pressed={pendingOnly === pending}
@@ -112,9 +112,11 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
                 </div>
                 {tracking && (
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    <span>علمی · {row.managers?.scientific ?? "تعیین نشده"}</span>
-                    <span>استانی · {row.managers?.provincial ?? "تعیین نشده"}</span>
-                    {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                    {row.managers ? <>
+                      <span>علمی · {row.managers.scientific ?? "تعیین نشده"}</span>
+                      <span>استانی · {row.managers.provincial ?? "تعیین نشده"}</span>
+                      {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                    </> : <span>—</span>}
                   </div>
                 )}
               </li>
@@ -124,14 +126,14 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
         <div
           className="scientific-dashboard__desktop-queue overflow-x-auto overscroll-x-contain"
           role="region"
-          aria-label="جدول کارتابل"
+          aria-label={tracking ? "جدول نیازمند اقدام" : "جدول کارتابل"}
           tabIndex={0}
         >
           <table>
             <thead>
               <tr>
-                <th scope="col">عضو</th>
-                <th scope="col">سمت</th>
+                <th scope="col">{tracking ? "مورد" : "عضو"}</th>
+                <th scope="col">{tracking ? "نوع" : "سمت"}</th>
                 {tracking && <th scope="col">مدیر علمی و مدیر استانی</th>}
                 <th scope="col">اقدام‌های مورد نیاز</th>
                 <th scope="col">تاریخ پیگیری</th>
@@ -157,9 +159,11 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
                     <td>{row.group}</td>
                     {tracking && (
                       <td className="min-w-40">
-                        <div>علمی · {row.managers?.scientific ?? "تعیین نشده"}</div>
-                        <div>استانی · {row.managers?.provincial ?? "تعیین نشده"}</div>
-                        {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                        {row.managers ? <>
+                          <div>علمی · {row.managers.scientific ?? "تعیین نشده"}</div>
+                          <div>استانی · {row.managers.provincial ?? "تعیین نشده"}</div>
+                          {row.assignmentPath && <Link className="underline" to={row.assignmentPath}>انتساب‌ها</Link>}
+                        </> : "—"}
                       </td>
                     )}
                     <td>
@@ -189,7 +193,7 @@ export function WorkQueue({ rows, action, tracking = false, description }: {
       {pagination.totalPages > 1 && (
         <nav
           className="scientific-dashboard__pagination"
-          aria-label="صفحه‌بندی کارتابل مدیریت"
+          aria-label="صفحه‌بندی نیازمند اقدام"
         >
           <button
             type="button"

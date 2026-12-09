@@ -1,6 +1,5 @@
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
-import { ExecutiveScenarioQueue } from "../executive-director/ExecutiveScenarioQueue.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   Clock,
@@ -54,6 +53,13 @@ interface ManagerRecord {
   createdAt?: string;
 }
 
+interface ExecutiveScenarioApproval {
+  id: string;
+  title: string;
+  caseTitle: string;
+  caseCode: string;
+}
+
 interface ProvincialScopeRow {
   managerId: string;
   provinceId: string;
@@ -92,6 +98,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [scopes, setScopes] = useState<ProvincialScopeRow[]>([]);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
   const [worklist, setWorklist] = useState<TrackingWorklistPerson[]>([]);
+  const [pendingScenarios, setPendingScenarios] = useState<ExecutiveScenarioApproval[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEventDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -123,16 +130,20 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     if (!background) setError(null);
     try {
       if (activeTab === "pipeline") {
-        const [sumRes, worklistRes] = await Promise.all(
+        const [sumRes, worklistRes, scenarioRes] = await Promise.all(
           [
             apiClient.get<GeneralDirectorSummary>(
               "/reporting/general-director-summary",
             ),
             apiClient.get<TrackingWorklistPerson[]>(executive ? "/reporting/executive-overdue-worklist" : "/reporting/tracking-worklist"),
+            executive
+              ? apiClient.get<ExecutiveScenarioApproval[]>("/executive/scenarios/pending")
+              : Promise.resolve([] as ExecutiveScenarioApproval[]),
           ],
         );
         setSummary(sumRes);
         setWorklist(worklistRes);
+        setPendingScenarios(scenarioRes);
       } else if (activeTab === "managers") {
         const [mgrRes, scopeRes] = await Promise.all([
           apiClient.get<ManagerRecord[]>("/users/managers"),
@@ -314,9 +325,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     );
   });
 
-  const peopleQueue = activeTab === "pipeline" ? (
-    <WorkQueue tracking description={executive ? "کارهای باز مدیران علمی و پیگیری پس از سه روز" : undefined} rows={worklist
-      .map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
+  const peopleQueueRows = [
+    ...worklist.map(({ id, fullName, phoneNumber, role, kind, pendingCount, oldestPendingAt, scientificManager, provincialManager }) => {
         const key = encodeURIComponent(id);
         const isTrainee = role === "INTERN" || role === "APPRENTICE";
         const assignmentPath = isTrainee ? `/tracking/users?userId=${key}` : undefined;
@@ -329,10 +339,22 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
           managers: { scientific: scientificManager, provincial: provincialManager },
           assignmentPath,
         };
-      })
-      .sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
+      }),
+    ...pendingScenarios.map((scenario) => ({
+        to: `/executive/scenarios?scenarioId=${encodeURIComponent(scenario.id)}`,
+        name: scenario.title,
+        phoneNumber: scenario.caseCode ?? "",
+        group: "تأیید اجرایی سناریو",
+        count: 1,
+        date: null,
+        searchText: scenario.caseTitle,
+      })),
+  ].sort((left, right) => Number(right.count > 0) - Number(left.count > 0)
         || (left.date ?? "9999").localeCompare(right.date ?? "9999")
-        || left.name.localeCompare(right.name, "fa"))} />
+        || left.name.localeCompare(right.name, "fa"));
+
+  const peopleQueue = activeTab === "pipeline" ? (
+    <WorkQueue tracking rows={peopleQueueRows} />
   ) : null;
 
   const createManagerButton = (
@@ -358,7 +380,6 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         actions={activeTab === "managers" && !executive ? createManagerButton : undefined}
       />}
 
-      {executive && activeTab === "pipeline" && <ExecutiveScenarioQueue onNotify={onNotify} embedded />}
       {loading ? (
         <LoadingState message="در حال دریافت داده‌های شبکه..." />
       ) : error ? (
