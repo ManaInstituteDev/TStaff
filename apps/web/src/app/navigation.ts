@@ -21,14 +21,15 @@ export function getRoleLabel(role: string): string {
   return (ROLE_LABELS as Partial<Record<string, string>>)[role] ?? "نقش نامشخص";
 }
 
+const chatItem: NavigationItem = { to: "/messages", label: "گپ" };
 const userItems: NavigationItem[] = [
   { to: "/library", label: "کتابخانه" },
-  { to: "/messages", label: "گفت‌وگو" },
+  chatItem,
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: [
     { to: "/apprentice/dashboard", label: "کارنما" },
-    { ...userItems[1]!, label: "گپ" },
+    chatItem,
   ],
   INTERN: [{ to: "/projects", label: "کارنما" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
@@ -44,12 +45,12 @@ const menus: Record<SystemRole, NavigationItem[]> = {
       ],
     },
     { to: "/library", label: "کتابخانه" },
-    { to: "/messages", label: "گفت‌وگو" },
+    chatItem,
   ],
   PROVINCIAL_DIRECTOR: [
     { to: "/province/metrics", label: "کارنما" },
     { to: "/admissions", label: "افراد" },
-    { to: "/messages", label: "چت آنلاین" },
+    chatItem,
     { to: "/resource-bank", label: "بانک منابع" },
   ],
   EXECUTIVE_DIRECTOR: [
@@ -60,7 +61,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/tracking/users", label: "کاربران" },
     { to: "/library", label: "کتابخانه" },
     { to: "/resource-bank", label: "بانک منابع" },
-    { to: "/messages", label: "گفت‌وگو" },
+    chatItem,
   ],
   TRACKING_DIRECTOR: [
     { to: "/tracking/pipeline", label: "پایش شبکه" },
@@ -69,12 +70,12 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/resource-bank", label: "بانک منابع" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
     { to: "/library", label: "کتابخانه" },
-    { to: "/messages", label: "گفت‌وگو" },
+    chatItem,
   ],
   SUPPORT_DIRECTOR: [
     { to: "/support/tickets", label: "درخواست‌های پشتیبانی" },
     { to: "/support/users", label: "کاربران" },
-    { to: "/messages", label: "گفت‌وگو" },
+    chatItem,
   ],
   SYSTEM_ADMIN: [
     { to: "/management/overview", label: "نمای کلی" },

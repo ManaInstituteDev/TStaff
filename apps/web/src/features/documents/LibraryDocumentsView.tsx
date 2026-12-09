@@ -236,7 +236,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       ) : documents.length === 0 ? (
         <EmptyState title="هنوز سندی منتشر نشده است" icon={<FileText size={24} />} />
       ) : (
-        <Card variant="default" title="اسناد منتشرشده">
+        <Card variant="default" title={isApprentice ? "منابع مطالعاتی" : "اسناد منتشرشده"}>
           <ul className="grid gap-2 min-[900px]:hidden">
             {documents.map((document) => (
               <li key={document.id}>
