@@ -15,11 +15,7 @@ services:
       retries: 5
 
   api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      args:
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    image: ghcr.io/saliakhim/tstaff_remote-api:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -42,11 +38,7 @@ services:
       - "4000"
 
   worker:
-    build:
-      context: .
-      dockerfile: apps/worker/Dockerfile
-      args:
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    image: ghcr.io/saliakhim/tstaff_remote-worker:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -56,13 +48,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://tstaff:tstaff_change_me@postgres:5432/tstaff}
 
   web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
-        VITE_API_URL: ${VITE_API_URL:-/api/v1}
-        VITE_WS_URL: ${VITE_WS_URL:-}
+    image: ghcr.io/saliakhim/tstaff_remote-web:latest
     restart: unless-stopped
     depends_on:
       - api
