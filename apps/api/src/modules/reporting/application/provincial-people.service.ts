@@ -11,6 +11,7 @@ import { ProvincialApplicantScope } from "../../applicants/application/provincia
 import { ResearchService } from "../../research/application/research.service.js";
 import { ChangeRequestsService } from "../../research/application/change-requests.service.js";
 import { SupervisorWorkspaceService } from "../../research/application/supervisor-workspace.service.js";
+import { AssignmentsService } from "../../assignments/application/assignments.service.js";
 
 @Injectable()
 export class ProvincialPeopleService {
@@ -30,6 +31,8 @@ export class ProvincialPeopleService {
     private readonly research: Pick<ResearchService, "listCasesForResearchers">,
     @Inject(ChangeRequestsService)
     private readonly changes: Pick<ChangeRequestsService, "list">,
+    @Inject(AssignmentsService)
+    private readonly assignments: Pick<AssignmentsService, "getSupervisorsForUser">,
     @Optional() @Inject(SupervisorWorkspaceService)
     private readonly workspace?: Pick<SupervisorWorkspaceService, "getResearcherScores">,
   ) {}
@@ -48,14 +51,16 @@ export class ProvincialPeopleService {
     const cases = await this.research.listCasesForResearchers(users.map(({ id }) => id));
     return Promise.all(applicants.map(async (applicant) => {
       const user = byApplicant.get(applicant.id);
-      const [profile, evaluation] = user ? await Promise.all([
+      const [profile, evaluation, assignments] = user ? await Promise.all([
         this.identity.getRecordedAccountDetails(user.id),
         this.identity.getStudyEvaluationForUser(user.id),
-      ]) : [null, null];
+        this.assignments.getSupervisorsForUser(user.id),
+      ]) : [null, null, []];
       return {
         ...applicant.toJSON(),
         city: profile?.city ?? applicant.city,
         avatarUrl: user?.avatarUrl ?? null,
+        scientificSupervisorName: assignments.find(({ isPrimary, revokedAt }) => isPrimary && !revokedAt)?.supervisorName ?? null,
         apprenticeshipStartedAt: user?.createdAt.toISOString() ?? null,
         apprenticeshipScore: evaluation?.score ?? null,
         researcherScore: user?.stage === "INTERN" ? scores.get(user.id) ?? null : null,

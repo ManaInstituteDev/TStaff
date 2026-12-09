@@ -23,7 +23,7 @@ type Notice = (
   message?: string,
 ) => void;
 
-export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
+export type WorkspaceListPerson = Pick<SupervisorWorkspaceUser, "id" | "fullName" | "phoneNumber" | "stage" | "pendingCount" | "oldestPendingAt" | "city" | "provinceName" | "avatarUrl" | "scientificSupervisorName" | "apprenticeshipStartedAt" | "apprenticeshipScore" | "researcherScore"> & {
   canCreateResearch?: boolean;
   cases: Array<Pick<SupervisorWorkspaceUser["cases"][number], "id" | "title" | "status"> & {
     stages?: Array<{ stageType: string; status: string }>;
@@ -83,6 +83,7 @@ export function WorkspaceUserCards({ users, mobileOnly = true, profilePath = wor
                     <div className="flex gap-1"><dt>نمره کارآموزی</dt><dd>{grade(user.apprenticeshipScore)}</dd></div>
                   </dl>
                 )}
+                <p className="mt-1 text-xs text-[var(--muted)]">مدیر علمی منتسب · <strong className="break-words text-[var(--ink)]">{user.scientificSupervisorName ?? "تعیین نشده"}</strong></p>
                 {user.stage === "INTERN" && <p className="mt-1 text-xs text-[var(--muted)]">نمره پژوهشگر: <strong className="text-[var(--ink)]">{researcherGrade(user.researcherScore)}</strong></p>}
               </div>
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
@@ -176,6 +177,10 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
               {!readOnly && !user.canCreateResearch && <Badge variant="neutral" size="sm">فقط انتساب پژوهش</Badge>}
               <dl className="grid gap-2 text-sm">
                 <div>
+                  <dt className="text-xs text-[var(--muted)]">مدیر علمی منتسب</dt>
+                  <dd className="break-words">{user.scientificSupervisorName ?? "تعیین نشده"}</dd>
+                </div>
+                <div>
                   <dt className="text-xs text-[var(--muted)]">{apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}</dt>
                   <dd>{projects(user, personPath)}</dd>
                 </div>
@@ -195,6 +200,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
             <th scope="col" className="p-3 text-start">
               نام و مشخصات
             </th>
+            <th scope="col" className="p-3 text-start">مدیر علمی منتسب</th>
             <th scope="col" className="p-3 text-start">
               {apprentices ? "تاریخ شروع کارآموزی" : "مسئله‌پژوهی"}
             </th>
@@ -227,6 +233,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                     </Badge>
                   )}
                 </th>
+                <td className="break-words p-3">{user.scientificSupervisorName ?? "تعیین نشده"}</td>
                 <td className="p-3">{projects(user, personPath)}</td>
                 {apprentices && <td className="p-3">{grade(user.apprenticeshipScore)}</td>}
                 {researchers && <td className="p-3"><span className="font-semibold">{researcherGrade(user.researcherScore)}</span></td>}

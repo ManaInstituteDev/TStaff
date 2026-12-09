@@ -46,6 +46,7 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       resourceBank,
     );
     const changes = { list: vi.fn() };
+    const assignments = { getSupervisorsForUser: vi.fn().mockResolvedValue([]) };
     const service = new ProvincialPeopleService(
       applicants,
       scope,
@@ -53,13 +54,18 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       identity,
       research,
       changes,
+      assignments,
     );
-    return { service, applicants, audit, identity, research, changes, scope, resourceBank, own };
+    return { service, applicants, audit, identity, research, changes, scope, resourceBank, own, assignments };
   }
 
   it("returns current city, photo and apprenticeship data for scoped accounts (AT-15, AT-24)", async () => {
-    const { service, applicants, identity, research, own } = setup();
-    applicants.list.mockResolvedValue([{ ...own, city: "ساوه", toJSON: () => ({ id: own.id }) }]);
+    const { service, applicants, identity, research, own, assignments } = setup();
+    applicants.list.mockResolvedValue([{ ...own, city: "ساوه", initialSupervisorId: "supervisor", toJSON: () => ({ id: own.id }) }]);
+    assignments.getSupervisorsForUser.mockResolvedValue([
+      { isPrimary: true, revokedAt: new Date(), supervisorName: "مدیر قبلی" },
+      { isPrimary: true, revokedAt: null, supervisorName: "مدیر نمونه" },
+    ]);
     identity.getUsersByApplicantIds.mockResolvedValue([{
       id: "member", applicantId: "own", stage: "APPRENTICE",
       avatarUrl: "data:image/jpeg;base64,AAAA", createdAt: new Date("2026-11-02T00:00:00Z"),
@@ -71,6 +77,7 @@ describe("Provincial people and coverage (FR-026, AT-09, AT-15)", () => {
       id: "own", city: "اراک", accountStage: "APPRENTICE",
       avatarUrl: "data:image/jpeg;base64,AAAA",
       apprenticeshipStartedAt: "2026-11-02T00:00:00.000Z", apprenticeshipScore: 0,
+      scientificSupervisorName: "مدیر نمونه",
     }]);
   });
 

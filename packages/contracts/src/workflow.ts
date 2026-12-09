@@ -75,6 +75,7 @@ export const SupervisorWorkspaceUserSchema = z.object({
   provinceName: z.string().nullable().optional(),
   city: z.string().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
+  scientificSupervisorName: z.string().nullable().optional(),
   apprenticeshipStartedAt: z.string().nullable().optional(),
   apprenticeshipScore: z.number().nonnegative().nullable().optional(),
   researcherScore: z.number().finite().min(0).max(20).nullable().optional(),

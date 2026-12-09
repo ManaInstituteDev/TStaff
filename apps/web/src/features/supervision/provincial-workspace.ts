@@ -7,6 +7,7 @@ type ProvincialApplicant = ApplicantItem & {
   accountStage?: WorkspaceListPerson["stage"] | null;
   cases?: ProvincialDirectoryCase[];
   avatarUrl?: string | null;
+  scientificSupervisorName?: string | null;
   apprenticeshipStartedAt?: string | null;
   apprenticeshipScore?: number | null;
   researcherScore?: number | null;
@@ -28,11 +29,11 @@ export async function loadProvincialWorkspace() {
     matches.push(request);
     pending.set(request.applicantId, matches);
   }
-  const users = applicants.flatMap(({ id, fullName, phoneNumber, provinceId, city, avatarUrl, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, accountStage, cases }) => {
+  const users = applicants.flatMap(({ id, fullName, phoneNumber, provinceId, city, avatarUrl, scientificSupervisorName, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, accountStage, cases }) => {
     if (!accountStage) return [];
     const followUps = pending.get(id) ?? [];
     return [{
-      id, fullName, phoneNumber, provinceName: provinceNameFromId(provinceId), city, avatarUrl, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, stage: accountStage, cases: cases ?? [],
+      id, fullName, phoneNumber, provinceName: provinceNameFromId(provinceId), city, avatarUrl, scientificSupervisorName, apprenticeshipStartedAt, apprenticeshipScore, researcherScore, stage: accountStage, cases: cases ?? [],
       pendingCount: followUps.length,
       oldestPendingAt: followUps.map(({ createdAt }) => createdAt).sort()[0] ?? null,
     }];

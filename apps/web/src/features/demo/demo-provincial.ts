@@ -38,6 +38,9 @@ export function getDemoProvincialPeople() {
       ...applicant,
       city: (user && state.accountProfiles?.[user.id]?.city) ?? applicant.city ?? null,
       avatarUrl: user?.avatarUrl ?? null,
+      scientificSupervisorName: user
+        ? state.users.find(({ id }) => id === applicant.initialSupervisorId)?.fullName ?? null
+        : null,
       apprenticeshipStartedAt: user ? user.createdAt ?? applicant.updatedAt ?? null : null,
       apprenticeshipScore: state.evaluations.find(({ userId }) => userId === user?.id)?.score ?? null,
       accountStage: user?.stage ?? null,

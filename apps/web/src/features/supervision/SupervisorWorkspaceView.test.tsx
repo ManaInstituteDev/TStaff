@@ -50,13 +50,15 @@ it("links profiles and active research separately in the workspace table (FR-027
   const project = { id: "case/one", code: "101", title: "پژوهش جاری", subject: "", status: "SOURCES_STAGE", version: 1, stages: [] };
   const markup = renderToStaticMarkup(
     <StaticRouter location="/supervision/users">
-      <WorkspaceUsersTable users={[{ ...apprentice, stage: "INTERN", cases: [
+      <WorkspaceUsersTable users={[{ ...apprentice, stage: "INTERN", scientificSupervisorName: "مدیر نمونه", cases: [
         project,
         { ...project, id: "archive", title: "پژوهش آرشیوشده", status: "ARCHIVED" },
       ] }]} />
     </StaticRouter>,
   );
   expect(markup).toContain("مسئله‌پژوهی");
+  expect(markup).toContain('scope="col" class="p-3 text-start">مدیر علمی منتسب');
+  expect(markup.match(/مدیر نمونه/g)).toHaveLength(2);
   expect(markup).toContain("نیازمند اقدام");
   expect(markup).toContain('href="/supervision/users/assigned%2Fuser"');
   expect(markup).toContain('href="/projects/case%2Fone?researcherId=assigned%2Fuser"');
@@ -75,6 +77,7 @@ it("shows start date, score and photo for apprentices without listing phone numb
   );
   expect(markup).toContain("تاریخ شروع کارآموزی");
   expect(markup).toContain("نمره کارآموزی");
+  expect(markup).toContain("تعیین نشده");
   expect(markup).toContain("اراک");
   expect(markup).toContain('src="data:image/jpeg;base64,AAAA"');
   expect(markup).toContain(">۰</td>");

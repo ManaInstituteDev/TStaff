@@ -509,6 +509,7 @@ function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
       stage: u.stage,
       city: state.accountProfiles?.[u.id]?.city ?? applicantMatch?.city ?? null,
       avatarUrl: u.avatarUrl ?? null,
+      scientificSupervisorName: assignedDemoSupervisor(state, u)?.fullName ?? null,
       apprenticeshipStartedAt: u.createdAt ?? applicantMatch?.updatedAt ?? null,
       apprenticeshipScore: state.evaluations.find((item) => item.userId === u.id)?.score ?? null,
       nationalId: applicantMatch?.nationalId ?? "0012345678",

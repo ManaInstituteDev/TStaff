@@ -43,8 +43,9 @@ export class SupervisorWorkspaceService {
       : null;
     const cases = await this.research.listAccessibleCases(supervisorId, roles, userId);
     const evaluation = await this.identity.getStudyEvaluationForUser(userId);
+    const assignments = await this.assignments.getSupervisorsForUser(userId);
     const canCreateResearch = delegated
-      ? (await this.assignments.getSupervisorsForUser(userId)).some((item) => !item.revokedAt)
+      ? assignments.some((item) => !item.revokedAt)
       : await this.assignments.isSupervisorAssignedToUser(userId, supervisorId);
     const applicantDetails = canCreateResearch ? await this.identity.getUserApplicantDetails(userId) : null;
     const pendingEvaluation = canCreateResearch && evaluation?.status === "PENDING" ? evaluation : null;
@@ -74,6 +75,7 @@ export class SupervisorWorkspaceService {
       provinceName: applicantDetails?.provinceName ?? null,
       city: accountDetails?.city ?? null,
       avatarUrl: user.avatarUrl,
+      scientificSupervisorName: assignments.find(({ isPrimary, revokedAt }) => isPrimary && !revokedAt)?.supervisorName ?? null,
       apprenticeshipStartedAt: user.createdAt.toISOString(),
       apprenticeshipScore: canCreateResearch ? evaluation?.score ?? null : null,
       researcherScore: researcherScore?.score ?? null,

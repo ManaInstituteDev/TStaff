@@ -799,6 +799,8 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
       .set("x-user-role", "SCIENTIFIC_SUPERVISOR");
     expect(listA.status).toBe(HttpStatus.OK);
     expect(listA.body.users.every((user: object) => !("accountDetails" in user))).toBe(true);
+    expect(listA.body.users.map((user: { scientificSupervisorName: string }) => user.scientificSupervisorName))
+      .toEqual(["استاد اصلی الف", "استاد اصلی الف"]);
     expect(listA.body.users.map((u: any) => u.id)).toEqual([
       internYId,
       internXId,
