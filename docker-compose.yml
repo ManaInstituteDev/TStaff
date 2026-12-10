@@ -30,8 +30,7 @@ services:
       PRIVATE_FILES_DIR: /var/lib/tstaff/private-files
       FILE_MAX_BYTES: ${FILE_MAX_BYTES:-26214400}
     command: >
-      sh -c 'PRISMA_CLI=$(find /app/node_modules/.pnpm -path "*/node_modules/prisma/build/index.js" | head -n 1)
-      && node "$PRISMA_CLI" migrate deploy --schema=packages/database/prisma/schema.prisma
+      sh -c 'node "$$(find /app/node_modules/.pnpm -path "*/node_modules/prisma/build/index.js" | head -n 1)" migrate deploy --schema=packages/database/prisma/schema.prisma
       && node apps/api/dist/main.js'
     volumes:
       - private_files:/var/lib/tstaff/private-files
