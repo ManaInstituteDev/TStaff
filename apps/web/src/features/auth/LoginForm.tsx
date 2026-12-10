@@ -87,7 +87,7 @@ export const LoginForm: React.FC = () => {
               <ShieldCheck className="w-8 h-8" />
             </div>
             <h1 className="break-words text-lg font-bold tracking-tight text-[#214031] sm:text-xl">
-              {demoMode ? "بازبینی نسخه‌ی نمایشی TStaff" : "ورود به سامانه مدیریت پژوهش TStaff"}
+              مکتب
             </h1>
             <p className="text-xs text-[#4F6659] mt-1.5 leading-relaxed">
               {demoMode ? "برای مشاهده‌ی پنل‌ها، یکی از حساب‌های ساختگی را انتخاب کنید." : "جهت ورود به پنل، اطلاعات حساب کاربری خود را وارد فرمایید"}
