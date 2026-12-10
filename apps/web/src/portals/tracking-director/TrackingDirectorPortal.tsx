@@ -664,10 +664,9 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
               >
                 <option value="SCIENTIFIC_SUPERVISOR">مدیر علمی</option>
                 <option value="PROVINCIAL_DIRECTOR">مدیر استانی</option>
-                {!executive && <>
-                  <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
+                {!executive && (
                   <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
-                </>}
+                )}
               </select>
             </label>
             {newMgrRole === "PROVINCIAL_DIRECTOR" && (

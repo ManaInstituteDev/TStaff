@@ -18,6 +18,7 @@
     "security:audit": "node scripts/security-audit.mjs",
     "db:generate": "pnpm --filter @tstaff/database prisma:generate",
     "db:migrate": "pnpm --filter @tstaff/database prisma:migrate",
+    "db:bootstrap-release": "node scripts/bootstrap-release.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml}\""
   },

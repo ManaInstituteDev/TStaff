@@ -238,7 +238,7 @@ function AppContent() {
       data-workspace-role={currentUser?.role}
       className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}`}
     >
-      <AppHeader onNotify={addToast} />
+      <AppHeader />
       <main id="main-content" className="app-main flex-1">
         {currentUser &&
           !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(

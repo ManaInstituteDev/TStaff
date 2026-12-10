@@ -1,15 +1,13 @@
 import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, Menu, PanelRightClose, PanelRightOpen, RotateCcw, Settings, UserRound, X } from "lucide-react";
+import { LogOut, Menu, PanelRightClose, PanelRightOpen, Settings, UserRound, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";
 import {
   ProfileAvatar,
 } from "../features/auth/ProfileAvatar.js";
-import { isDemoMode } from "../features/demo/demo-mode.js";
-import { resetDemoData } from "../features/demo/demo-store.js";
 import { Modal } from "../shared/ui/Modal.js";
 import { NavIcon } from "./NavIcon.js";
 import {
@@ -20,10 +18,6 @@ import {
 } from "./navigation.js";
 import "./atlas.css";
 import "./workspace-sidebar.css";
-
-export interface AppHeaderProps {
-  onNotify: (type: "info", title: string, message?: string) => void;
-}
 
 const roleInitials: Record<SystemRole, string | undefined> = {
   APPRENTICE: "کر",
@@ -36,7 +30,7 @@ const roleInitials: Record<SystemRole, string | undefined> = {
   SYSTEM_ADMIN: "سا",
 };
 
-export function AppHeader({ onNotify }: AppHeaderProps) {
+export function AppHeader() {
   const { currentUser, logout, chooseRole } = useAuth();
   const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 899px)").matches);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -216,21 +210,6 @@ export function AppHeader({ onNotify }: AppHeaderProps) {
                 </option>
               ))}
             </select>
-          )}
-          {isDemoMode() && (
-            <button
-              type="button"
-              className="workspace-sidebar__icon-button"
-              aria-label="بازنشانی داده‌های نمایشی"
-              title="بازنشانی داده‌های نمایشی"
-              onClick={() => {
-                resetDemoData();
-                logout();
-                onNotify("info", "داده‌های نمونه بازنشانی شد");
-              }}
-            >
-              <RotateCcw size={17} aria-hidden="true" />
-            </button>
           )}
           <button
             type="button"

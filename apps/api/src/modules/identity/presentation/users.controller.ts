@@ -51,7 +51,7 @@ export class UsersController {
   @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: "ایجاد و انتصاب مدیر جدید توسط مدیر پیگیری",
+    summary: "ایجاد و انتصاب مدیر جدید بر اساس مجوز نقش درخواست‌کننده",
   })
   @ApiResponse({
     status: 201,
@@ -60,7 +60,8 @@ export class UsersController {
   async createManager(@Body() body: unknown, @Req() request: any) {
     const validated = CreateManagerDtoSchema.parse(body);
     const roles: string[] = request.user.roles ?? [request.user.role];
-    if (["EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(validated.role) && !roles.some((role) => role === "SYSTEM_ADMIN" || role === "EXECUTIVE_DIRECTOR")) {
+    const restrictedRoles = ["SUPPORT_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"];
+    if (restrictedRoles.includes(validated.role) && !roles.some((role) => role === "SYSTEM_ADMIN" || role === "EXECUTIVE_DIRECTOR")) {
       throw new ForbiddenException("ایجاد این نقش به مجوز مدیریت سامانه نیاز دارد");
     }
     const user = await this.identityService.createManager(validated, request.user.id);

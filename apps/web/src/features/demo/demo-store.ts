@@ -294,10 +294,6 @@ export function logoutDemo(): void {
   updateDemoState((state) => ({ state: { ...state, sessionUserId: null }, result: undefined }));
 }
 
-export function resetDemoData(): void {
-  safeStorage.setItem(STORE_KEY, JSON.stringify(initialState()));
-}
-
 export function getDemoPublishedDocuments(): PublishedLibraryDocumentDto[] {
   const state = readDemoState();
   const user = requireDemoSession(state);
