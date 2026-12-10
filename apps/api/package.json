@@ -17,8 +17,8 @@
     "@nestjs/core": "^10.4.15",
     "@nestjs/platform-express": "^10.4.15",
     "@nestjs/swagger": "^8.1.1",
-    "@tstaff/contracts": "workspace:*",
-    "@tstaff/database": "workspace:*",
+    "@tstaff/contracts": "0.1.0",
+    "@tstaff/database": "0.1.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1"

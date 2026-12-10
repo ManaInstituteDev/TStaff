@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/ManaInstituteDev/TStaff/actions/workflows/ci.yml"><img src="https://github.com/ManaInstituteDev/TStaff/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Node.js-20.18%2B-3C873A?logo=node.js&logoColor=white" alt="Node.js 20.18+">
-  <img src="https://img.shields.io/badge/pnpm-9.15-F69220?logo=pnpm&logoColor=white" alt="pnpm 9.15">
+  <img src="https://img.shields.io/badge/npm-10-CB3837?logo=npm&logoColor=white" alt="npm 10">
   <img src="https://img.shields.io/badge/واجهة-فارسی-214E3A" alt="رابط فارسی">
 </p>
 
@@ -65,7 +65,7 @@ flowchart LR
 ### پیش‌نیازها
 
 - Node.js نسخهٔ `20.18` یا بالاتر
-- pnpm نسخهٔ `9.15`
+- npm نسخهٔ `10` یا جدیدتر
 - Docker Compose
 
 برای استفاده از API و فایل‌ها، PostgreSQL و ClamAV لازم است؛ MinIO آداپتور S3 محلی را فراهم می‌کند.
@@ -74,12 +74,12 @@ flowchart LR
 
 ```bash
 cp .env.example .env
-pnpm install --frozen-lockfile
+npm ci
 docker compose -f infra/compose/compose.dev.yml up -d
-pnpm db:generate
-pnpm --filter @tstaff/database prisma migrate deploy
-pnpm build
-pnpm dev
+npm run db:generate
+npm run prisma:deploy -w @tstaff/database
+npm run build
+npm run dev
 ```
 
 در PowerShell، به‌جای خط اول اجرا کنید:
@@ -110,14 +110,14 @@ VITE_API_URL=http://localhost:4000/api/v1
 ## ✅ کنترل کیفیت
 
 ```bash
-pnpm test:boundaries
-pnpm security:audit
-pnpm typecheck
-pnpm test
-pnpm build
+npm run test:boundaries
+npm run security:audit
+npm run typecheck
+npm test
+npm run build
 ```
 
-GitHub Actions همین کنترل‌ها را پس از نصب وابستگی‌ها، تولید Prisma Client و build بسته‌های database و contracts اجرا می‌کند. آزمون‌های API عمدتاً از repositoryهای ساختگی استفاده می‌کنند؛ بنابراین جایگزین آزمون migration، قیود PostgreSQL و بازیابی پشتیبان نیستند. دستور `pnpm lint` فعلاً در چند بسته placeholder است.
+GitHub Actions همین کنترل‌ها را پس از نصب وابستگی‌ها، تولید Prisma Client و build بسته‌های database و contracts اجرا می‌کند. آزمون‌های API عمدتاً از repositoryهای ساختگی استفاده می‌کنند؛ بنابراین جایگزین آزمون migration، قیود PostgreSQL و بازیابی پشتیبان نیستند. دستور `npm run lint` فعلاً در چند بسته placeholder است.
 
 ## ☁️ استقرار
 

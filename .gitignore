@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-.pnpm-store/
 
 # Build artifacts
 dist/
@@ -23,7 +22,6 @@ logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
-pnpm-debug.log*
 
 # Testing & Coverage
 coverage/

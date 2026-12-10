@@ -11,10 +11,7 @@ ENV VITE_WS_URL=${VITE_WS_URL}
 
 WORKDIR /app
 
-RUN npm config set registry "${NPM_REGISTRY}" \
-  && npm install -g pnpm@9.15.0
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY apps/worker/package.json apps/worker/package.json
@@ -23,15 +20,14 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/test-utils/package.json packages/test-utils/package.json
 
-RUN pnpm config set registry "${NPM_REGISTRY}" \
-  && pnpm install --frozen-lockfile
+RUN npm ci --registry "${NPM_REGISTRY}"
 
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 
-RUN pnpm --filter @tstaff/contracts build \
-  && pnpm --filter @tstaff/web build
+RUN npm run build -w @tstaff/contracts \
+  && npm run build -w @tstaff/web
 
 FROM nginx:1.27-alpine AS runner
 

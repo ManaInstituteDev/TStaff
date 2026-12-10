@@ -130,6 +130,18 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     }
   };
 
+  const rescanVersion = async (fileId: string) => {
+    setIsBusy(true);
+    try {
+      await apiClient.post(`/files/${fileId}/rescan`);
+      await loadDocuments();
+    } catch (error) {
+      onNotify("error", "اسکن دوباره انجام نشد", error instanceof Error ? error.message : undefined);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const searchTerm = (query.get("q") ?? "").trim().toLowerCase();
   const filteredDocuments = documents.filter((doc) => {
     const title = doc.currentVersion?.title ?? doc.versions[0]?.title ?? "";
@@ -259,11 +271,13 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={version.scanStatus !== "AVAILABLE"}
+                    disabled={version.scanStatus === "REJECTED"}
                     loading={isBusy}
-                    onClick={() => void publishVersion(document.id, version.id)}
+                    onClick={() => void (version.scanStatus === "QUARANTINED"
+                      ? rescanVersion(version.storedObjectId)
+                      : publishVersion(document.id, version.id))}
                   >
-                    {version.scanStatus === "AVAILABLE" ? "انتشار" : version.scanStatus === "QUARANTINED" ? "در انتظار اسکن" : "اسکن ناموفق"}
+                    {version.scanStatus === "AVAILABLE" ? "انتشار" : version.scanStatus === "QUARANTINED" ? "اسکن دوباره" : "اسکن ناموفق"}
                   </Button>
                 </div>
               ))}

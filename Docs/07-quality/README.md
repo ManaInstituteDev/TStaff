@@ -1,17 +1,17 @@
 # راهنمای آزمون و CI
 
-جریان GitHub Actions در `.github/workflows/ci.yml` روی push به `main` و شاخه‌های `feat/*` و روی pull request به `main` اجرا می‌شود. Node 20 و pnpm 9.15.0 نصب می‌شوند؛ سپس وابستگی‌ها با lockfile، بررسی مرزهای معماری، تولید Prisma Client، build بسته‌های دیتابیس و قراردادها، ممیزی امنیت، typecheck، آزمون‌ها و build اجرا می‌شوند.
+جریان GitHub Actions در `.github/workflows/ci.yml` روی push به `main` و شاخه‌های `feat/*` و روی pull request به `main` اجرا می‌شود. Node 20 و npm 10 نصب می‌شوند؛ سپس وابستگی‌ها با lockfile، بررسی مرزهای معماری، تولید Prisma Client، build بسته‌های دیتابیس و قراردادها، ممیزی امنیت، typecheck، آزمون‌ها و build اجرا می‌شوند.
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm db:generate
-pnpm --filter @tstaff/database build
-pnpm --filter @tstaff/contracts build
-pnpm test:boundaries
-pnpm security:audit
-pnpm typecheck
-pnpm test
-pnpm build
+npm ci
+npm run db:generate
+npm run build -w @tstaff/database
+npm run build -w @tstaff/contracts
+npm run test:boundaries
+npm run security:audit
+npm run typecheck
+npm test
+npm run build
 ```
 
 تولید Prisma Client در CI فقط به یک `DATABASE_URL` صوری نیاز دارد. مجموعه‌های API که repository ساختگی دارند، transaction runner و Prisma را نیز در محیط آزمون جایگزین می‌کنند؛ اتصال آن‌ها به دیتابیس توسعه لازم نیست. این transaction runner ساختگی rollback یا ایزوله‌سازی تراکنش PostgreSQL را اثبات نمی‌کند. برای بازسازی خطای قبلی می‌توان آزمون‌ها را با `DATABASE_URL=postgresql://dummy:dummy@127.0.0.1:1/dummy` اجرا کرد؛ آدرس باید فقط در همان فرایند آزمون تنظیم شود.

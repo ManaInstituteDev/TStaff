@@ -12,8 +12,8 @@
     "lint": "echo \"Worker lint placeholder\""
   },
   "dependencies": {
-    "@tstaff/contracts": "workspace:*",
-    "@tstaff/database": "workspace:*"
+    "@tstaff/contracts": "0.1.0",
+    "@tstaff/database": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

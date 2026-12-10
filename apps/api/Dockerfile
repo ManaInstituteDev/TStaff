@@ -8,10 +8,9 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && npm config set registry "${NPM_REGISTRY}" \
-  && npm install -g pnpm@9.15.0
+  && npm config set registry "${NPM_REGISTRY}"
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY apps/worker/package.json apps/worker/package.json
@@ -20,18 +19,19 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/test-utils/package.json packages/test-utils/package.json
 
-RUN pnpm config set registry "${NPM_REGISTRY}" \
-  && pnpm install --frozen-lockfile
+RUN npm ci --registry "${NPM_REGISTRY}"
 
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
 COPY packages/database packages/database
 COPY apps/api apps/api
 
-RUN pnpm --filter @tstaff/contracts build \
-  && pnpm --filter @tstaff/database prisma:generate \
-  && pnpm --filter @tstaff/database build \
-  && pnpm --filter @tstaff/api build
+RUN npm run build -w @tstaff/contracts \
+  && npm run prisma:generate -w @tstaff/database \
+  && npm run build -w @tstaff/database \
+  && npm run build -w @tstaff/api
+
+RUN mkdir -p packages/database/node_modules apps/api/node_modules
 
 FROM node:20-bookworm-slim AS runner
 
@@ -44,7 +44,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/packages/contracts/package.json ./packages/contracts/package.json

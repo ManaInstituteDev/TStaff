@@ -3,28 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "description": "TStaff - Researcher Network and Scientific Workflow Management System",
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "npm@10.9.4",
   "engines": {
     "node": ">=20.18.0",
-    "pnpm": ">=9.0.0"
+    "npm": ">=10.0.0"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "build": "pnpm --filter \"./packages/*\" --filter \"./apps/*\" build",
-    "lint": "pnpm --filter \"./packages/*\" --filter \"./apps/*\" lint",
-    "typecheck": "pnpm --filter \"./packages/*\" --filter \"./apps/*\" typecheck",
-    "test": "pnpm --filter \"./packages/*\" --filter \"./apps/*\" test",
+    "dev": "concurrently --kill-others-on-fail \"npm run dev -w @tstaff/api\" \"npm run dev -w @tstaff/web\" \"npm run dev -w @tstaff/worker\"",
+    "build": "npm run build -w @tstaff/contracts -w @tstaff/database -w @tstaff/api -w @tstaff/web -w @tstaff/worker",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "test:boundaries": "node scripts/check-boundaries.mjs",
     "security:audit": "node scripts/security-audit.mjs",
-    "db:generate": "pnpm --filter @tstaff/database prisma:generate",
-    "db:migrate": "pnpm --filter @tstaff/database prisma:migrate",
+    "db:generate": "npm run prisma:generate -w @tstaff/database",
+    "db:migrate": "npm run prisma:migrate -w @tstaff/database",
     "db:bootstrap-release": "node scripts/bootstrap-release.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml}\""
   },
   "devDependencies": {
     "prettier": "^3.4.2",
-    "typescript": "^5.7.3"
-  }
+    "typescript": "^5.7.3",
+    "concurrently": "^9.2.1"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ]
 }
-
