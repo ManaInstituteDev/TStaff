@@ -30,7 +30,7 @@ services:
       PRIVATE_FILES_DIR: /var/lib/tstaff/private-files
       FILE_MAX_BYTES: ${FILE_MAX_BYTES:-26214400}
     command: >
-      sh -c "./packages/database/node_modules/.bin/prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      sh -c "node ./packages/database/node_modules/prisma/build/index.js migrate deploy --schema=packages/database/prisma/schema.prisma
       && node apps/api/dist/main.js"
     volumes:
       - private_files:/var/lib/tstaff/private-files
