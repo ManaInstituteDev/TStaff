@@ -1,0 +1,38 @@
+services:
+  web:
+    image: ghcr.io/manainstitutedev/tstaff-web:${MAKTAB_IMAGE_TAG:-parspack}
+    restart: unless-stopped
+    ports:
+      - "${MAKTAB_HTTP_PORT:-8080}:8080"
+    depends_on:
+      - api
+
+  api:
+    image: ghcr.io/manainstitutedev/tstaff-api:${MAKTAB_IMAGE_TAG:-parspack}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the PostgreSQL connection for this deployment}
+      FILE_STORAGE_PROVIDER: LOCAL
+      PRIVATE_FILES_DIR: /var/lib/maktab/private-files
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+    volumes:
+      - private_files:/var/lib/maktab/private-files
+    depends_on:
+      - clamav
+
+  worker:
+    image: ghcr.io/manainstitutedev/tstaff-worker:${MAKTAB_IMAGE_TAG:-parspack}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the PostgreSQL connection for this deployment}
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+
+volumes:
+  private_files:
+  clamav_db:
