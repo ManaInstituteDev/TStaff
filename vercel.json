@@ -2,11 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @tstaff/contracts build && pnpm --filter @tstaff/web build",
+  "buildCommand": "pnpm db:generate && pnpm --filter @tstaff/database build && pnpm --filter @tstaff/contracts build && pnpm --filter @tstaff/api build && pnpm --filter @tstaff/web build && node scripts/vercel-bootstrap.mjs",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]
