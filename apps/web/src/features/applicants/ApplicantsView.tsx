@@ -335,7 +335,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   if (compact && selectedId) {
     const selectedApplicant = applicants.find(({ id }) => id === selectedId);
     return (
-      <section className="space-y-4" aria-label="جزئیات پروندهٔ پذیرش">
+      <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label="جزئیات پروندهٔ پذیرش">
         <div ref={(element) => element?.querySelector("a")?.focus()}>
           <PageHeader breadcrumbs={[
             {
@@ -358,7 +358,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   }
 
   return (
-    <div className={compact ? "space-y-3" : "space-y-5"}>
+    <div className={compact ? "min-w-0 space-y-3 [overflow-wrap:anywhere]" : "space-y-5"}>
       {provincialPeople && <h1 className="sr-only">کاربران</h1>}
       {!compact && !provincialPeople && <PageHeader
         title="پذیرش و ارزیابی علمی متقاضیان"
@@ -412,7 +412,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             <h2 className="text-base font-bold text-[var(--ink)]">ثبت عضو جدید</h2>
             <p className="mt-1 text-sm text-[var(--muted)]">برای فرد جدید یک پرونده پذیرش ثبت کنید.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <Link
               to="/admissions/new"
               className="inline-flex items-center gap-2 rounded-xl bg-[#087674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#07595E]"
@@ -426,7 +426,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               aria-label={q || filterStatus !== "ALL" ? "جست‌وجو و فیلتر پرونده‌ها، فیلتر فعال است" : "جست‌وجو و فیلتر پرونده‌ها"}
               aria-expanded={searchOpen}
               aria-controls="provincial-admissions-search"
-              className={`relative inline-flex size-10 items-center justify-center rounded-xl border border-[#087674]/25 text-[#087674] hover:bg-[#087674]/10 ${searchOpen ? "bg-[#087674]/10" : ""}`}
+              className={`relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#087674]/25 text-[#087674] hover:bg-[#087674]/10 ${searchOpen ? "bg-[#087674]/10" : ""}`}
               onClick={() => {
                 restoreSearchFocus.current = !searchOpen;
                 setSearchOpen(!searchOpen);
@@ -522,7 +522,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               className="block w-full text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
               <span className="flex items-center gap-3">
-                <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6"><ProfileAvatar large /></span>
+                <span className="shrink-0 [&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6"><ProfileAvatar large /></span>
                 <span className="min-w-0 flex-1">
                   <strong className="block break-words text-sm">{app.fullName}</strong>
                   <span className="block text-xs text-[var(--muted)]"><bdi dir="ltr">{app.phoneNumber}</bdi></span>
@@ -536,9 +536,9 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
             </button>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2.5">
               {app.resumeFileId ? <Button type="button" variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => void downloadResume(app)}>دانلود رزومه</Button> : <span className="text-xs text-[var(--muted)]">رزومه ثبت نشده</span>}
-              {canCreate && <label className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-3 text-xs hover:bg-[var(--surface)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--forest)]">
+              {canCreate && <label className="relative inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-lg border border-[var(--line)] px-3 text-xs hover:bg-[var(--surface)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--forest)]">
                 <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{app.resumeFileId ? "جایگزینی رزومه" : "آپلود رزومه"}
-                <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={resumeBusyId === app.id} onChange={(event) => { void uploadResume(app, event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only start-0 top-0" disabled={resumeBusyId === app.id} onChange={(event) => { void uploadResume(app, event.target.files?.[0]); event.currentTarget.value = ""; }} />
               </label>}
             </div>
             </div>
