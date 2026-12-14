@@ -404,7 +404,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
           افزودن کاربر جدید
         </Link>
       )}
-      {canCreate && <Button type="button" variant="secondary" size="sm" icon={<FileUp className="h-4 w-4" />} onClick={() => setBulkImportOpen(true)}>ثبت گروهی</Button>}
+      {canCreate && !collapsibleSearch && <Button type="button" variant="secondary" size="sm" icon={<FileUp className="h-4 w-4" />} onClick={() => setBulkImportOpen(true)}>ثبت گروهی</Button>}
       {collapsibleSearch && (
         <Card variant="default" className="flex flex-wrap items-center justify-between gap-3">
           <div>
