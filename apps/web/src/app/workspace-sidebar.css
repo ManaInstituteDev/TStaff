@@ -409,6 +409,10 @@
 
 /* Shared narrow-screen layout across role workspaces. */
 @media (max-width: 899px) {
+  html:has(.workspace-sidebar__drawer[data-open="true"]) {
+    overflow: hidden;
+  }
+
   .app-shell.figma-workspace {
     overflow-x: clip;
     --workspace-section-gap: 0.75rem;
@@ -423,8 +427,6 @@
   .workspace-sidebar {
     --mobile-header-gutter: 0.625rem;
     --mobile-header-border: 1px;
-    --workspace-header-bottom: calc(4.5rem + env(safe-area-inset-top));
-    --workspace-drawer-edge: calc(-1 * (var(--mobile-header-gutter) + var(--mobile-header-border)));
     position: sticky;
     inset-block-start: 0.5rem;
     z-index: 45;
@@ -435,16 +437,40 @@
     padding: calc(0.625rem + env(safe-area-inset-top)) 0.875rem 0.625rem;
     border: var(--mobile-header-border) solid #ffffff36;
     border-radius: 1.25rem;
-    background: var(--figma-sidebar);
+    background: linear-gradient(135deg, #365d5f, #233f44);
     box-shadow: inset 0 1px 0 #ffffff20, 0 0.35rem 1rem #17383d29;
   }
 
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .workspace-sidebar {
-      background: linear-gradient(135deg, #365d5fe8, #233f44e6);
-      -webkit-backdrop-filter: blur(14px) saturate(145%);
-      backdrop-filter: blur(14px) saturate(145%);
-    }
+  .workspace-sidebar__backdrop {
+    display: none;
+  }
+
+  .workspace-sidebar__drawer {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100dvh;
+    gap: 0.75rem;
+    padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+
+  .workspace-sidebar__drawer[data-open="true"] {
+    opacity: 1;
+  }
+
+  .workspace-sidebar__drawer-heading {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block-end: 0.5rem;
+    border-block-end: 1px solid #ffffff36;
+    background: var(--figma-sidebar);
+    font-weight: 700;
   }
 
   .workspace-sidebar__menu { grid-column: 1; grid-row: 1; }

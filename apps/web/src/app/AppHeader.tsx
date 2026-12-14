@@ -95,13 +95,23 @@ export function AppHeader() {
     drawer.current?.querySelector<HTMLElement>("a, button")?.focus();
     function close(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
         setMenuOpen(false);
         menuButton.current?.focus();
+      }
+      if (mobile && event.key === "Tab") {
+        const controls = drawer.current?.querySelectorAll<HTMLElement>("a[href], button");
+        const first = controls?.[0];
+        const last = controls?.[controls.length - 1];
+        if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
       }
     }
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [drawerOpen]);
+  }, [drawerOpen, mobile]);
 
   if (!currentUser) return null;
   const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
@@ -199,11 +209,27 @@ export function AppHeader() {
           id="workspace-menu-panel"
           className="workspace-sidebar__drawer"
           data-open={drawerOpen}
+          role={mobile ? "dialog" : undefined}
+          aria-modal={mobile && drawerOpen ? true : undefined}
+          aria-labelledby={mobile ? "workspace-menu-title" : undefined}
           ref={(panel) => {
             drawer.current = panel;
             if (panel) panel.inert = !drawerOpen;
           }}
         >
+          {mobile && (
+            <div className="workspace-sidebar__drawer-heading">
+              <h2 id="workspace-menu-title">فهرست بخش‌ها</h2>
+              <button
+                type="button"
+                className="workspace-sidebar__icon-button"
+                aria-label="بستن فهرست بخش‌ها"
+                onClick={closeDrawer}
+              >
+                <X size={24} />
+              </button>
+            </div>
+          )}
           <nav
             aria-label={mobile ? "منوی اصلی" : "بخش‌های بیشتر"}
             className="workspace-sidebar__navigation"
