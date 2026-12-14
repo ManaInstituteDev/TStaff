@@ -155,12 +155,27 @@ export class User {
     });
   }
 
-  public changePassword(newPasswordHash: string): User {
+  public changePassword(
+    newPasswordHash: string,
+    initialPasswordEncrypted?: string | null,
+  ): User {
     return new User({
       ...this.props,
       passwordHash: newPasswordHash,
-      initialPasswordEncrypted: null,
+      initialPasswordEncrypted: initialPasswordEncrypted ?? null,
       mustChangePassword: false,
+      updatedAt: new Date(),
+    });
+  }
+
+  public syncReadablePassword(
+    plainPasswordHash: string,
+    encryptedPassword: string,
+  ): User {
+    return new User({
+      ...this.props,
+      passwordHash: plainPasswordHash,
+      initialPasswordEncrypted: encryptedPassword,
       updatedAt: new Date(),
     });
   }

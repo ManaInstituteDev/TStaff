@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DirectoryParamsContext } from "../../shared/useDirectoryParams.js";
 import { SegmentedSwitch } from "../../shared/ui/SegmentedSwitch.js";
 import { provinceNameFromId } from "@tstaff/contracts";
+import { apiClient } from "../../shared/api-client.js";
 import { MapPin, Users } from "../../shared/icons/index.js";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
@@ -12,6 +13,7 @@ import {
   provincialProfilePath,
 } from "./provincial-workspace.js";
 import { ProvincePeopleMap } from "./ProvincePeopleMap.js";
+import { ProvincialScopeNotice } from "./ProvincialScopeNotice.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -35,7 +37,30 @@ export function SupervisorPeopleView({
 }) {
   const [initialParams] = useSearchParams();
   const [params, setParams] = useState(initialParams);
-  const byProvince = params.get("directory") === "province";
+  const [scopeUnassigned, setScopeUnassigned] = useState(false);
+
+  useEffect(() => {
+    if (!provincial) {
+      setScopeUnassigned(false);
+      return;
+    }
+    let cancelled = false;
+    void apiClient
+      .get<Array<{ provinceId: string; revokedAt?: string | null }>>("/organization/scopes")
+      .then((scopes) => {
+        if (!cancelled) {
+          setScopeUnassigned(scopes.filter(({ revokedAt }) => !revokedAt).length === 0);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setScopeUnassigned(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [provincial]);
+
+  const byProvince = !provincial && params.get("directory") === "province";
   const requestedProvince = params.get("province");
   const provinceId =
     byProvince && provinceNameFromId(requestedProvince)
@@ -109,23 +134,26 @@ export function SupervisorPeopleView({
 
   return (
     <div className="space-y-3">
+      {provincial && scopeUnassigned && <ProvincialScopeNotice compact />}
       <section
         aria-label="نمایش و دسته‌بندی کاربران"
         className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4"
       >
-        <SegmentedSwitch
-          label="نمای کاربران"
-          value={byProvince ? "province" : "list"}
-          options={[
-            { id: "list", label: "فهرست کاربران", icon: <Users size={20} /> },
-            {
-              id: "province",
-              label: "به تفکیک استان",
-              icon: <MapPin size={20} />,
-            },
-          ]}
-          onChange={(mode) => changeDirectory(mode === "province")}
-        />
+        {!provincial && (
+          <SegmentedSwitch
+            label="نمای کاربران"
+            value={byProvince ? "province" : "list"}
+            options={[
+              { id: "list", label: "فهرست کاربران", icon: <Users size={20} /> },
+              {
+                id: "province",
+                label: "به تفکیک استان",
+                icon: <MapPin size={20} />,
+              },
+            ]}
+            onChange={(mode) => changeDirectory(mode === "province")}
+          />
+        )}
         {byProvince && (
           <div className="motion-pop">
             <ProvincePeopleMap
@@ -144,7 +172,7 @@ export function SupervisorPeopleView({
         {(!byProvince || provinceId) && (
           <nav
             aria-label="گروه کاربران"
-            className="motion-pop border-t border-[var(--line)] pt-3"
+            className={`motion-pop${!provincial ? " border-t border-[var(--line)] pt-3" : ""}`}
           >
             <SegmentedSwitch
               label="دسته‌بندی"

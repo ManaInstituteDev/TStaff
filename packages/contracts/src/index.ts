@@ -232,6 +232,18 @@ export const CreateManagerDtoSchema = z.object({
 });
 export type CreateManagerDto = z.infer<typeof CreateManagerDtoSchema>;
 
+export const UpdateManagerDtoSchema = z.object({
+  fullName: z
+    .string()
+    .min(3, "نام و نام خانوادگی مدیر باید حداقل ۳ کاراکتر باشد"),
+  phoneNumber: z
+    .string()
+    .regex(/^09\d{9}$/, "شماره همراه باید با 09 آغاز شده و ۱۱ رقم باشد"),
+  role: ManagerRoleSchema,
+  password: z.string().min(8, "رمز عبور جدید باید حداقل ۸ کاراکتر باشد").optional(),
+});
+export type UpdateManagerDto = z.infer<typeof UpdateManagerDtoSchema>;
+
 export const RequestStudyEvaluationDtoSchema = z
   .object({
     notes: z.string().max(2000).optional(),

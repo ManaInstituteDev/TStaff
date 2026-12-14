@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canViewUserCredentials } from "@tstaff/contracts";
+import { canViewUserCredentials, citiesForProvince, IRAN_PROVINCES } from "@tstaff/contracts";
 
 describe("canViewUserCredentials hierarchy", () => {
   it("allows SYSTEM_ADMIN to view all users and all managers", () => {
@@ -58,5 +58,12 @@ describe("canViewUserCredentials hierarchy", () => {
       expect(canViewUserCredentials([viewer], ["APPRENTICE"])).toBe(false);
       expect(canViewUserCredentials([viewer], ["INTERN"])).toBe(false);
     }
+  });
+
+  it("provides non-empty city lists for every Iran province", () => {
+    for (const province of IRAN_PROVINCES) {
+      expect(citiesForProvince(province.id).length).toBeGreaterThan(0);
+    }
+    expect(citiesForProvince("تهران")).toContain("تهران");
   });
 });

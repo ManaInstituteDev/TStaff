@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { AccountProfileDetailsSchema, isAccountProfileComplete, type AccountProfile, type AccountProfileDetails } from "@tstaff/contracts";
+import {
+  AccountProfileDetailsSchema,
+  IRAN_PROVINCES,
+  PROVINCE_CITIES,
+  citiesForProvince,
+  isAccountProfileComplete,
+  type AccountProfile,
+  type AccountProfileDetails,
+} from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -10,7 +18,7 @@ import { PasswordChangeForm } from "./ChangePasswordBanner.js";
 
 const personalFields = [
   ["firstName", "نام", 100], ["lastName", "نام خانوادگی", 100],
-  ["birthPlace", "محل تولد", 150], ["city", "شهر محل سکونت", 120], ["landline", "شماره تلفن", 25],
+  ["birthPlace", "محل تولد", 150], ["landline", "شماره تلفن", 25],
 ] as const;
 const backgroundFields = [
   ["education", "تحصیلات", 500], ["experience", "سوابق اجرایی", 3000], ["skills", "توانمندی‌ها", 2000],
@@ -133,9 +141,49 @@ export function MyAccount() {
             <legend className="mb-2 font-bold">اطلاعات شخصی</legend>
             {personalFields.map(([key, label, max]) => (
               <label key={key}>{label}<input className={control} value={profile[key] ?? ""} maxLength={max}
-                required={key === "firstName" || key === "lastName" || key === "city" && (role === "APPRENTICE" || role === "INTERN")} type={key === "landline" ? "tel" : "text"}
+                required={key === "firstName" || key === "lastName"} type={key === "landline" ? "tel" : "text"}
                 onChange={(event) => change(key, event.target.value)} /></label>
             ))}
+            <label>شهر محل سکونت
+              <select
+                className={control}
+                required={role === "APPRENTICE" || role === "INTERN"}
+                value={profile.city ?? ""}
+                onChange={(event) => change("city", event.target.value)}
+              >
+                <option value="">انتخاب شهر...</option>
+                {(() => {
+                  const scoped = currentUser.provinceId ? citiesForProvince(currentUser.provinceId) : [];
+                  if (scoped.length > 0) {
+                    return (
+                      <>
+                        {profile.city && !scoped.includes(profile.city) && (
+                          <option value={profile.city}>{profile.city}</option>
+                        )}
+                        {scoped.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </>
+                    );
+                  }
+                  const allCities = IRAN_PROVINCES.flatMap((p) => PROVINCE_CITIES[p.name as keyof typeof PROVINCE_CITIES] ?? []);
+                  return (
+                    <>
+                      {profile.city && !allCities.includes(profile.city) && (
+                        <option value={profile.city}>{profile.city}</option>
+                      )}
+                      {IRAN_PROVINCES.map((p) => (
+                        <optgroup key={p.id} label={p.name}>
+                          {(PROVINCE_CITIES[p.name as keyof typeof PROVINCE_CITIES] ?? []).map((c) => (
+                            <option key={`${p.id}-${c}`} value={c}>{c}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </>
+                  );
+                })()}
+              </select>
+            </label>
             <label>تاریخ تولد<input type="date" className={control} value={profile.birthDate}
               max={new Date().toISOString().slice(0, 10)} onChange={(event) => change("birthDate", event.target.value)} /></label>
             <label>وضعیت تأهل<select className={control} value={profile.maritalStatus}

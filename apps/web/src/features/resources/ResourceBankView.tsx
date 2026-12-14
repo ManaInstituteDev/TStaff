@@ -12,6 +12,7 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { ProvincialScopeNotice } from "../supervision/ProvincialScopeNotice.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -53,6 +54,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const [pageData, setPageData] = useState<ResourceBankPage | null>(null);
   const [detail, setDetail] = useState<ResourceBankItem | null>(null);
   const [allowedProvinceIds, setAllowedProvinceIds] = useState<string[]>([]);
+  const [scopesLoaded, setScopesLoaded] = useState(false);
   const [provincialManagers, setProvincialManagers] = useState<ManagerOption[]>([]);
   const [recipientId, setRecipientId] = useState("");
   const [referralNotes, setReferralNotes] = useState("");
@@ -73,6 +75,8 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
       setAllowedProvinceIds(scopes.filter((s) => !s.revokedAt).map((s) => s.provinceId));
     } catch {
       setAllowedProvinceIds([]);
+    } finally {
+      setScopesLoaded(true);
     }
     if (isTracking) {
       try {
@@ -352,7 +356,7 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
         <span className="rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48]">
           {provinceFilterOptions.find((p) => p.id === allowedProvinceIds[0])?.name ?? "استان تخصیص‌یافته"}
         </span>
-      ) : (
+      ) : isProvincial && scopesLoaded && allowedProvinceIds.length === 0 ? null : (
         <select
           aria-label="فیلتر استان"
           value={isProvincial ? effectiveProvinceId : provinceId}
@@ -382,6 +386,13 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
         <PageHeader
           title="بانک منابع شبکه"
           subtitle="مشاهده کشوری منابع ثبت‌شده در پژوهش‌ها و مدیریت ارجاعات بین‌استانی"
+        />
+      )}
+
+      {isProvincial && scopesLoaded && allowedProvinceIds.length === 0 && (
+        <ProvincialScopeNotice
+          compact
+          description="هنوز استانی برای حساب مدیریت استانی شما ثبت نشده است. پس از تعیین قلمرو توسط مدیر پیگیری، منابع استان شما در این بخش نمایش داده می‌شود."
         />
       )}
 

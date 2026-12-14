@@ -403,7 +403,7 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
     expect(result.user.isActive).toBe(true);
   });
 
-  it("stores encrypted initial password, warns on first login, and clears it after password change", async () => {
+  it("keeps showing the user's current password in credentials after password change", async () => {
     const user = await identityService.createUserFromApprovedApplicant({
       initialSupervisorId: SUPERVISOR_ID,
       id: "app-cred-1",
@@ -429,7 +429,7 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
       newPassword: "NewSecurePassword123",
     });
     expect(updated.mustChangePassword).toBe(false);
-    expect(updated.initialPasswordEncrypted).toBeNull();
+    expect(updated.initialPasswordEncrypted).toBeTruthy();
 
     // Login with new password works
     const loggedIn = await identityService.login({
@@ -438,14 +438,39 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
     });
     expect(loggedIn.user.mustChangePassword).toBe(false);
 
-    // Credentials no longer expose plaintext password
+    // Credentials now show the updated current password
     const credsAfter = await identityService.getUserCredentials(
       user.id,
       "admin-1",
       ["SYSTEM_ADMIN"],
     );
-    expect(credsAfter.initialPassword).toBeNull();
+    expect(credsAfter.initialPassword).toBe("NewSecurePassword123");
     expect(credsAfter.mustChangePassword).toBe(false);
+  });
+
+  it("exposes plaintext passwordHash directly when initialPasswordEncrypted is absent", async () => {
+    const legacyPlainUser = User.reconstitute({
+      id: "user-plain-1",
+      phoneNumber: "09128889900",
+      passwordHash: "VisiblePass123",
+      initialPasswordEncrypted: null,
+      mustChangePassword: false,
+      stage: "INTERN",
+      isActive: true,
+      isMfaEnabled: false,
+      fullName: "کاربر با رمز خوانا",
+      role: "INTERN",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await userRepo.save(legacyPlainUser);
+
+    const creds = await identityService.getUserCredentials(
+      legacyPlainUser.id,
+      "admin-1",
+      ["SYSTEM_ADMIN"],
+    );
+    expect(creds.initialPassword).toBe("VisiblePass123");
   });
 
   it("enforces role hierarchy for viewing manager and user credentials", async () => {
@@ -510,5 +535,39 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
         "SCIENTIFIC_SUPERVISOR",
       ]),
     ).rejects.toThrow();
+  });
+
+  it("updates manager details, role, and optional password", async () => {
+    const manager = await identityService.createManager(
+      {
+        fullName: "مدیر اولیه",
+        phoneNumber: "09120000010",
+        password: "OldPassword1",
+        role: "PROVINCIAL_DIRECTOR",
+      },
+      "admin-1",
+    );
+
+    const updated = await identityService.updateManager(
+      manager.id,
+      {
+        fullName: "مدیر ویرایش‌شده",
+        phoneNumber: "09120000011",
+        role: "SCIENTIFIC_SUPERVISOR",
+        password: "NewPassword1",
+      },
+      "admin-1",
+    );
+
+    expect(updated.fullName).toBe("مدیر ویرایش‌شده");
+    expect(updated.phoneNumber).toBe("09120000011");
+    expect(updated.role).toBe("SCIENTIFIC_SUPERVISOR");
+    expect(updated.mustChangePassword).toBe(true);
+    const creds = await identityService.getUserCredentials(
+      manager.id,
+      "admin-1",
+      ["SYSTEM_ADMIN"],
+    );
+    expect(creds.initialPassword).toBe("NewPassword1");
   });
 });

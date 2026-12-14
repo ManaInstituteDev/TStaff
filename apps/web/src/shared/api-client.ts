@@ -98,20 +98,30 @@ class ApiClient {
     return response.json();
   }
 
-  public async download(endpoint: string, filename: string): Promise<void> {
-    if (isDemoMode()) return downloadDemo(endpoint, filename);
-
+  public async fetchFile(
+    endpoint: string,
+    fallbackName = "",
+  ): Promise<{ blob: Blob; filename: string; mimeType: string }> {
     const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
     const headers = new Headers(this.getHeaders());
     headers.delete("Content-Type");
     const response = await fetch(url, { headers, credentials: "include" });
     if (!response.ok) throw new Error("دریافت فایل مجاز نیست یا فایل در دسترس نیست");
-    const file = await response.blob();
+    const blob = await response.blob();
     const encodedName = response.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    let filename = fallbackName;
     if (!filename && encodedName) {
       try { filename = decodeURIComponent(encodedName); } catch { /* Use the default name below. */ }
     }
     filename ||= "پیوست";
+    const mimeType = blob.type || response.headers.get("Content-Type") || "application/octet-stream";
+    return { blob, filename, mimeType };
+  }
+
+  public async download(endpoint: string, filename: string): Promise<void> {
+    if (isDemoMode()) return downloadDemo(endpoint, filename);
+
+    const { blob: file, filename: resolvedName } = await this.fetchFile(endpoint, filename);
     const extensions: Record<string, string> = {
       "application/pdf": ".pdf",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
@@ -120,7 +130,7 @@ class ApiClient {
     const objectUrl = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = extension && !filename.toLowerCase().endsWith(extension) ? filename + extension : filename;
+    link.download = extension && !resolvedName.toLowerCase().endsWith(extension) ? resolvedName + extension : resolvedName;
     link.click();
     URL.revokeObjectURL(objectUrl);
   }

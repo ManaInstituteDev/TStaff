@@ -1,5 +1,6 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { BookOpen, Download, FileText } from "../../shared/icons/index.js";
 import { useParams } from "react-router-dom";
 import { isAccountProfileComplete, type AccountProfile, type PublishedLibraryDocumentDto, type StudyEvaluationStatus } from "@tstaff/contracts";
@@ -13,6 +14,8 @@ import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { getStudyProgress } from "./study-progress.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+import { isDemoMode } from "../demo/demo-mode.js";
+import { LibraryFilePreviewModal, type LibraryPreviewTarget } from "./LibraryFilePreviewModal.js";
 
 interface LibraryDocumentsViewProps {
   isApprentice: boolean;
@@ -36,6 +39,8 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyVersionId, setBusyVersionId] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<LibraryPreviewTarget | null>(null);
+  const demoMode = isDemoMode();
 
   const progress = useMemo(() => getStudyProgress(documents), [documents]);
 
@@ -112,6 +117,14 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
     }
   };
 
+  const openPreview = (document: PublishedLibraryDocumentDto) => {
+    setPreviewTarget({
+      title: document.currentVersion.title,
+      fileName: document.currentVersion.fileName,
+      endpoint: `/documents/${encodeURIComponent(document.id)}/download`,
+    });
+  };
+
   const submitEvaluation = async () => {
     if (!profileComplete || !progress.canRequestEvaluation || evaluation?.status === "PENDING" || evaluation?.status === "APPROVED") return;
     setIsSubmitting(true);
@@ -179,6 +192,11 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
               نام فایل: <span dir="ltr" className="font-mono text-[#162F48]">{version.fileName}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {!demoMode && (
+                <Button variant="secondary" size="md" icon={<Eye className="h-4 w-4" />} onClick={() => openPreview(selectedDoc)}>
+                  مشاهده فایل
+                </Button>
+              )}
               <Button variant="secondary" size="md" icon={<Download className="h-4 w-4" />} onClick={() => void download(selectedDoc)}>
                 دریافت فایل سند
               </Button>
@@ -190,6 +208,15 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             </div>
           </div>
         </Card>
+        <LibraryFilePreviewModal
+          target={previewTarget}
+          onClose={() => setPreviewTarget(null)}
+          onDownload={(endpoint, fileName) =>
+            void apiClient.download(endpoint, fileName).catch((error: unknown) =>
+              onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined),
+            )
+          }
+        />
       </section>
     );
   }
@@ -201,6 +228,11 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
         {isApprentice && (
           <Button variant="ghost" size="sm" disabled={document.currentVersion.isRead || busyVersionId !== null} loading={busyVersionId === document.currentVersion.id} onClick={() => void markRead(document)}>
             مطالعه شد
+          </Button>
+        )}
+        {!demoMode && (
+          <Button variant="secondary" size="sm" aria-label={`مشاهده ${document.currentVersion.title}`} icon={<Eye size={15} aria-hidden="true" />} onClick={() => openPreview(document)}>
+            مشاهده
           </Button>
         )}
         <Button variant="secondary" size="sm" aria-label={`دریافت ${document.currentVersion.title}`} icon={<Download size={15} aria-hidden="true" />} onClick={() => void download(document)}>
@@ -284,6 +316,15 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
           </Button>
         </div> : <p className="text-sm">برای ارسال درخواست ارزیابی، ابتدا اطلاعاتت را در «حساب من» تکمیل کن.</p>}
       </Modal>
+      <LibraryFilePreviewModal
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        onDownload={(endpoint, fileName) =>
+          void apiClient.download(endpoint, fileName).catch((error: unknown) =>
+            onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined),
+          )
+        }
+      />
     </section>
   );
 };

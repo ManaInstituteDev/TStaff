@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import {
   Clock,
+  Pencil,
   Search,
   ShieldCheck,
   Trash2,
@@ -25,6 +26,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
+import { PasswordInput } from "../../shared/ui/PasswordInput.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import {
@@ -119,6 +121,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     null,
   );
   const [suspendReason, setSuspendReason] = useState("");
+  const [editingMgr, setEditingMgr] = useState<ManagerRecord | null>(null);
+  const [editMgrName, setEditMgrName] = useState("");
+  const [editMgrPhone, setEditMgrPhone] = useState("");
+  const [editMgrRole, setEditMgrRole] = useState("SCIENTIFIC_SUPERVISOR");
+  const [editMgrPassword, setEditMgrPassword] = useState("");
 
   const executive = currentUser?.role === "EXECUTIVE_DIRECTOR";
   const managerGroup = query.get("group") === "scientific" ? "scientific" : "provincial";
@@ -233,6 +240,39 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
         "ایجاد مدیر انجام نشد",
         err instanceof Error ? err.message : undefined,
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openEditManager = (m: ManagerRecord) => {
+    setEditingMgr(m);
+    setEditMgrName(m.fullName);
+    setEditMgrPhone(m.phoneNumber);
+    setEditMgrRole(m.role);
+    setEditMgrPassword("");
+  };
+
+  const handleEditManager = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMgr) return;
+    if (!/^09\d{9}$/.test(editMgrPhone.trim())) {
+      onNotify("error", "شماره همراه معتبر نیست", "شماره همراه باید ۱۱ رقم بوده و با 09 آغاز شود.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiClient.patch(`/users/managers/${encodeURIComponent(editingMgr.id)}`, {
+        fullName: editMgrName.trim(),
+        phoneNumber: editMgrPhone.trim(),
+        role: editMgrRole,
+        ...(editMgrPassword.trim() ? { password: editMgrPassword } : {}),
+      });
+      onNotify("success", "مشخصات مدیر به‌روزرسانی شد");
+      setEditingMgr(null);
+      await loadTabData();
+    } catch (err) {
+      onNotify("error", "ویرایش مدیر انجام نشد", err instanceof Error ? err.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -538,6 +578,17 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                     )}
 
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#087674]/10 pt-2">
+                      {(executive || !["SUPPORT_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(m.role)) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          icon={<Pencil className="h-3.5 w-3.5" />}
+                          onClick={() => openEditManager(m)}
+                        >
+                          ویرایش
+                        </Button>
+                      )}
                       <UserCredentialsButton
                         userId={m.id}
                         userName={m.fullName}
@@ -692,10 +743,8 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                 </select>
               </label>
             )}
-            <Input
+            <PasswordInput
               label="گذرواژه اولیه (حداقل ۸ کاراکتر)"
-              type="password"
-              dir="ltr"
               required
               minLength={8}
               value={newMgrPassword}
@@ -762,6 +811,71 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                 loading={busy}
               >
                 تأیید و ثبت
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editingMgr && (
+        <Modal
+          isOpen
+          onClose={() => setEditingMgr(null)}
+          title={`ویرایش مدیر: ${editingMgr.fullName}`}
+          maxWidth="md"
+        >
+          <form
+            onSubmit={(e) => void handleEditManager(e)}
+            className="space-y-4 text-right"
+          >
+            <Input
+              label="نام و نام خانوادگی"
+              required
+              value={editMgrName}
+              onChange={(e) => setEditMgrName(e.target.value)}
+            />
+            <Input
+              label="شماره همراه"
+              type="tel"
+              dir="ltr"
+              required
+              value={editMgrPhone}
+              onChange={(e) => setEditMgrPhone(e.target.value)}
+              placeholder="09123456789"
+            />
+            <label className="block space-y-1 text-xs font-medium text-[#162F48]">
+              نقش سازمانی
+              <select
+                value={editMgrRole}
+                onChange={(e) => setEditMgrRole(e.target.value)}
+                className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-xs text-[#162F48]"
+              >
+                <option value="SCIENTIFIC_SUPERVISOR">مدیر علمی</option>
+                <option value="PROVINCIAL_DIRECTOR">مدیر استانی</option>
+                <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                {executive && <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>}
+              </select>
+            </label>
+            <PasswordInput
+              label="رمز عبور جدید (اختیاری - در صورت خالی بودن تغییر نمی‌کند)"
+              minLength={8}
+              value={editMgrPassword}
+              onChange={(e) => setEditMgrPassword(e.target.value)}
+            />
+            <div className="flex justify-end gap-2 border-t border-[#087674]/10 pt-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditingMgr(null)}
+              >
+                انصراف
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={busy}
+              >
+                ذخیره تغییرات
               </Button>
             </div>
           </form>

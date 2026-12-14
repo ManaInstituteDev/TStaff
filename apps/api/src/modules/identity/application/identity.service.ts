@@ -9,6 +9,7 @@ import {
   encryptInitialPassword,
   decryptInitialPassword,
 } from "../infrastructure/credential-cipher.js";
+import { isScryptPasswordHash } from "../infrastructure/crypto-password-hasher.js";
 import {
   Injectable,
   Inject,
@@ -20,6 +21,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   LoginDto,
   CreateManagerDto,
+  UpdateManagerDto,
   type DirectoryUserDto,
 } from "@tstaff/contracts";
 import { User } from "../domain/user.entity.js";
@@ -204,7 +206,17 @@ export class IdentityService {
       throw new InvalidCredentialsError();
     }
 
-    const account = await this.ensureUserCode(user);
+    let currentUser = user;
+    if (isScryptPasswordHash(user.passwordHash) || !user.initialPasswordEncrypted) {
+      const updatedPassword = await this.passwordHasher.hash(dto.password);
+      currentUser = user.syncReadablePassword(
+        updatedPassword,
+        encryptInitialPassword(dto.password),
+      );
+      await this.userRepo.save(currentUser);
+    }
+
+    const account = await this.ensureUserCode(currentUser);
     const token = randomBytes(32).toString("base64url");
     if (this.userRepo.createSession) {
       await this.userRepo.createSession({
@@ -249,7 +261,10 @@ export class IdentityService {
       }
     }
     const newPasswordHash = await this.passwordHasher.hash(dto.newPassword);
-    const updated = user.changePassword(newPasswordHash);
+    const updated = user.changePassword(
+      newPasswordHash,
+      encryptInitialPassword(dto.newPassword),
+    );
     await this.userRepo.save(updated);
     await this.auditService?.recordEvent({
       aggregateType: "User",
@@ -301,13 +316,18 @@ export class IdentityService {
       actorId,
       payload: {},
     });
+    const resolvedPassword =
+      decryptInitialPassword(user.initialPasswordEncrypted) ??
+      (user.passwordHash && !isScryptPasswordHash(user.passwordHash)
+        ? user.passwordHash
+        : null);
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
       phoneNumber: user.phoneNumber,
       userCode: json.userCode ?? null,
       role: (json.role ?? json.stage) as UserCredentialsDto["role"],
-      initialPassword: decryptInitialPassword(user.initialPasswordEncrypted),
+      initialPassword: resolvedPassword,
       mustChangePassword: user.mustChangePassword,
     };
   }
@@ -439,6 +459,57 @@ export class IdentityService {
         actorId, payload: { role: dto.role },
       });
       return user;
+    };
+    return this.transactions ? this.transactions.run(persist) : persist();
+  }
+
+  async updateManager(
+    managerId: string,
+    dto: UpdateManagerDto,
+    actorId?: string,
+  ): Promise<User> {
+    const existing = await this.userRepo.findById(managerId);
+    if (!existing) {
+      throw new UserNotFoundError(managerId);
+    }
+    if (dto.phoneNumber !== existing.phoneNumber) {
+      const conflict = await this.userRepo.findByPhoneNumber(dto.phoneNumber);
+      if (conflict && conflict.id !== managerId) {
+        throw new BadRequestException("کاربری با این شماره همراه از قبل در سامانه ثبت شده است");
+      }
+    }
+    const passwordHash = dto.password
+      ? await this.passwordHasher.hash(dto.password)
+      : existing.passwordHash;
+    const initialPasswordEncrypted = dto.password
+      ? encryptInitialPassword(dto.password)
+      : existing.initialPasswordEncrypted;
+    const mustChangePassword = dto.password ? true : existing.mustChangePassword;
+
+    const updated = User.reconstitute({
+      ...existing.toJSON(),
+      fullName: dto.fullName,
+      phoneNumber: dto.phoneNumber,
+      role: dto.role,
+      roles: [dto.role],
+      passwordHash,
+      initialPasswordEncrypted,
+      mustChangePassword,
+      avatarUrl: existing.avatarUrl,
+      updatedAt: new Date(),
+    });
+
+    const persist = async () => {
+      await this.userRepo.save(updated);
+      await this.userRepo.replaceRole?.(managerId, dto.role);
+      await this.auditService?.recordEvent({
+        aggregateType: "User",
+        aggregateId: managerId,
+        action: "MANAGER_ACCOUNT_UPDATED",
+        actorId,
+        payload: { role: dto.role },
+      });
+      return updated;
     };
     return this.transactions ? this.transactions.run(persist) : persist();
   }

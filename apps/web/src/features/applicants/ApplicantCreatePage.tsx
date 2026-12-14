@@ -3,6 +3,7 @@ import { Database } from "../../shared/icons/index.js";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   IRAN_PROVINCES,
+  citiesForProvince,
   type CreateApplicantDto,
   type ResourceBankItem,
 } from "@tstaff/contracts";
@@ -15,6 +16,7 @@ import { Input } from "../../shared/ui/Input.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { ProvincialScopeNotice } from "../supervision/ProvincialScopeNotice.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -130,6 +132,8 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
     return IRAN_PROVINCES.filter((p) => allowedSet.has(p.id));
   }, [currentUser?.role, allowedProvinceIds, sourceResource?.provinceId]);
 
+  const cityOptions = useMemo(() => citiesForProvince(provinceId), [provinceId]);
+
   const convertedReferral = sourceResource?.referrals.find(
     (r) => r.applicantId,
   );
@@ -233,6 +237,34 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   if (loadingInit)
     return <LoadingState message="در حال آماده‌سازی فرم پذیرش..." />;
 
+  const missingProvincialScope =
+    currentUser?.role === "PROVINCIAL_DIRECTOR" &&
+    allowedProvinceIds.length === 0 &&
+    !sourceResource;
+
+  if (missingProvincialScope) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="ثبت پرونده متقاضی جدید"
+          breadcrumbs={[
+            { label: "پذیرش متقاضیان", to: backTarget },
+            { label: "ثبت متقاضی جدید" },
+          ]}
+          backTo={{ label: "بازگشت", to: backTarget }}
+        />
+        <div className="max-w-2xl space-y-4">
+          <ProvincialScopeNotice
+            description="برای ثبت متقاضی جدید، ابتدا باید قلمرو استانی شما توسط مدیر پیگیری مشخص شود. پس از تعیین قلمرو، فرم معرفی به‌صورت خودکار برای استان شما فعال می‌شود."
+          />
+          <Button type="button" variant="secondary" onClick={() => navigate(backTarget)}>
+            بازگشت
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <UnsavedChangesDialog blocker={blocker} />
@@ -297,7 +329,13 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
               <select
                 required
                 value={provinceId}
-                onChange={(e) => setProvinceId(e.target.value)}
+                onChange={(e) => {
+                  const nextProvinceId = e.target.value;
+                  setProvinceId(nextProvinceId);
+                  if (city && !citiesForProvince(nextProvinceId).includes(city)) {
+                    setCity("");
+                  }
+                }}
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48]"
               >
                 <option value="">انتخاب استان...</option>
@@ -311,7 +349,28 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
           </div>
 
           )}
-          <Input label="شهر محل سکونت" required maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} />
+          <label className="block text-xs font-medium text-[#162F48]">
+            شهر محل سکونت
+            <select
+              required
+              disabled={!provinceId}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] disabled:bg-[#F4F7FA] disabled:text-[#7A8F9F]"
+            >
+              <option value="">
+                {provinceId ? "انتخاب شهر..." : "ابتدا استان را انتخاب کنید..."}
+              </option>
+              {city && !cityOptions.includes(city) && (
+                <option value={city}>{city}</option>
+              )}
+              {cityOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {!minimal && <Input
               label="کد ملی (۱۰ رقم)"

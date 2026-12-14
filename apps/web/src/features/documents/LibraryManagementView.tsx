@@ -1,13 +1,15 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { Archive, Download, Plus, Search, Upload } from "../../shared/icons/index.js";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { LibraryDocumentDto } from "@tstaff/contracts";
+import type { LibraryDocumentDto, ManagedLibraryDocumentVersionDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { isDemoMode } from "../demo/demo-mode.js";
+import { LibraryFilePreviewModal, type LibraryPreviewTarget } from "./LibraryFilePreviewModal.js";
 
 interface LibraryManagementViewProps {
   onNotify: (
@@ -36,7 +38,21 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const [createOpen, setCreateOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<LibraryPreviewTarget | null>(null);
+
+  const versionDownloadEndpoint = (documentId: string, version: ManagedLibraryDocumentVersionDto) =>
+    demoMode
+      ? `/documents/${encodeURIComponent(documentId)}/download`
+      : `/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version.id)}/download`;
+
+  const downloadLibraryFile = (endpoint: string, fileName: string) => {
+    void apiClient
+      .download(endpoint, fileName)
+      .catch((error: unknown) =>
+        onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined),
+      );
+  };
 
   const loadDocuments = useCallback(async () => {
     setIsLoading(true);
@@ -69,7 +85,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!file) return;
-    setIsBusy(true);
+    setBusyKey("create");
     try {
       await upload("/documents", file, metadata);
       setMetadata(emptyMetadata);
@@ -79,14 +95,14 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بارگذاری سند انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const handleCreateVersion = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!versionDraft?.file) return;
-    setIsBusy(true);
+    setBusyKey(`version:${versionDraft.documentId}`);
     try {
       await upload(`/documents/${versionDraft.documentId}/versions`, versionDraft.file, {
         title: versionDraft.title,
@@ -98,12 +114,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بارگذاری نسخه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const publishVersion = async (documentId: string, versionId: string) => {
-    setIsBusy(true);
+    setBusyKey(`publish:${versionId}`);
     try {
       await apiClient.post(`/documents/${documentId}/versions/${versionId}/publish`, {
         isRequired: true,
@@ -113,12 +129,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "انتشار نسخه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const archiveDocument = async (documentId: string) => {
-    setIsBusy(true);
+    setBusyKey(`archive:${documentId}`);
     try {
       await apiClient.post(`/documents/${documentId}/archive`);
       await loadDocuments();
@@ -126,19 +142,26 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بایگانی سند انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const rescanVersion = async (fileId: string) => {
-    setIsBusy(true);
+    setBusyKey(`rescan:${fileId}`);
     try {
-      await apiClient.post(`/files/${fileId}/rescan`);
+      const result = await apiClient.post<{ scanStatus: "AVAILABLE" | "QUARANTINED" | "REJECTED" }>(`/files/${fileId}/rescan`);
       await loadDocuments();
+      if (result.scanStatus === "AVAILABLE") {
+        onNotify("success", "اسکن امنیتی تأیید شد", "فایل سالم است و اکنون می‌توانید آن را منتشر کنید.");
+      } else if (result.scanStatus === "REJECTED") {
+        onNotify("warning", "فایل در اسکن امنیتی رد شد", "این فایل قابل انتشار نیست.");
+      } else {
+        onNotify("info", "فایل هنوز در انتظار اسکن است");
+      }
     } catch (error) {
       onNotify("error", "اسکن دوباره انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
@@ -152,7 +175,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   return (
     <section className="space-y-3" aria-label="کتابخانه منابع">
       <Modal title="افزودن سند جدید" maxWidth="xl" isOpen={createOpen} onClose={() => {
-        if (!isBusy) {
+        if (busyKey !== "create") {
           setCreateOpen(false);
           setFile(null);
           setMetadata(emptyMetadata);
@@ -163,7 +186,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
             <MetadataFields metadata={metadata} onChange={setMetadata} />
             <FileField file={file} onChange={setFile} />
             <div className="flex justify-end md:col-span-2">
-              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={isBusy} disabled={!file || demoMode}>
+              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={busyKey === "create"} disabled={!file || demoMode || busyKey !== null}>
                 بارگذاری پیش‌نویس
               </Button>
             </div>
@@ -199,59 +222,79 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
         <EmptyState title="سندی در کتابخانه یافت نشد" description="سند تازه‌ای بارگذاری کنید یا جست‌وجو را تغییر دهید." />
       ) : (
         <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-          {filteredDocuments.map((document) => (
+          {filteredDocuments.map((document) => {
+            const primaryVersion = document.currentVersion ?? document.versions[0] ?? null;
+            const canAccessPrimary = Boolean(primaryVersion && primaryVersion.scanStatus !== "REJECTED");
+            return (
             <article key={document.id} className="space-y-2 px-1 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-[#162F48]">
-                      {document.currentVersion?.title ?? document.versions[0]?.title ?? "سند بدون عنوان"}
+                      {primaryVersion?.title ?? "سند بدون عنوان"}
                     </h3>
                   </div>
                   <p className="mt-1 text-xs text-[#496479]">
-                    {document.currentVersion?.fileName ?? document.versions[0]?.fileName}
+                    {primaryVersion?.fileName}
                     {document.currentVersion?.publishedAt && <> · <RecordedAt value={document.currentVersion.publishedAt} /></>}
                   </p>
                 </div>
-                {!document.archivedAt && (
-                  <div className="flex flex-wrap gap-2">
-                    {document.currentVersion && (
+                <div className="flex flex-wrap gap-2">
+                  {canAccessPrimary && primaryVersion && (
+                    <>
+                      {!demoMode && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`مشاهده ${primaryVersion.title}`}
+                          icon={<Eye className="h-3.5 w-3.5" />}
+                          onClick={() =>
+                            setPreviewTarget({
+                              title: primaryVersion.title,
+                              fileName: primaryVersion.fileName,
+                              endpoint: versionDownloadEndpoint(document.id, primaryVersion),
+                            })
+                          }
+                        >
+                          مشاهده
+                        </Button>
+                      )}
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label={`دریافت ${document.currentVersion.title}`}
+                        aria-label={`دریافت ${primaryVersion.title}`}
                         icon={<Download className="h-3.5 w-3.5" />}
-                        onClick={() => {
-                          const fileName = document.currentVersion?.fileName;
-                          if (!fileName) return;
-                          void apiClient.download(`/documents/${encodeURIComponent(document.id)}/download`, fileName)
-                            .catch((error: unknown) => onNotify("error", "دریافت فایل انجام نشد", error instanceof Error ? error.message : undefined));
-                        }}
+                        onClick={() =>
+                          downloadLibraryFile(
+                            versionDownloadEndpoint(document.id, primaryVersion),
+                            primaryVersion.fileName,
+                          )
+                        }
                       >
                         دریافت فایل
                       </Button>
-                    )}
-                    {!demoMode && <>
+                    </>
+                  )}
+                  {!document.archivedAt && !demoMode && <>
                     <Button
                       variant="secondary"
                       size="sm"
                       icon={<Plus className="h-3.5 w-3.5" />}
                       onClick={() => setVersionDraft({
                         documentId: document.id,
-                        title: document.currentVersion?.title ?? document.versions[0]?.title ?? "",
-                        description: document.currentVersion?.description ?? document.versions[0]?.description ?? "",
-                        category: document.currentVersion?.category ?? document.versions[0]?.category ?? "",
+                        title: primaryVersion?.title ?? "",
+                        description: primaryVersion?.description ?? "",
+                        category: primaryVersion?.category ?? "",
                         file: null,
                       })}
                     >
                       نسخه تازه
                     </Button>
-                    <Button variant="ghost" size="sm" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => void archiveDocument(document.id)} loading={isBusy}>
+                    <Button variant="ghost" size="sm" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => void archiveDocument(document.id)} loading={busyKey === `archive:${document.id}`} disabled={busyKey !== null}>
                       بایگانی
                     </Button>
-                    </>}
-                  </div>
-                )}
+                  </>}
+                </div>
               </div>
 
               {versionDraft?.documentId === document.id && (
@@ -260,7 +303,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                   <FileField file={versionDraft.file} onChange={(value) => setVersionDraft((current) => current ? { ...current, file: value } : current)} />
                   <div className="flex justify-end gap-2 md:col-span-2">
                     <Button type="button" variant="ghost" onClick={() => setVersionDraft(null)}>انصراف</Button>
-                    <Button type="submit" variant="primary" loading={isBusy} disabled={!versionDraft.file}>بارگذاری نسخه</Button>
+                    <Button type="submit" variant="primary" loading={busyKey === `version:${document.id}`} disabled={!versionDraft.file || busyKey !== null}>بارگذاری نسخه</Button>
                   </div>
                 </form>
               )}
@@ -268,23 +311,67 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
               {!demoMode && !document.archivedAt && document.versions.filter(({ status }) => status === "DRAFT").map((version) => (
                 <div key={version.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-2">
                   <p className="break-all text-xs text-[var(--muted)]">{version.fileName}</p>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={version.scanStatus === "REJECTED"}
-                    loading={isBusy}
-                    onClick={() => void (version.scanStatus === "QUARANTINED"
-                      ? rescanVersion(version.storedObjectId)
-                      : publishVersion(document.id, version.id))}
-                  >
-                    {version.scanStatus === "AVAILABLE" ? "انتشار" : version.scanStatus === "QUARANTINED" ? "اسکن دوباره" : "اسکن ناموفق"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {version.scanStatus !== "REJECTED" && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Eye className="h-3.5 w-3.5" />}
+                          onClick={() =>
+                            setPreviewTarget({
+                              title: version.title,
+                              fileName: version.fileName,
+                              endpoint: versionDownloadEndpoint(document.id, version),
+                            })
+                          }
+                        >
+                          مشاهده
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Download className="h-3.5 w-3.5" />}
+                          onClick={() =>
+                            downloadLibraryFile(
+                              versionDownloadEndpoint(document.id, version),
+                              version.fileName,
+                            )
+                          }
+                        >
+                          دریافت
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={version.scanStatus === "REJECTED" || busyKey !== null}
+                      loading={
+                        version.scanStatus === "QUARANTINED"
+                          ? busyKey === `rescan:${version.storedObjectId}`
+                          : busyKey === `publish:${version.id}`
+                      }
+                      onClick={() => void (version.scanStatus === "QUARANTINED"
+                        ? rescanVersion(version.storedObjectId)
+                        : publishVersion(document.id, version.id))}
+                    >
+                      {version.scanStatus === "AVAILABLE" ? "انتشار" : version.scanStatus === "QUARANTINED" ? "اسکن دوباره" : "اسکن ناموفق"}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      <LibraryFilePreviewModal
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        onDownload={downloadLibraryFile}
+      />
     </section>
   );
 };

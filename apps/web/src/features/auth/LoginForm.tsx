@@ -1,8 +1,9 @@
 import { getRoleLabel } from "../../app/navigation.js";
 import React, { useState } from "react";
-import { Phone, Lock, ArrowLeft, ShieldCheck } from "../../shared/icons/index.js";
+import { Phone, ArrowLeft, ShieldCheck } from "../../shared/icons/index.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
+import { PasswordInput } from "../../shared/ui/PasswordInput.js";
 import { Button } from "../../shared/ui/Button.js";
 import { useAuth } from "./AuthContext.js";
 import { getLocalQuickLoginConfig, type LocalQuickLoginUser } from "./local-quick-login.js";
@@ -128,14 +129,12 @@ export const LoginForm: React.FC = () => {
                 required
               />
 
-              <Input
+              <PasswordInput
                 label="رمز عبور"
-                type="password"
-                dir="ltr"
                 placeholder="••••••••"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                icon={<Lock className="w-4 h-4" />}
                 required
               />
 

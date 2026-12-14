@@ -1,4 +1,5 @@
 import { acceptsMime, fileType, type FilePurpose } from "./file-types.js";
+import { normalizeUploadedFileName } from "./file-name.js";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { basename, extname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -45,7 +46,8 @@ export class FilesService {
     if (!file?.buffer || !file.size) throw new InvalidFileError("فایل خالی است");
     if (file.size !== file.buffer.length) throw new InvalidFileError("اندازه فایل با محتوای آن سازگار نیست");
     if (file.size > this.maxBytes) throw new FileTooLargeError(this.maxBytes);
-    const extension = extname(file.originalname).toLowerCase();
+    const safeOriginalName = basename(normalizeUploadedFileName(file.originalname)).slice(0, 255);
+    const extension = extname(safeOriginalName).toLowerCase();
     const type = fileType(extension, purpose);
     if (!type || (type.mime !== file.mimetype && !type.aliases?.includes(file.mimetype))) {
       throw new InvalidFileError(purpose === "message" ? "نوع فایل پیوست مجاز نیست" : "فقط فایل PDF یا DOCX پذیرفته می‌شود");
@@ -63,7 +65,7 @@ export class FilesService {
         id,
         ...location,
         objectKey,
-        originalName: basename(file.originalname).slice(0, 255),
+        originalName: safeOriginalName,
         mimeType: type.mime,
         fileSizeBytes: BigInt(file.size),
         uploadedById,
@@ -83,10 +85,10 @@ export class FilesService {
       scan = await this.scanner.scan(file.buffer);
     } catch {
       this.logger.error(JSON.stringify({ event: "file_scan_failed", objectId: id }));
-      return { id, originalName: basename(file.originalname), size: file.size, scanStatus: "QUARANTINED" as const };
+      return { id, originalName: safeOriginalName, size: file.size, scanStatus: "QUARANTINED" as const };
     }
     if (scan === "UNAVAILABLE") {
-      return { id, originalName: basename(file.originalname), size: file.size, scanStatus: "QUARANTINED" as const };
+      return { id, originalName: safeOriginalName, size: file.size, scanStatus: "QUARANTINED" as const };
     }
     if (scan === "INFECTED") {
       await this.objects.updateScanStatus(id, "REJECTED", true);
@@ -94,12 +96,17 @@ export class FilesService {
       throw new InvalidFileError("فایل توسط اسکن امنیتی رد شد");
     }
     await this.objects.updateScanStatus(id, "AVAILABLE", true);
-    return { id, originalName: basename(file.originalname), size: file.size, scanStatus: "AVAILABLE" as const };
+    return { id, originalName: safeOriginalName, size: file.size, scanStatus: "AVAILABLE" as const };
   }
 
-  async rescan(id: string, requesterId: string) {
+  async rescan(id: string, requesterId: string, requesterRoles: readonly string[] = []) {
     const stored = await this.getStoredObject(id);
-    if (stored.uploadedById !== requesterId) throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند اسکن را دوباره اجرا کند");
+    const canManageScan = requesterRoles.some((role) =>
+      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(role),
+    );
+    if (stored.uploadedById !== requesterId && !canManageScan) {
+      throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند اسکن را دوباره اجرا کند");
+    }
     if (stored.scanStatus !== "QUARANTINED") return this.toUploadResult(stored);
     let scan: VirusScanResult = "UNAVAILABLE";
     try {
@@ -156,10 +163,29 @@ export class FilesService {
     };
   }
 
+  /**
+   * Returns an uploaded library file (including DRAFT/QUARANTINED versions)
+   * for authorized library managers. Rejected/infected files remain blocked.
+   */
+  async getUploadedFileForLibraryManagement(id: string) {
+    const stored = await this.getStoredObject(id);
+    if (stored.scanStatus === "REJECTED") {
+      throw new FileAccessDeniedError("این فایل در بررسی امنیتی رد شده و قابل دریافت نیست");
+    }
+    return {
+      stream: await this.storage.open(stored.objectKey, this.location(stored)),
+      name: stored.originalName,
+      mimeType: stored.mimeType,
+    };
+  }
+
   private async getStoredObject(id: string): Promise<StoredObjectRecord> {
     const stored = await this.objects.findById(id);
     if (!stored) throw new StoredObjectNotFoundError(id);
-    return stored;
+    return {
+      ...stored,
+      originalName: normalizeUploadedFileName(stored.originalName),
+    };
   }
 
   private toUploadResult(stored: StoredObjectRecord) {

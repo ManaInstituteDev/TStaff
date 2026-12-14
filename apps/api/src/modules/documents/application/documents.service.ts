@@ -10,6 +10,7 @@ import type {
   StudyDocumentSnapshot,
 } from "@tstaff/contracts";
 import { FilesService } from "../../files/application/files.service.js";
+import { normalizeUploadedFileName } from "../../files/application/file-name.js";
 import {
   LibraryDocumentAlreadyArchivedError,
   LibraryDocumentFileNotReadyError,
@@ -136,6 +137,13 @@ export class DocumentsService {
     return this.files.getReadyFileForLibrary(version.storedObjectId);
   }
 
+  async getManagedVersionDownload(documentId: string, versionId: string) {
+    const document = await this.getManagedDocument(documentId);
+    const version = document.versions.find((item) => item.id === versionId);
+    if (!version) throw new LibraryDocumentVersionNotFoundError(versionId);
+    return this.files.getUploadedFileForLibraryManagement(version.storedObjectId);
+  }
+
   async markRead(userId: string, documentId: string, versionId: string) {
     const current = await this.repository.findCurrentPublishedVersion(documentId);
     if (!current || current.id !== versionId) throw new LibraryDocumentVersionNotCurrentError();
@@ -196,7 +204,7 @@ export class DocumentsService {
       status: version.status,
       publishedAt: version.publishedAt?.toISOString() ?? null,
       isRead: version.isRead,
-      fileName: version.fileName,
+      fileName: normalizeUploadedFileName(version.fileName),
       scanStatus: version.scanStatus,
     };
   }
@@ -222,7 +230,7 @@ export class DocumentsService {
       isRequired: version.isRequired,
       status: version.status,
       publishedAt: version.publishedAt?.toISOString() ?? null,
-      fileName: version.fileName,
+      fileName: normalizeUploadedFileName(version.fileName),
       scanStatus: version.scanStatus,
       uploadedById: version.uploadedById,
       storedObjectId: version.storedObjectId,
