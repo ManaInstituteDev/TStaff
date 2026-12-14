@@ -6,6 +6,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { useAuth } from "./AuthContext.js";
 import { ProfileAvatarEditor } from "./ProfileAvatar.js";
+import { PasswordChangeForm } from "./ChangePasswordBanner.js";
 
 const personalFields = [
   ["firstName", "نام", 100], ["lastName", "نام خانوادگی", 100],
@@ -165,6 +166,13 @@ export function MyAccount() {
           </div>
         </form>
       )}
+      <section className="rounded-2xl border border-[var(--line)] bg-white/70 p-4">
+        <h3 className="mb-2 text-sm font-bold text-[#162F48]">تغییر رمز عبور</h3>
+        <PasswordChangeForm
+          requireCurrentPassword={!currentUser.mustChangePassword}
+          onSuccess={() => setSaved(true)}
+        />
+      </section>
     </div>
   );
 }

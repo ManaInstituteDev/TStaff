@@ -14,12 +14,14 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   ArchiveJobDto,
   ArchiveTargetType,
+  DirectoryUserDto,
   GeneralDirectorSummary,
   HealthResponse,
   SupervisorHealth,
   SystemSetting,
   TrackingDirectorBacklog,
 } from "@tstaff/contracts";
+import { UserCredentialsButton } from "../../features/auth/UserCredentialsButton.js";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
@@ -55,7 +57,6 @@ interface ManagerRow {
   fullName: string;
   phoneNumber: string;
   role: string;
-  stage: string;
   isActive: boolean;
 }
 
@@ -87,6 +88,7 @@ const managementTitles = {
   settings: "تنظیمات سامانه",
   archive: "بایگانی",
   managers: "مدیران",
+  users: "کاربران",
   health: "سلامت سامانه",
 };
 
@@ -94,13 +96,14 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   onNotify,
 }) => {
   const activeTab = usePortalSection<
-    "overview" | "settings" | "archive" | "managers" | "health"
+    "overview" | "settings" | "archive" | "managers" | "users" | "health"
   >(
     {
       "/management/overview": "overview",
       "/management/settings": "settings",
       "/management/archive": "archive",
       "/management/managers": "managers",
+      "/management/users": "users",
       "/management/health": "health",
     },
     "overview",
@@ -128,6 +131,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   const [runningArchive, setRunningArchive] = useState(false);
 
   const [managers, setManagers] = useState<ManagerRow[]>([]);
+  const [directoryUsers, setDirectoryUsers] = useState<DirectoryUserDto[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newMgrName, setNewMgrName] = useState("");
   const [newMgrPhone, setNewMgrPhone] = useState("");
@@ -192,6 +196,11 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
         if (!archiveTargetId && cases[0]) setArchiveTargetId(cases[0].id);
       } else if (activeTab === "managers") {
         setManagers(await apiClient.get<ManagerRow[]>("/users/managers"));
+      } else if (activeTab === "users") {
+        const all = await apiClient.get<DirectoryUserDto[]>("/users");
+        setDirectoryUsers(
+          all.filter((u) => u.role === "APPRENTICE" || u.role === "INTERN"),
+        );
       } else if (activeTab === "health") {
         setHealth(await apiClient.get<HealthResponse>("/health"));
       }
@@ -306,6 +315,13 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
     (m) =>
       !searchTerm ||
       `${m.fullName} ${m.phoneNumber} ${m.role}`
+        .toLowerCase()
+        .includes(searchTerm),
+  );
+  const filteredDirectoryUsers = directoryUsers.filter(
+    (u) =>
+      !searchTerm ||
+      `${u.fullName} ${u.phoneNumber} ${u.userCode ?? ""}`
         .toLowerCase()
         .includes(searchTerm),
   );
@@ -800,7 +816,79 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                         {m.isActive ? "فعال" : "معلق"}
                       </strong>
                     </span>
-                    <span>سطح: {statusLabelFa(m.stage)}</span>
+                    <UserCredentialsButton
+                      userId={m.id}
+                      userName={m.fullName}
+                      targetRoles={[m.role]}
+                    />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : activeTab === "users" ? (
+        <div className="space-y-4">
+          <Card variant="default" padding="sm">
+            <div className="relative">
+              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
+              <input
+                type="search"
+                aria-label="جست‌وجوی کاربران"
+                value={query.get("q") ?? ""}
+                onChange={(e) => {
+                  const next = new URLSearchParams(query);
+                  e.target.value
+                    ? next.set("q", e.target.value)
+                    : next.delete("q");
+                  navigate({ search: next.toString() }, { replace: true });
+                }}
+                placeholder="جست‌وجوی نام، شماره همراه یا کد کاربری..."
+                className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] py-2 pr-9 pl-3 text-sm text-[#162F48]"
+              />
+            </div>
+          </Card>
+
+          {filteredDirectoryUsers.length === 0 ? (
+            <EmptyState
+              title="کاربری یافت نشد"
+              description="عبارت جست‌وجو را تغییر دهید."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredDirectoryUsers.map((u) => (
+                <Card key={u.id} variant="default" className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#162F48]">
+                        {u.fullName}
+                      </h3>
+                      <p dir="ltr" className="text-right font-mono text-xs text-[#496479]">
+                        {u.phoneNumber}
+                      </p>
+                    </div>
+                    <Badge variant="info" size="sm">
+                      {getRoleLabel(u.role)}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#087674]/10 pt-2 text-[11px] text-[#496479]">
+                    <span>
+                      وضعیت:{" "}
+                      <strong
+                        className={
+                          u.isActive ? "text-[#087674]" : "text-[#B43A31]"
+                        }
+                      >
+                        {u.isActive ? "فعال" : "معلق"}
+                      </strong>
+                      {" · "}
+                      سطح: {u.stage === "INTERN" ? "کارورز" : "کارآموز"}
+                    </span>
+                    <UserCredentialsButton
+                      userId={u.id}
+                      userName={u.fullName}
+                      targetRoles={u.roles}
+                    />
                   </div>
                 </Card>
               ))}

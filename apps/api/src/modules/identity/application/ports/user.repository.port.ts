@@ -46,6 +46,7 @@ export interface UserRepositoryPort {
   updateAccountProfile?(userId: string, details: import("@tstaff/contracts").AccountProfileDetails): Promise<void>;
   ensureUserCode?(user: User): Promise<User>;
   findProvinceIdByUserId?(userId: string): Promise<string | null>;
+  isUserInProvincialScope?(userId: string, managerId: string): Promise<boolean>;
   findApplicantDetailsByUserId?(
     userId: string,
   ): Promise<UserApplicantDetailsRecord | null>;

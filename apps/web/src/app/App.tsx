@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext.js";
 import { LoginForm } from "../features/auth/LoginForm.js";
+import { ChangePasswordBanner } from "../features/auth/ChangePasswordBanner.js";
 import { WorkspaceBar } from "./WorkspaceBar.js";
 import { SupportRequest } from "../features/support/SupportRequest.js";
 import { AppHeader } from "./AppHeader.js";
@@ -256,6 +257,7 @@ function AppContent() {
     >
       <AppHeader />
       <main ref={mainRef} id="main-content" className="app-main flex-1">
+        {currentUser && <ChangePasswordBanner onNotify={addToast} />}
         {currentUser &&
           !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(
             currentUser.role,

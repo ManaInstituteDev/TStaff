@@ -1,4 +1,14 @@
-import { hasEffectiveRole, isAccountProfileComplete } from "@tstaff/contracts";
+import {
+  hasEffectiveRole,
+  isAccountProfileComplete,
+  canViewUserCredentials,
+  type ChangePasswordDto,
+  type UserCredentialsDto,
+} from "@tstaff/contracts";
+import {
+  encryptInitialPassword,
+  decryptInitialPassword,
+} from "../infrastructure/credential-cipher.js";
 import {
   Injectable,
   Inject,
@@ -148,6 +158,8 @@ export class IdentityService {
         phoneNumber: applicant.phoneNumber,
         fullName: applicant.fullName,
         initialPasswordHash: passwordHash,
+        initialPasswordEncrypted: encryptInitialPassword(defaultPassword),
+        mustChangePassword: true,
       });
     const persist = async () => {
       if (this.userRepo.saveApprovedApplicantWithSupervisor) {
@@ -217,6 +229,87 @@ export class IdentityService {
     if (!this.userRepo.updateAccountProfile) throw new Error("پروفایل در دسترس نیست.");
     await this.userRepo.updateAccountProfile(userId, details);
     return this.getAccountProfile(userId);
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<User> {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new UserNotFoundError(userId);
+    }
+    if (!user.mustChangePassword || dto.currentPassword !== undefined) {
+      if (!dto.currentPassword || !user.passwordHash) {
+        throw new InvalidCredentialsError();
+      }
+      const matches = await this.passwordHasher.compare(
+        dto.currentPassword,
+        user.passwordHash,
+      );
+      if (!matches) {
+        throw new InvalidCredentialsError();
+      }
+    }
+    const newPasswordHash = await this.passwordHasher.hash(dto.newPassword);
+    const updated = user.changePassword(newPasswordHash);
+    await this.userRepo.save(updated);
+    await this.auditService?.recordEvent({
+      aggregateType: "User",
+      aggregateId: userId,
+      action: "USER_PASSWORD_CHANGED",
+      actorId: userId,
+      payload: {},
+    });
+    return updated;
+  }
+
+  async getUserCredentials(
+    targetId: string,
+    actorId: string,
+    actorRoles: readonly string[],
+  ): Promise<UserCredentialsDto> {
+    const user =
+      (await this.userRepo.findById(targetId)) ??
+      (await this.userRepo.findByApplicantId(targetId));
+    if (!user) {
+      throw new UserNotFoundError(targetId);
+    }
+    const json = user.toJSON();
+    const targetRoles = json.roles?.length
+      ? json.roles
+      : [json.role ?? json.stage];
+    if (!canViewUserCredentials(actorRoles, targetRoles)) {
+      throw new ForbiddenException(
+        "شما مجوز مشاهده اطلاعات ورود این کاربر را ندارید.",
+      );
+    }
+    const hasNetworkRole = actorRoles.some((role) =>
+      ["SYSTEM_ADMIN", "EXECUTIVE_DIRECTOR", "TRACKING_DIRECTOR"].includes(role),
+    );
+    if (
+      !hasNetworkRole &&
+      actorRoles.includes("PROVINCIAL_DIRECTOR") &&
+      this.userRepo.isUserInProvincialScope
+    ) {
+      const allowed = await this.userRepo.isUserInProvincialScope(user.id, actorId);
+      if (!allowed) {
+        throw new ForbiddenException("این کاربر در قلمرو استانی شما نیست.");
+      }
+    }
+    await this.auditService?.recordEvent({
+      aggregateType: "User",
+      aggregateId: user.id,
+      action: "USER_CREDENTIALS_VIEWED",
+      actorId,
+      payload: {},
+    });
+    return {
+      id: user.id,
+      fullName: user.fullName ?? "کاربر",
+      phoneNumber: user.phoneNumber,
+      userCode: json.userCode ?? null,
+      role: (json.role ?? json.stage) as UserCredentialsDto["role"],
+      initialPassword: decryptInitialPassword(user.initialPasswordEncrypted),
+      mustChangePassword: user.mustChangePassword,
+    };
   }
 
   async ensureUserCode(user: User): Promise<User> {
@@ -328,6 +421,8 @@ export class IdentityService {
       id: crypto.randomUUID(),
       phoneNumber: dto.phoneNumber,
       passwordHash,
+      initialPasswordEncrypted: encryptInitialPassword(dto.password),
+      mustChangePassword: true,
       stage: "INTERN", // Managers possess full intern+ authority
       isActive: true,
       isMfaEnabled: false,

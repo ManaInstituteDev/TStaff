@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ShieldCheck, UserCheck, Users } from "../../shared/icons/index.js";
 import type { CaseSupervisorDto, DirectoryUserDto } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
+import { UserCredentialsButton } from "../../features/auth/UserCredentialsButton.js";
 import { apiClient } from "../../shared/api-client.js";
 import type { ResearchCaseItem } from "../../shared/types.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -312,11 +313,16 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
     <div className="space-y-5">
       {embedded && viewedUser && (
         <Card variant="default" title={viewedUser.fullName ?? viewedUser.phoneNumber}>
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className="flex flex-wrap items-center gap-4 text-sm">
             <Link className="underline" to={`/tracking/users?tab=${viewedUser.role === "APPRENTICE" ? "apprentices" : "researchers"}`}>بازگشت به کاربران</Link>
             {viewedUser.role === "INTERN" && (
               <Link className="underline" to={`/projects?researcherId=${encodeURIComponent(viewedUser.id)}`}>پژوهش‌های کاربر</Link>
             )}
+            <UserCredentialsButton
+              userId={viewedUser.id}
+              userName={viewedUser.fullName}
+              targetRoles={viewedUser.roles}
+            />
           </div>
         </Card>
       )}

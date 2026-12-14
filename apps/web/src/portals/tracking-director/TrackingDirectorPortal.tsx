@@ -18,6 +18,7 @@ import type {
 import { IRAN_PROVINCES, provinceNameFromId } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { useAuth } from "../../features/auth/AuthContext.js";
+import { UserCredentialsButton } from "../../features/auth/UserCredentialsButton.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -536,7 +537,12 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
                       </div>
                     )}
 
-                    <div className="flex justify-end border-t border-[#087674]/10 pt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#087674]/10 pt-2">
+                      <UserCredentialsButton
+                        userId={m.id}
+                        userName={m.fullName}
+                        targetRoles={[m.role]}
+                      />
                       <Button
                         variant={m.isActive ? "danger" : "primary"}
                         size="sm"

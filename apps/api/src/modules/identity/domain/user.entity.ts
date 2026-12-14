@@ -10,6 +10,8 @@ export interface UserProps {
   phoneNumber: string;
   email?: string | null | undefined;
   passwordHash?: string | null | undefined;
+  initialPasswordEncrypted?: string | null | undefined;
+  mustChangePassword?: boolean | undefined;
   stage: UserStageType;
   isActive: boolean;
   isMfaEnabled: boolean;
@@ -31,6 +33,8 @@ export class User {
     > & {
       id: string;
       initialPasswordHash?: string | null;
+      initialPasswordEncrypted?: string | null;
+      mustChangePassword?: boolean;
     },
   ): User {
     return new User({
@@ -40,6 +44,8 @@ export class User {
       phoneNumber: params.phoneNumber,
       email: params.email,
       passwordHash: params.initialPasswordHash,
+      initialPasswordEncrypted: params.initialPasswordEncrypted ?? null,
+      mustChangePassword: params.mustChangePassword ?? true,
       fullName: params.fullName,
       role: params.role ?? "APPRENTICE",
       stage: "APPRENTICE", // Starts as Apprentice (FR-003)
@@ -76,6 +82,14 @@ export class User {
 
   public get passwordHash(): string | null | undefined {
     return this.props.passwordHash;
+  }
+
+  public get initialPasswordEncrypted(): string | null | undefined {
+    return this.props.initialPasswordEncrypted;
+  }
+
+  public get mustChangePassword(): boolean {
+    return this.props.mustChangePassword ?? false;
   }
 
   public get stage(): UserStageType {
@@ -141,8 +155,21 @@ export class User {
     });
   }
 
-  public toJSON(): Omit<UserProps, "passwordHash" | "avatarUrl"> {
-    const { passwordHash, avatarUrl, ...safe } = this.props;
-    return safe;
+  public changePassword(newPasswordHash: string): User {
+    return new User({
+      ...this.props,
+      passwordHash: newPasswordHash,
+      initialPasswordEncrypted: null,
+      mustChangePassword: false,
+      updatedAt: new Date(),
+    });
+  }
+
+  public toJSON(): Omit<UserProps, "passwordHash" | "initialPasswordEncrypted" | "avatarUrl"> & { mustChangePassword: boolean } {
+    const { passwordHash, initialPasswordEncrypted, avatarUrl, ...safe } = this.props;
+    return {
+      ...safe,
+      mustChangePassword: this.props.mustChangePassword ?? false,
+    };
   }
 }

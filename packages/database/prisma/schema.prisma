@@ -87,10 +87,12 @@ model User {
   id           String    @id @default(uuid())
   applicantId  String?   @unique @map("applicant_id") // Created ONLY after admission approval
   studyDocumentIds String[] @default([]) @map("study_document_ids")
-  phoneNumber  String    @unique @map("phone_number")
-  email        String?   @unique
-  passwordHash String?   @map("password_hash")
-  stage        UserStage @default(APPRENTICE) @map("stage")
+  phoneNumber              String    @unique @map("phone_number")
+  email                    String?   @unique
+  passwordHash             String?   @map("password_hash")
+  initialPasswordEncrypted String?   @map("initial_password_encrypted")
+  mustChangePassword       Boolean   @default(true) @map("must_change_password")
+  stage                    UserStage @default(APPRENTICE) @map("stage")
   isActive     Boolean   @default(true) @map("is_active")
   isMfaEnabled Boolean   @default(false) @map("is_mfa_enabled")
   createdAt    DateTime  @default(now()) @map("created_at")

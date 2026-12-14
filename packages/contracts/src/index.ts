@@ -1357,3 +1357,56 @@ export const CaseSupervisorDtoSchema = z.object({
   assignedAt: z.string(),
 });
 export type CaseSupervisorDto = z.infer<typeof CaseSupervisorDtoSchema>;
+
+export const ChangePasswordDtoSchema = z.object({
+  currentPassword: z.string().min(6, "رمز عبور فعلی معتبر نیست").optional(),
+  newPassword: z.string().min(8, "رمز عبور جدید باید حداقل ۸ کاراکتر باشد"),
+});
+export type ChangePasswordDto = z.infer<typeof ChangePasswordDtoSchema>;
+
+export const UserCredentialsDtoSchema = z.object({
+  id: z.string().uuid(),
+  fullName: z.string(),
+  phoneNumber: z.string(),
+  userCode: z.string().nullable().optional(),
+  role: SystemRoleSchema,
+  initialPassword: z.string().nullable(),
+  mustChangePassword: z.boolean(),
+});
+export type UserCredentialsDto = z.infer<typeof UserCredentialsDtoSchema>;
+
+const REGULAR_USER_ROLES = new Set(["APPRENTICE", "INTERN"]);
+const TRACKING_CREDENTIAL_TARGETS = new Set([
+  "APPRENTICE",
+  "INTERN",
+  "SCIENTIFIC_SUPERVISOR",
+  "PROVINCIAL_DIRECTOR",
+]);
+const EXECUTIVE_CREDENTIAL_TARGETS = new Set([
+  "APPRENTICE",
+  "INTERN",
+  "SCIENTIFIC_SUPERVISOR",
+  "PROVINCIAL_DIRECTOR",
+  "SUPPORT_DIRECTOR",
+  "TRACKING_DIRECTOR",
+]);
+
+export function canViewUserCredentials(
+  viewerRoles: readonly string[],
+  targetRoles: readonly string[],
+): boolean {
+  const effectiveTargets = targetRoles.length > 0 ? targetRoles : ["APPRENTICE"];
+  if (viewerRoles.includes("SYSTEM_ADMIN")) {
+    return true;
+  }
+  if (viewerRoles.includes("EXECUTIVE_DIRECTOR")) {
+    return effectiveTargets.every((role) => EXECUTIVE_CREDENTIAL_TARGETS.has(role));
+  }
+  if (viewerRoles.includes("TRACKING_DIRECTOR")) {
+    return effectiveTargets.every((role) => TRACKING_CREDENTIAL_TARGETS.has(role));
+  }
+  if (viewerRoles.includes("PROVINCIAL_DIRECTOR")) {
+    return effectiveTargets.every((role) => REGULAR_USER_ROLES.has(role));
+  }
+  return false;
+}

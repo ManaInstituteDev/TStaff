@@ -19,6 +19,7 @@ export interface CurrentUser {
   provinceId?: string | null;
   role: SystemRole;
   roles?: SystemRole[];
+  mustChangePassword?: boolean;
 }
 
 export type NavigationTab =
