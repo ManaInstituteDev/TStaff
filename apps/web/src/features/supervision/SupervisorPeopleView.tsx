@@ -1,10 +1,13 @@
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { provinceNameFromId } from "@tstaff/contracts";
+import { apiClient } from "../../shared/api-client.js";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
 import { StudyEvaluationsView } from "./StudyEvaluationsView.js";
 import { SupervisorWorkspaceView } from "./SupervisorWorkspaceView.js";
 import { loadProvincialPeople, provincialProfilePath } from "./provincial-workspace.js";
 import { ProvincePeopleMap } from "./ProvincePeopleMap.js";
+import { ProvincialScopeNotice } from "./ProvincialScopeNotice.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -21,7 +24,30 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
   onNotify: Notice; provincial?: boolean; tracking?: boolean;
 }) {
   const [params, setParams] = useSearchParams();
-  const byProvince = params.get("directory") === "province";
+  const [scopeUnassigned, setScopeUnassigned] = useState(false);
+
+  useEffect(() => {
+    if (!provincial) {
+      setScopeUnassigned(false);
+      return;
+    }
+    let cancelled = false;
+    void apiClient
+      .get<Array<{ provinceId: string; revokedAt?: string | null }>>("/organization/scopes")
+      .then((scopes) => {
+        if (!cancelled) {
+          setScopeUnassigned(scopes.filter(({ revokedAt }) => !revokedAt).length === 0);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setScopeUnassigned(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [provincial]);
+
+  const byProvince = !provincial && params.get("directory") === "province";
   const requestedProvince = params.get("province");
   const provinceId = byProvince && provinceNameFromId(requestedProvince) ? requestedProvince ?? "" : "";
   const path = tracking ? "/tracking/users" : provincial ? "/admissions" : "/supervision/people";
@@ -54,12 +80,15 @@ export function SupervisorPeopleView({ onNotify, provincial = false, tracking = 
 
   return (
     <div className="space-y-3">
-      <nav aria-label="نمای کاربران" className="flex flex-wrap gap-2 text-sm font-semibold">
-        <Link to={`${path}?tab=${tab}`} aria-current={!byProvince ? "page" : undefined}
-          className="rounded-full border border-[var(--line)] px-4 py-2 aria-[current=page]:bg-[var(--forest)] aria-[current=page]:text-white">فهرست کاربران</Link>
-        <Link to={`${path}?tab=${tab}&directory=province`} aria-current={byProvince ? "page" : undefined}
-          className="rounded-full border border-[var(--line)] px-4 py-2 aria-[current=page]:bg-[var(--forest)] aria-[current=page]:text-white">به تفکیک استان</Link>
-      </nav>
+      {provincial && scopeUnassigned && <ProvincialScopeNotice compact />}
+      {!provincial && (
+        <nav aria-label="نمای کاربران" className="flex flex-wrap gap-2 text-sm font-semibold">
+          <Link to={`${path}?tab=${tab}`} aria-current={!byProvince ? "page" : undefined}
+            className="rounded-full border border-[var(--line)] px-4 py-2 aria-[current=page]:bg-[var(--forest)] aria-[current=page]:text-white">فهرست کاربران</Link>
+          <Link to={`${path}?tab=${tab}&directory=province`} aria-current={byProvince ? "page" : undefined}
+            className="rounded-full border border-[var(--line)] px-4 py-2 aria-[current=page]:bg-[var(--forest)] aria-[current=page]:text-white">به تفکیک استان</Link>
+        </nav>
+      )}
       {byProvince && <ProvincePeopleMap provincial={provincial} selected={provinceId} onSelect={(id) => {
         const next = new URLSearchParams(params);
         next.delete("page");

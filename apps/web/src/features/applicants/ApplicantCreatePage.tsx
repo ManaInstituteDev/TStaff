@@ -16,6 +16,7 @@ import { Input } from "../../shared/ui/Input.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { ProvincialScopeNotice } from "../supervision/ProvincialScopeNotice.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -235,6 +236,34 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
 
   if (loadingInit)
     return <LoadingState message="در حال آماده‌سازی فرم پذیرش..." />;
+
+  const missingProvincialScope =
+    currentUser?.role === "PROVINCIAL_DIRECTOR" &&
+    allowedProvinceIds.length === 0 &&
+    !sourceResource;
+
+  if (missingProvincialScope) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="ثبت پرونده متقاضی جدید"
+          breadcrumbs={[
+            { label: "پذیرش متقاضیان", to: backTarget },
+            { label: "ثبت متقاضی جدید" },
+          ]}
+          backTo={{ label: "بازگشت", to: backTarget }}
+        />
+        <div className="max-w-2xl space-y-4">
+          <ProvincialScopeNotice
+            description="برای ثبت متقاضی جدید، ابتدا باید قلمرو استانی شما توسط مدیر پیگیری مشخص شود. پس از تعیین قلمرو، فرم معرفی به‌صورت خودکار برای استان شما فعال می‌شود."
+          />
+          <Button type="button" variant="secondary" onClick={() => navigate(backTarget)}>
+            بازگشت
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
