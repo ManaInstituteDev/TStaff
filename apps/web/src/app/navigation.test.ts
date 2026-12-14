@@ -3,12 +3,34 @@ import {
   getNavigation,
   getHomePath,
   getRoleLabel,
+  ROLE_LABELS,
   isNavigationItemActive,
   routeAccess,
   safeReturnTo,
 } from "./navigation.js";
 
 describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => {
+  it("uses the same icons for workspace home pages and shared destinations", () => {
+    const menus = (Object.keys(ROLE_LABELS) as Array<keyof typeof ROLE_LABELS>)
+      .map(getNavigation);
+
+    expect(new Set(menus.map(([home]) => home.icon))).toEqual(new Set(["dashboard"]));
+
+    const sharedDestinations = {
+      "کاربران": "users",
+      "مدیران": "managers",
+      "مسئله‌پژوهی‌ها": "research",
+      "بانک منابع": "resources",
+      "کتابخانه": "library",
+      "گپ": "messages",
+    };
+    for (const [label, icon] of Object.entries(sharedDestinations)) {
+      const entries = menus.flat().filter((item) => item.label === label);
+      expect(entries.length).toBeGreaterThan(1);
+      expect(new Set(entries.map((item) => item.icon))).toEqual(new Set([icon]));
+    }
+  });
+
   it("orders the provincial workspace and lets tracking and support reply (FR-026, AT-09, FR-024, AT-10)", () => {
     expect(
       getNavigation("PROVINCIAL_DIRECTOR").map((item) => item.label),

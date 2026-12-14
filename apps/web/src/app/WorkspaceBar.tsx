@@ -1,4 +1,4 @@
-import { ChevronLeft, LayoutGrid } from "../shared/icons/index.js";
+import { ChevronLeft, LayoutDashboard } from "../shared/icons/index.js";
 import { Link, useLocation } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { getHomePath, getNavigation } from "./navigation.js";
@@ -17,7 +17,7 @@ export function WorkspaceBar({ role }: { role: SystemRole }) {
     <div className="workspace-bar">
       <nav aria-label="موقعیت در پنل">
         <Link to={home} aria-current={pathname === home ? "page" : undefined}>
-          <LayoutGrid size={16} aria-hidden="true" />
+          <LayoutDashboard size={16} aria-hidden="true" />
           کارنما
         </Link>
         {current && current.to !== home && (

@@ -1,47 +1,34 @@
 import {
   Activity,
   Archive,
-  BookOpen,
   ClipboardCheck,
-  FileUser,
+  FolderGit2,
   FolderOpen,
-  GraduationCap,
-  History,
-  House,
-  Inbox,
   LayoutDashboard,
   Library,
-  MapPin,
   MessagesSquare,
-  Network,
   Settings,
   ShieldCheck,
   Users,
 } from "../shared/icons/index.js";
 
 const icons = {
-  overview: LayoutDashboard,
-  dashboard: House,
-  people: Users,
-  settings: Settings,
-  archive: Archive,
-  managers: ShieldCheck,
-  health: Activity,
-  pipeline: Network,
-  assignments: ClipboardCheck,
-  audit: History,
-  tickets: Inbox,
+  dashboard: LayoutDashboard,
   users: Users,
-  metrics: MapPin,
-  admissions: FileUser,
-  reviews: BookOpen,
-  evaluations: GraduationCap,
+  managers: ShieldCheck,
+  research: FolderGit2,
+  resources: FolderOpen,
+  scenarios: ClipboardCheck,
   library: Library,
   messages: MessagesSquare,
-  "resource-bank": FolderOpen,
+  settings: Settings,
+  archive: Archive,
+  health: Activity,
 };
-export function NavIcon({ path }: { path: string }) {
-  const key = path.split("/").pop() as keyof typeof icons;
-  const Icon = icons[key] ?? FolderOpen;
+
+export type NavigationIcon = keyof typeof icons;
+
+export function NavIcon({ icon }: { icon: NavigationIcon }) {
+  const Icon = icons[icon];
   return <Icon size={17} aria-hidden="true" className="atlas-nav-icon" />;
 }

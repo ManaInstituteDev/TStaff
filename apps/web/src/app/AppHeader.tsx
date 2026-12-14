@@ -172,7 +172,7 @@ export function AppHeader() {
                   if (mobile) menuButton.current?.focus();
                 }}
               >
-                <NavIcon path={item.to} />
+                <NavIcon icon={item.icon} />
                 <span className="workspace-sidebar__link-label">{label}</span>
               </Link>
             );

@@ -1,8 +1,10 @@
 import { hasEffectiveRole, type SystemRole } from "@tstaff/contracts";
+import type { NavigationIcon } from "./NavIcon.js";
 
 export interface NavigationItem {
   to: string;
   label: string;
+  icon: NavigationIcon;
   relatedPaths?: string[];
 }
 
@@ -21,68 +23,69 @@ export function getRoleLabel(role: string): string {
   return (ROLE_LABELS as Partial<Record<string, string>>)[role] ?? "نقش نامشخص";
 }
 
-const chatItem: NavigationItem = { to: "/messages", label: "گپ" };
+const chatItem: NavigationItem = { to: "/messages", label: "گپ", icon: "messages" };
 const userItems: NavigationItem[] = [
-  { to: "/library", label: "کتابخانه" },
+  { to: "/library", label: "کتابخانه", icon: "library" },
   chatItem,
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: [
-    { to: "/apprentice/dashboard", label: "کارنما" },
+    { to: "/apprentice/dashboard", label: "کارنما", icon: "dashboard" },
     chatItem,
   ],
-  INTERN: [{ to: "/projects", label: "کارنما" }, ...userItems],
+  INTERN: [{ to: "/projects", label: "کارنما", icon: "dashboard" }, ...userItems],
   SCIENTIFIC_SUPERVISOR: [
-    { to: "/supervision/dashboard", label: "کارنما" },
-    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
+    { to: "/supervision/dashboard", label: "کارنما", icon: "dashboard" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
     {
       to: "/supervision/people",
       label: "کاربران",
+      icon: "users",
       relatedPaths: [
         "/supervision/users",
         "/supervision/evaluations",
         "/projects",
       ],
     },
-    { to: "/library", label: "کتابخانه" },
+    { to: "/library", label: "کتابخانه", icon: "library" },
     chatItem,
   ],
   PROVINCIAL_DIRECTOR: [
-    { to: "/province/metrics", label: "کارنما" },
-    { to: "/admissions", label: "کاربران" },
+    { to: "/province/metrics", label: "کارنما", icon: "dashboard" },
+    { to: "/admissions", label: "کاربران", icon: "users" },
     chatItem,
-    { to: "/resource-bank", label: "بانک منابع" },
+    { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
   ],
   EXECUTIVE_DIRECTOR: [
-    { to: "/tracking/pipeline", label: "کارنما" },
-    { to: "/executive/scenarios", label: "بانک سناریو" },
-    { to: "/tracking/managers", label: "مدیران" },
-    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
-    { to: "/tracking/users", label: "کاربران" },
-    { to: "/library", label: "کتابخانه" },
-    { to: "/resource-bank", label: "بانک منابع" },
+    { to: "/tracking/pipeline", label: "کارنما", icon: "dashboard" },
+    { to: "/executive/scenarios", label: "بانک سناریو", icon: "scenarios" },
+    { to: "/tracking/managers", label: "مدیران", icon: "managers" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
+    { to: "/tracking/users", label: "کاربران", icon: "users" },
+    { to: "/library", label: "کتابخانه", icon: "library" },
+    { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
     chatItem,
   ],
   TRACKING_DIRECTOR: [
-    { to: "/tracking/pipeline", label: "پایش شبکه" },
-    { to: "/tracking/users", label: "کاربران" },
-    { to: "/tracking/managers", label: "مدیران" },
-    { to: "/resource-bank", label: "بانک منابع" },
-    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها" },
-    { to: "/library", label: "کتابخانه" },
+    { to: "/tracking/pipeline", label: "پایش شبکه", icon: "dashboard" },
+    { to: "/tracking/users", label: "کاربران", icon: "users" },
+    { to: "/tracking/managers", label: "مدیران", icon: "managers" },
+    { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
+    { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
+    { to: "/library", label: "کتابخانه", icon: "library" },
     chatItem,
   ],
   SUPPORT_DIRECTOR: [
-    { to: "/support/tickets", label: "درخواست‌های پشتیبانی" },
-    { to: "/support/users", label: "کاربران" },
+    { to: "/support/tickets", label: "درخواست‌های پشتیبانی", icon: "dashboard" },
+    { to: "/support/users", label: "کاربران", icon: "users" },
     chatItem,
   ],
   SYSTEM_ADMIN: [
-    { to: "/management/overview", label: "نمای کلی" },
-    { to: "/management/settings", label: "تنظیمات" },
-    { to: "/management/archive", label: "بایگانی" },
-    { to: "/management/managers", label: "مدیران" },
-    { to: "/management/health", label: "سلامت سامانه" },
+    { to: "/management/overview", label: "نمای کلی", icon: "dashboard" },
+    { to: "/management/settings", label: "تنظیمات", icon: "settings" },
+    { to: "/management/archive", label: "بایگانی", icon: "archive" },
+    { to: "/management/managers", label: "مدیران", icon: "managers" },
+    { to: "/management/health", label: "سلامت سامانه", icon: "health" },
   ],
 };
 export function getNavigation(role: SystemRole): NavigationItem[] {
