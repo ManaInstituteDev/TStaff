@@ -82,6 +82,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/management/settings", label: "تنظیمات" },
     { to: "/management/archive", label: "بایگانی" },
     { to: "/management/managers", label: "مدیران" },
+    { to: "/management/users", label: "کاربران" },
     { to: "/management/health", label: "سلامت سامانه" },
   ],
 };
@@ -169,7 +170,7 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["SUPPORT_DIRECTOR"],
   },
   {
-    pattern: /^\/management\/(?:overview|settings|archive|managers|health)\/?$/,
+    pattern: /^\/management\/(?:overview|settings|archive|managers|users|health)\/?$/,
     roles: ["SYSTEM_ADMIN"],
   },
 ];

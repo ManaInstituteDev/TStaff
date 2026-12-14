@@ -402,4 +402,113 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
     });
     expect(result.user.isActive).toBe(true);
   });
+
+  it("stores encrypted initial password, warns on first login, and clears it after password change", async () => {
+    const user = await identityService.createUserFromApprovedApplicant({
+      initialSupervisorId: SUPERVISOR_ID,
+      id: "app-cred-1",
+      fullName: "کاربر تست رمز",
+      phoneNumber: "09127778899",
+    });
+
+    expect(user.mustChangePassword).toBe(true);
+    expect(user.toJSON()).not.toHaveProperty("initialPasswordEncrypted");
+    expect(user.toJSON()).not.toHaveProperty("passwordHash");
+
+    const creds = await identityService.getUserCredentials(
+      user.id,
+      "admin-1",
+      ["SYSTEM_ADMIN"],
+    );
+    expect(creds.phoneNumber).toBe("09127778899");
+    expect(creds.initialPassword).toBeTruthy();
+    expect(creds.mustChangePassword).toBe(true);
+
+    // User changes password
+    const updated = await identityService.changePassword(user.id, {
+      newPassword: "NewSecurePassword123",
+    });
+    expect(updated.mustChangePassword).toBe(false);
+    expect(updated.initialPasswordEncrypted).toBeNull();
+
+    // Login with new password works
+    const loggedIn = await identityService.login({
+      phoneNumber: "09127778899",
+      password: "NewSecurePassword123",
+    });
+    expect(loggedIn.user.mustChangePassword).toBe(false);
+
+    // Credentials no longer expose plaintext password
+    const credsAfter = await identityService.getUserCredentials(
+      user.id,
+      "admin-1",
+      ["SYSTEM_ADMIN"],
+    );
+    expect(credsAfter.initialPassword).toBeNull();
+    expect(credsAfter.mustChangePassword).toBe(false);
+  });
+
+  it("enforces role hierarchy for viewing manager and user credentials", async () => {
+    const exec = await identityService.createManager(
+      {
+        fullName: "مدیر اجرایی",
+        phoneNumber: "09120000001",
+        password: "ExecPassword1",
+        role: "EXECUTIVE_DIRECTOR",
+      },
+      "admin-1",
+    );
+    const sysAdmin = await identityService.createManager(
+      {
+        fullName: "مدیر سامانه",
+        phoneNumber: "09120000002",
+        password: "SysPassword1",
+        role: "SYSTEM_ADMIN",
+      },
+      "admin-1",
+    );
+    const tracking = await identityService.createManager(
+      {
+        fullName: "مدیر پیگیری",
+        phoneNumber: "09120000003",
+        password: "TrackPassword1",
+        role: "TRACKING_DIRECTOR",
+      },
+      "admin-1",
+    );
+
+    // SYSTEM_ADMIN can see everyone
+    expect(
+      (await identityService.getUserCredentials(exec.id, "admin-1", ["SYSTEM_ADMIN"]))
+        .initialPassword,
+    ).toBe("ExecPassword1");
+    expect(
+      (await identityService.getUserCredentials(sysAdmin.id, "admin-1", ["SYSTEM_ADMIN"]))
+        .initialPassword,
+    ).toBe("SysPassword1");
+
+    // EXECUTIVE_DIRECTOR can see TRACKING_DIRECTOR, but NOT SYSTEM_ADMIN
+    expect(
+      (
+        await identityService.getUserCredentials(tracking.id, exec.id, [
+          "EXECUTIVE_DIRECTOR",
+        ])
+      ).initialPassword,
+    ).toBe("TrackPassword1");
+    await expect(
+      identityService.getUserCredentials(sysAdmin.id, exec.id, ["EXECUTIVE_DIRECTOR"]),
+    ).rejects.toThrow();
+
+    // TRACKING_DIRECTOR cannot see EXECUTIVE_DIRECTOR
+    await expect(
+      identityService.getUserCredentials(exec.id, tracking.id, ["TRACKING_DIRECTOR"]),
+    ).rejects.toThrow();
+
+    // SCIENTIFIC_SUPERVISOR cannot see anyone's credentials
+    await expect(
+      identityService.getUserCredentials(tracking.id, SUPERVISOR_ID, [
+        "SCIENTIFIC_SUPERVISOR",
+      ]),
+    ).rejects.toThrow();
+  });
 });

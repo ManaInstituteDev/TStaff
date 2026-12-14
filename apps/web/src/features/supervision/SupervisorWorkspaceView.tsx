@@ -14,6 +14,7 @@ import {
 } from "../../shared/ui/StateFeedback.js";
 import { dashboardNumber } from "./scientific-dashboard.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
+import { UserCredentialsButton } from "../auth/UserCredentialsButton.js";
 import { PendingActionDot } from "./PendingActionDot.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { sortWorkspacePeople, type WorkspaceSortField } from "./workspace-people-sort.js";
@@ -90,6 +91,13 @@ export function WorkspaceUserCards({ users, mobileOnly = true, directory = users
               <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
             </div>
           </Link>
+          <div className="mt-2 flex justify-end">
+            <UserCredentialsButton
+              userId={user.id}
+              userName={user.fullName}
+              targetRoles={[user.stage]}
+            />
+          </div>
         </li>
       ))}
     </ul>
@@ -218,7 +226,7 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                 key={user.id}
                 className="cursor-pointer hover:bg-[var(--surface-muted)] focus-within:bg-[var(--surface-muted)]"
                 onClick={(event) => {
-                  if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("a"))) return;
+                  if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("a, button"))) return;
                   void navigate(personPath);
                 }}
               >
@@ -234,6 +242,13 @@ export function WorkspaceUsersTable({ users, profilePath = workspaceProfilePath,
                       فقط انتساب پژوهش
                     </Badge>
                   )}
+                  <div className="mt-1.5">
+                    <UserCredentialsButton
+                      userId={user.id}
+                      userName={user.fullName}
+                      targetRoles={[user.stage]}
+                    />
+                  </div>
                 </th>
                 <td className="break-words p-3">{user.scientificSupervisorName ?? "تعیین نشده"}</td>
                 <td className="p-3">{projects(user, personPath)}</td>

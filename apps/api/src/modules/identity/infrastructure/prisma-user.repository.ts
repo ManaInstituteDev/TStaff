@@ -62,6 +62,30 @@ function mapStudyEvaluation(
 
 @Injectable()
 export class PrismaUserRepository implements UserRepositoryPort {
+  async isUserInProvincialScope(userId: string, managerId: string): Promise<boolean> {
+    const scopes = await this.prisma.provincialScope.findMany({
+      where: { managerId, revokedAt: null },
+      select: { provinceId: true },
+    });
+    const provinceIds = scopes.map((s) => s.provinceId);
+    const [assignment, scopedUser] = await Promise.all([
+      this.prisma.provincialManagerAssignment.findFirst({
+        where: { userId, managerId, revokedAt: null },
+        select: { id: true },
+      }),
+      provinceIds.length > 0
+        ? this.prisma.user.findFirst({
+            where: {
+              id: userId,
+              applicant: { provinceId: { in: provinceIds } },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    return Boolean(assignment || scopedUser);
+  }
+
   async findProvinceIdByUserId(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -176,7 +200,14 @@ export class PrismaUserRepository implements UserRepositoryPort {
     const [row] = await this.prisma.$queryRaw<{ code: string | null }[]>`
       SELECT issue_user_code(${user.id}, ${year + month}, ${digits.slice(-2) + role}, ${randomInt(100000)}::integer) AS code
     `;
-    return row?.code ? User.reconstitute({ ...data, avatarUrl: user.avatarUrl, passwordHash: user.passwordHash, userCode: row.code }) : user;
+    return row?.code ? User.reconstitute({
+      ...data,
+      avatarUrl: user.avatarUrl,
+      passwordHash: user.passwordHash,
+      initialPasswordEncrypted: user.initialPasswordEncrypted,
+      mustChangePassword: user.mustChangePassword,
+      userCode: row.code,
+    }) : user;
   }
 
   async findById(id: string): Promise<User | null> {
@@ -287,6 +318,8 @@ export class PrismaUserRepository implements UserRepositoryPort {
       phoneNumber: user.phoneNumber,
       email: user.email ?? null,
       passwordHash: user.passwordHash ?? null,
+      initialPasswordEncrypted: user.initialPasswordEncrypted ?? null,
+      mustChangePassword: user.mustChangePassword,
       stage: user.stage as any,
       isActive: user.isActive,
       isMfaEnabled: user.isMfaEnabled,
@@ -391,6 +424,8 @@ export class PrismaUserRepository implements UserRepositoryPort {
         phoneNumber: user.phoneNumber,
         email: user.email ?? null,
         passwordHash: user.passwordHash ?? null,
+        initialPasswordEncrypted: user.initialPasswordEncrypted ?? null,
+        mustChangePassword: user.mustChangePassword,
         stage: user.stage as any,
         isActive: user.isActive,
         isMfaEnabled: user.isMfaEnabled,
@@ -638,6 +673,8 @@ export class PrismaUserRepository implements UserRepositoryPort {
       phoneNumber: raw.phoneNumber,
       email: raw.email,
       passwordHash: raw.passwordHash,
+      initialPasswordEncrypted: raw.initialPasswordEncrypted,
+      mustChangePassword: raw.mustChangePassword,
       stage: raw.stage as UserStageType,
       isActive: raw.isActive,
       isMfaEnabled: raw.isMfaEnabled,

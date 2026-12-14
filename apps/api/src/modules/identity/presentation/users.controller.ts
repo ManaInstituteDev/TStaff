@@ -86,6 +86,15 @@ export class UsersController {
     return (await this.identityService.getInterns()).map((user) => user.toJSON());
   }
 
+  @Get(":id/credentials")
+  @RequireStage("INTERN")
+  @RequireRoles("SYSTEM_ADMIN", "EXECUTIVE_DIRECTOR", "TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR")
+  @ApiOperation({ summary: "دریافت نام کاربری و رمز عبور اولیه کاربر یا مدیر بر اساس سلسله‌مراتب" })
+  async getUserCredentials(@Param("id") id: string, @Req() request: any) {
+    const roles: string[] = request.user.roles ?? [request.user.role];
+    return this.identityService.getUserCredentials(id, request.user.id, roles);
+  }
+
   // Apprentice Study Evaluation Endpoints
   @Get("study-documents")
   @RequireRoles("APPRENTICE")

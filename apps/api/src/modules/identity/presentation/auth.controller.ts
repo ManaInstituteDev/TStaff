@@ -2,7 +2,7 @@ import { Controller, Post, Get, Patch, Body, HttpCode, HttpStatus, Inject, Req, 
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
-import { AccountProfileDetailsSchema, LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
+import { AccountProfileDetailsSchema, ChangePasswordDtoSchema, LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
 import { IdentityService } from "../application/identity.service.js";
 import { StageGuard } from "../../../platform/security/stage.guard.js";
 
@@ -54,6 +54,21 @@ export class AuthController {
   @UseGuards(StageGuard)
   updateProfile(@Req() request: Request & { user?: { id: string } }, @Body() body: unknown) {
     return this.identityService.updateAccountProfile(request.user!.id, AccountProfileDetailsSchema.parse(body));
+  }
+
+  @Post("change-password")
+  @UseGuards(StageGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "تغییر رمز عبور کاربر و ذخیره هش جدید" })
+  async changePassword(
+    @Req() request: Request & { user?: { id: string } },
+    @Body() body: unknown,
+  ) {
+    const validated = ChangePasswordDtoSchema.parse(body);
+    const updated = await this.identityService.changePassword(request.user!.id, validated);
+    return {
+      user: { ...updated.toJSON(), avatarUrl: updated.avatarUrl },
+    };
   }
 
   @Post("avatar")
