@@ -77,6 +77,10 @@ export class ApplicantsController {
       if (
         !this.hasGlobalAdmissionAccess(roles)
       ) {
+        const managerScopes = await this.organizationService.provinceIds(request.user.id);
+        if (managerScopes.length === 0) {
+          throw new ForbiddenException("قلمرو استانی شما هنوز مشخص نشده است؛ پس از تعیین قلمرو توسط مدیر پیگیری می‌توانید متقاضی ثبت کنید");
+        }
         if (
           !(await this.organizationService.canAccessProvince(
             request.user.id,
@@ -112,8 +116,14 @@ export class ApplicantsController {
         if (!provinceId) throw new BadRequestException("استان معتبر نیست یا باید مشخص شود");
         if (this.organizationService) {
           const roles = this.roles(request);
-          if (!this.hasGlobalAdmissionAccess(roles) && !(await this.organizationService.canAccessProvince(request.user.id, provinceId))) {
-            throw new ForbiddenException("استان متقاضی در قلمرو دسترسی شما نیست");
+          if (!this.hasGlobalAdmissionAccess(roles)) {
+            const managerScopes = await this.organizationService.provinceIds(request.user.id);
+            if (managerScopes.length === 0) {
+              throw new ForbiddenException("قلمرو استانی شما هنوز مشخص نشده است؛ پس از تعیین قلمرو توسط مدیر پیگیری می‌توانید متقاضی ثبت کنید");
+            }
+            if (!(await this.organizationService.canAccessProvince(request.user.id, provinceId))) {
+              throw new ForbiddenException("استان متقاضی در قلمرو دسترسی شما نیست");
+            }
           }
         }
         await this.applicantsService.createDraft({ ...parsed, provinceId }, request.user.id);
