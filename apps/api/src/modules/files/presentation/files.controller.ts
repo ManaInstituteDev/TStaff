@@ -25,7 +25,8 @@ export class FilesController {
 
   @Post(":id/rescan")
   async rescan(@Param("id") id: string, @Req() request: any) {
-    return this.files.rescan(id, request.user.id);
+    const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
+    return this.files.rescan(id, request.user.id, roles);
   }
 
   @Get(":id/download")

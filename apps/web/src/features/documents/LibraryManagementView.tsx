@@ -37,7 +37,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const [createOpen, setCreateOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [previewTarget, setPreviewTarget] = useState<LibraryPreviewTarget | null>(null);
 
   const versionDownloadEndpoint = (documentId: string, version: ManagedLibraryDocumentVersionDto) =>
@@ -84,7 +84,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!file) return;
-    setIsBusy(true);
+    setBusyKey("create");
     try {
       await upload("/documents", file, metadata);
       setMetadata(emptyMetadata);
@@ -94,14 +94,14 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بارگذاری سند انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const handleCreateVersion = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!versionDraft?.file) return;
-    setIsBusy(true);
+    setBusyKey(`version:${versionDraft.documentId}`);
     try {
       await upload(`/documents/${versionDraft.documentId}/versions`, versionDraft.file, {
         title: versionDraft.title,
@@ -113,12 +113,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بارگذاری نسخه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const publishVersion = async (documentId: string, versionId: string) => {
-    setIsBusy(true);
+    setBusyKey(`publish:${versionId}`);
     try {
       await apiClient.post(`/documents/${documentId}/versions/${versionId}/publish`, {
         isRequired: true,
@@ -128,12 +128,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "انتشار نسخه انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const archiveDocument = async (documentId: string) => {
-    setIsBusy(true);
+    setBusyKey(`archive:${documentId}`);
     try {
       await apiClient.post(`/documents/${documentId}/archive`);
       await loadDocuments();
@@ -141,19 +141,26 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
     } catch (error) {
       onNotify("error", "بایگانی سند انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
   const rescanVersion = async (fileId: string) => {
-    setIsBusy(true);
+    setBusyKey(`rescan:${fileId}`);
     try {
-      await apiClient.post(`/files/${fileId}/rescan`);
+      const result = await apiClient.post<{ scanStatus: "AVAILABLE" | "QUARANTINED" | "REJECTED" }>(`/files/${fileId}/rescan`);
       await loadDocuments();
+      if (result.scanStatus === "AVAILABLE") {
+        onNotify("success", "اسکن امنیتی تأیید شد", "فایل سالم است و اکنون می‌توانید آن را منتشر کنید.");
+      } else if (result.scanStatus === "REJECTED") {
+        onNotify("warning", "فایل در اسکن امنیتی رد شد", "این فایل قابل انتشار نیست.");
+      } else {
+        onNotify("info", "فایل هنوز در انتظار اسکن است");
+      }
     } catch (error) {
       onNotify("error", "اسکن دوباره انجام نشد", error instanceof Error ? error.message : undefined);
     } finally {
-      setIsBusy(false);
+      setBusyKey(null);
     }
   };
 
@@ -167,7 +174,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   return (
     <section className="space-y-3" aria-label="کتابخانه منابع">
       <Modal title="افزودن سند جدید" maxWidth="xl" isOpen={createOpen} onClose={() => {
-        if (!isBusy) {
+        if (busyKey !== "create") {
           setCreateOpen(false);
           setFile(null);
           setMetadata(emptyMetadata);
@@ -178,7 +185,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
             <MetadataFields metadata={metadata} onChange={setMetadata} />
             <FileField file={file} onChange={setFile} />
             <div className="flex justify-end md:col-span-2">
-              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={isBusy} disabled={!file || demoMode}>
+              <Button type="submit" variant="primary" icon={<Upload className="h-4 w-4" />} loading={busyKey === "create"} disabled={!file || demoMode || busyKey !== null}>
                 بارگذاری پیش‌نویس
               </Button>
             </div>
@@ -282,7 +289,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                     >
                       نسخه تازه
                     </Button>
-                    <Button variant="ghost" size="sm" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => void archiveDocument(document.id)} loading={isBusy}>
+                    <Button variant="ghost" size="sm" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => void archiveDocument(document.id)} loading={busyKey === `archive:${document.id}`} disabled={busyKey !== null}>
                       بایگانی
                     </Button>
                   </>}
@@ -295,7 +302,7 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                   <FileField file={versionDraft.file} onChange={(value) => setVersionDraft((current) => current ? { ...current, file: value } : current)} />
                   <div className="flex justify-end gap-2 md:col-span-2">
                     <Button type="button" variant="ghost" onClick={() => setVersionDraft(null)}>انصراف</Button>
-                    <Button type="submit" variant="primary" loading={isBusy} disabled={!versionDraft.file}>بارگذاری نسخه</Button>
+                    <Button type="submit" variant="primary" loading={busyKey === `version:${document.id}`} disabled={!versionDraft.file || busyKey !== null}>بارگذاری نسخه</Button>
                   </div>
                 </form>
               )}
@@ -338,8 +345,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={version.scanStatus === "REJECTED"}
-                      loading={isBusy}
+                      disabled={version.scanStatus === "REJECTED" || busyKey !== null}
+                      loading={
+                        version.scanStatus === "QUARANTINED"
+                          ? busyKey === `rescan:${version.storedObjectId}`
+                          : busyKey === `publish:${version.id}`
+                      }
                       onClick={() => void (version.scanStatus === "QUARANTINED"
                         ? rescanVersion(version.storedObjectId)
                         : publishVersion(document.id, version.id))}
