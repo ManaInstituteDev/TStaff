@@ -12,7 +12,8 @@ import {
   FileUp,
   Download,
 } from "../../shared/icons/index.js";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { useDirectoryParams } from "../../shared/useDirectoryParams.js";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";
 import { useAuth } from "../auth/AuthContext.js";
@@ -58,7 +59,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const [applicants, setApplicants] = useState<ApplicantItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useDirectoryParams();
   const filterStatus = searchParams.get("status") ?? "ALL";
   const q = searchParams.get("q") ?? "";
   const collapsibleSearch = provincialPeople;

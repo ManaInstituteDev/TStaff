@@ -1,0 +1,44 @@
+.people-directory-switch {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  transition: grid-template-columns var(--motion-switch) var(--motion-ease);
+}
+
+.people-directory-switch[data-province="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.people-directory-switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 58.3333%;
+  border-radius: 0.625rem;
+  background: var(--forest);
+  box-shadow: 0 0.2rem 0.45rem #17383d29;
+  transition: inset-inline-start var(--motion-switch) var(--motion-ease);
+}
+
+.people-directory-switch[data-province="true"]::before {
+  inset-inline-start: 41.6667%;
+}
+
+.people-directory-switch > button {
+  position: relative;
+  color: var(--ink);
+  transition:
+    color var(--motion-control) var(--motion-ease),
+    transform var(--motion-control) var(--motion-ease);
+}
+
+.people-directory-switch > button[aria-pressed="true"] {
+  color: white;
+}
+
+.people-directory-switch > button:active {
+  transform: scale(0.98);
+}

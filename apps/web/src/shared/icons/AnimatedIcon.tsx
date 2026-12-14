@@ -64,7 +64,9 @@ export function createIcon(asset: string, variant?: IconVariant) {
       let loading = false;
 
       const play = () => {
-        if (visible && !motion.matches) animation?.goToAndPlay(0, true);
+        if (visible && !motion.matches && animation?.isPaused) {
+          animation.goToAndPlay(0, true);
+        }
       };
       const updateMotion = () => {
         if (motion.matches || (loop && !visible))
@@ -93,6 +95,7 @@ export function createIcon(asset: string, variant?: IconVariant) {
               animationData: structuredClone(data),
               rendererSettings: { focusable: false, progressiveLoad: false },
             });
+            if (!loop) animation.setSpeed(0.85);
             animation.addEventListener("DOMLoaded", () => {
               if (loop || trigger.matches(":hover, :focus-within")) play();
             });

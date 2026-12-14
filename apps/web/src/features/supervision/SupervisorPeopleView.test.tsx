@@ -15,7 +15,7 @@ vi.mock("./SupervisorWorkspaceView.js", () => ({
 
 function groupTabs(markup: string) {
   const nav = markup.match(/<nav aria-label="گروه کاربران"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-  return [...nav.matchAll(/\?tab=(\w+)/g)].map(([, tab]) => tab);
+  return [...nav.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(([, label]) => label);
 }
 
 describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
@@ -29,9 +29,10 @@ describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
       </StaticRouter>,
     );
     expect(groupTabs(markup)).toEqual([
-      "admissions", "apprentices", "researchers",
+      "پذیرش علمی", "کارآموز", "پژوهشگران",
     ]);
-    expect(markup).toContain(">کارآموز</a>");
+    expect(markup).toContain(">کارآموز</button>");
+    expect(markup).not.toContain("href=");
   });
 
   it("omits admissions for a scientific supervisor even with a direct tab link", () => {
@@ -41,7 +42,7 @@ describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
       </StaticRouter>,
     );
     expect(groupTabs(markup)).toEqual([
-      "apprentices", "researchers",
+      "کارآموز", "پژوهشگران",
     ]);
     expect(markup).toContain('data-panel="INTERN"');
     expect(markup).not.toContain('data-panel="admissions"');
@@ -60,9 +61,9 @@ describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
     expect([...overview.matchAll(/<option value="91000000-/g)]).toHaveLength(31);
     expect(Object.keys(iranProvincePaths).sort()).toEqual(IRAN_PROVINCES.map(({ id }) => id).sort());
     expect(groupTabs(overview)).toEqual([]);
-    expect(groupTabs(selected)).toEqual(["apprentices", "researchers"]);
+    expect(groupTabs(selected)).toEqual(["کارآموز", "پژوهشگران"]);
     expect(selected).toContain(`data-panel="INTERN" data-province="${tehran}"`);
-    expect(selected).toContain(`tab=apprentices&amp;directory=province&amp;province=${tehran}`);
+    expect(selected).not.toContain("href=");
     expect(selected).not.toContain('data-panel="admissions"');
   });
 });

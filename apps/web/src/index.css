@@ -311,9 +311,10 @@ button:disabled {
 }
 
 :root {
-  --motion-control: 130ms;
-  --motion-panel: 180ms;
-  --motion-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+  --motion-control: 180ms;
+  --motion-panel: 280ms;
+  --motion-switch: 440ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :is(.apple-btn, .motion-control) {
@@ -323,7 +324,7 @@ button:disabled {
 }
 
 .motion-fade { animation: motion-fade-in var(--motion-panel) var(--motion-ease) both; }
-.motion-pop { animation: motion-pop-in var(--motion-panel) var(--motion-ease) both; }
+.motion-pop { animation: motion-pop-in var(--motion-panel) var(--motion-ease) backwards; }
 .motion-notice { animation: motion-notice-in var(--motion-panel) var(--motion-ease) both; }
 
 @keyframes motion-fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -337,6 +338,6 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-control: 0ms; --motion-panel: 0ms; }
+  :root { --motion-control: 0ms; --motion-panel: 0ms; --motion-switch: 0ms; }
   :is(.motion-fade, .motion-pop, .motion-notice) { animation: none; }
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, FolderGit2, Search } from "../../shared/icons/index.js";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useDirectoryParams } from "../../shared/useDirectoryParams.js";
 import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
@@ -260,7 +261,7 @@ export const SupervisorWorkspaceView: React.FC<{
   const [users, setUsers] = useState<WorkspaceListPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useDirectoryParams();
 
   const q = searchParams.get("q") ?? "";
   const pendingOnly = searchParams.get("pending") === "1";
