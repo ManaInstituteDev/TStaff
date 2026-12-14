@@ -26,6 +26,7 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
     listManaged: vi.fn(async () => []),
     getPublished: vi.fn(async (id: string) => ({ id })),
     getDownload: vi.fn(async () => ({ stream: null, name: "guide.pdf", mimeType: "application/pdf" })),
+    getManagedVersionDownload: vi.fn(async () => ({ stream: null, name: "draft.pdf", mimeType: "application/pdf" })),
     createDocument: vi.fn(),
     createVersion: vi.fn(),
     publishVersion: vi.fn(async () => ({ id: "document-1" })),
@@ -60,6 +61,7 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
     for (const handler of [
       DocumentsController.prototype.publishVersion,
       DocumentsController.prototype.archiveDocument,
+      DocumentsController.prototype.downloadVersion,
     ]) {
       const context = contextFor(handler, {
         "x-user-id": "admin-1",
