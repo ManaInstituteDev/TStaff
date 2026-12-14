@@ -8,6 +8,7 @@ import {
   Inject,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -62,14 +63,40 @@ export class DocumentsController {
   }
 
   @Get(":id/download")
-  @ApiOperation({ summary: "دریافت فایل نسخه جاریِ منتشرشده و پاک‌اسکن‌شده" })
-  async download(@Param("id") id: string, @Req() request: AuthenticatedRequest, @Res() response: Response) {
+  @ApiOperation({ summary: "دریافت یا مشاهدهٔ فایل نسخه جاریِ منتشرشده و پاک‌اسکن‌شده" })
+  async download(
+    @Param("id") id: string,
+    @Query("disposition") disposition: string | undefined,
+    @Req() request: AuthenticatedRequest,
+    @Res() response: Response,
+  ) {
     await this.documentsService.getPublished(id, request.user.id);
     const file = await this.documentsService.getDownload(id);
+    const mode = disposition === "inline" ? "inline" : "attachment";
     response.setHeader("Cache-Control", "private, no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Content-Type", file.mimeType);
-    response.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    response.setHeader("Content-Disposition", `${mode}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    file.stream.on("error", () => response.status(404).end());
+    file.stream.pipe(response);
+  }
+
+  @Get(":documentId/versions/:versionId/download")
+  @RequireStage("INTERN")
+  @RequireRoles("SCIENTIFIC_SUPERVISOR")
+  @ApiOperation({ summary: "دریافت یا مشاهدهٔ فایل نسخهٔ بارگذاری‌شده در مدیریت کتابخانه" })
+  async downloadVersion(
+    @Param("documentId") documentId: string,
+    @Param("versionId") versionId: string,
+    @Query("disposition") disposition: string | undefined,
+    @Res() response: Response,
+  ) {
+    const file = await this.documentsService.getManagedVersionDownload(documentId, versionId);
+    const mode = disposition === "inline" ? "inline" : "attachment";
+    response.setHeader("Cache-Control", "private, no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Content-Type", file.mimeType);
+    response.setHeader("Content-Disposition", `${mode}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
     file.stream.on("error", () => response.status(404).end());
     file.stream.pipe(response);
   }

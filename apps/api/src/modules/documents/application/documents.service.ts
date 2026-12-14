@@ -137,6 +137,13 @@ export class DocumentsService {
     return this.files.getReadyFileForLibrary(version.storedObjectId);
   }
 
+  async getManagedVersionDownload(documentId: string, versionId: string) {
+    const document = await this.getManagedDocument(documentId);
+    const version = document.versions.find((item) => item.id === versionId);
+    if (!version) throw new LibraryDocumentVersionNotFoundError(versionId);
+    return this.files.getUploadedFileForLibraryManagement(version.storedObjectId);
+  }
+
   async markRead(userId: string, documentId: string, versionId: string) {
     const current = await this.repository.findCurrentPublishedVersion(documentId);
     if (!current || current.id !== versionId) throw new LibraryDocumentVersionNotCurrentError();

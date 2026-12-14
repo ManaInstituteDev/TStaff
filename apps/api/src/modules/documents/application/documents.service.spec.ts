@@ -134,6 +134,7 @@ describe("DocumentsService (FR-006, FR-007, AT-35–AT-38)", () => {
     upload: ReturnType<typeof vi.fn>;
     isAvailable: ReturnType<typeof vi.fn>;
     getReadyFileForLibrary: ReturnType<typeof vi.fn>;
+    getUploadedFileForLibraryManagement: ReturnType<typeof vi.fn>;
   };
   let service: DocumentsService;
 
@@ -148,6 +149,11 @@ describe("DocumentsService (FR-006, FR-007, AT-35–AT-38)", () => {
       })),
       isAvailable: vi.fn(async () => true),
       getReadyFileForLibrary: vi.fn(async () => ({
+        stream: null,
+        name: "guideline.pdf",
+        mimeType: "application/pdf",
+      })),
+      getUploadedFileForLibraryManagement: vi.fn(async () => ({
         stream: null,
         name: "guideline.pdf",
         mimeType: "application/pdf",
@@ -277,5 +283,19 @@ describe("DocumentsService (FR-006, FR-007, AT-35–AT-38)", () => {
     await service.archiveDocument(created.id);
     await expect(service.getDownload(created.id)).rejects.toBeDefined();
     expect((await repository.findDocument(created.id))?.versions).toHaveLength(1);
+  });
+
+  it("allows library management download for uploaded draft versions before publish", async () => {
+    const created = await service.createDocument(
+      { title: "پیش‌نویس", description: "شرح", category: "آموزش" },
+      { originalname: "draft.pdf", mimetype: "application/pdf", size: 12, buffer: Buffer.from("pdf") },
+      "supervisor-1",
+    );
+    const version = created.versions[0]!;
+    await expect(service.getManagedVersionDownload(created.id, version.id)).resolves.toMatchObject({
+      name: "guideline.pdf",
+      mimeType: "application/pdf",
+    });
+    expect(files.getUploadedFileForLibraryManagement).toHaveBeenCalledWith(version.storedObjectId);
   });
 });

@@ -158,6 +158,22 @@ export class FilesService {
     };
   }
 
+  /**
+   * Returns an uploaded library file (including DRAFT/QUARANTINED versions)
+   * for authorized library managers. Rejected/infected files remain blocked.
+   */
+  async getUploadedFileForLibraryManagement(id: string) {
+    const stored = await this.getStoredObject(id);
+    if (stored.scanStatus === "REJECTED") {
+      throw new FileAccessDeniedError("این فایل در بررسی امنیتی رد شده و قابل دریافت نیست");
+    }
+    return {
+      stream: await this.storage.open(stored.objectKey, this.location(stored)),
+      name: stored.originalName,
+      mimeType: stored.mimeType,
+    };
+  }
+
   private async getStoredObject(id: string): Promise<StoredObjectRecord> {
     const stored = await this.objects.findById(id);
     if (!stored) throw new StoredObjectNotFoundError(id);
