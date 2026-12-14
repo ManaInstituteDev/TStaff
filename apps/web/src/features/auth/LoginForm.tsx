@@ -1,6 +1,7 @@
 import { getRoleLabel } from "../../app/navigation.js";
 import React, { useState } from "react";
-import { Phone, ArrowLeft, ShieldCheck } from "../../shared/icons/index.js";
+import { Phone, ArrowLeft } from "../../shared/icons/index.js";
+import maktabLogo from "../../shared/assets/maktab-logo.png";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { PasswordInput } from "../../shared/ui/PasswordInput.js";
@@ -84,11 +85,14 @@ export const LoginForm: React.FC = () => {
       <div className="w-full min-w-0 max-w-md space-y-6">
         <Card variant="elevated" className="w-full animate-scale-up">
           <div className="text-center mb-6">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#214E3A] text-[#FFFCF5] flex items-center justify-center shadow-sm">
-              <ShieldCheck className="w-8 h-8" />
-            </div>
-            <h1 className="break-words text-lg font-bold tracking-tight text-[#214031] sm:text-xl">
-              مکتب
+            <h1 className="mb-3">
+              <img
+                src={maktabLogo}
+                alt="مکتب"
+                width={512}
+                height={238}
+                className="mx-auto h-auto w-36 sm:w-40"
+              />
             </h1>
             <p className="text-xs text-[#4F6659] mt-1.5 leading-relaxed">
               {demoMode ? "برای مشاهده‌ی پنل‌ها، یکی از حساب‌های ساختگی را انتخاب کنید." : "جهت ورود به پنل، اطلاعات حساب کاربری خود را وارد فرمایید"}
