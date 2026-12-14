@@ -1,13 +1,18 @@
 import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
-import { useEffect, useRef, useState } from "react";
-import { LogOut, Menu, PanelRightClose, PanelRightOpen, Settings, UserRound, X } from "../shared/icons/index.js";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  UserRound,
+  X,
+} from "../shared/icons/index.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";
-import {
-  ProfileAvatar,
-} from "../features/auth/ProfileAvatar.js";
+import { ProfileAvatar } from "../features/auth/ProfileAvatar.js";
 import { Modal } from "../shared/ui/Modal.js";
 import { NavIcon } from "./NavIcon.js";
 import {
@@ -15,6 +20,7 @@ import {
   getNavigation,
   getRoleLabel,
   isNavigationItemActive,
+  type NavigationItem,
 } from "./navigation.js";
 import "./atlas.css";
 import "./workspace-sidebar.css";
@@ -32,21 +38,53 @@ const roleInitials: Record<SystemRole, string | undefined> = {
 
 export function AppHeader() {
   const { currentUser, logout, chooseRole } = useAuth();
-  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 899px)").matches);
+  const [mobile, setMobile] = useState(
+    () => window.matchMedia("(max-width: 899px)").matches,
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    typeof window !== "undefined" && window.localStorage.getItem("tstaff-sidebar-collapsed") === "true",
-  );
+  const [visibleCount, setVisibleCount] = useState(0);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const menuButton = useRef<HTMLButtonElement>(null);
+  const navbar = useRef<HTMLElement>(null);
+  const drawer = useRef<HTMLDivElement | null>(null);
+  const role = currentUser?.role;
+  const items = role ? getNavigation(role) : [];
+  const hasMenu = mobile || visibleCount < items.length;
+  const drawerOpen = menuOpen && hasMenu;
+
+  useLayoutEffect(() => {
+    const nav = navbar.current;
+    if (mobile || !nav) return;
+
+    const links = Array.from(nav.children);
+    const measure = () => {
+      const gap =
+        Number.parseFloat(window.getComputedStyle(nav).columnGap) || 0;
+      const available = nav.getBoundingClientRect().width;
+      let used = 0;
+      let count = 0;
+      for (const link of links) {
+        used += link.getBoundingClientRect().width + (count ? gap : 0);
+        if (used > available) break;
+        count += 1;
+      }
+      setVisibleCount(count);
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    links.forEach((link) => observer.observe(link));
+    measure();
+    return () => observer.disconnect();
+  }, [mobile, role]);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 899px)");
     const sync = () => {
       setMobile(query.matches);
-      if (!query.matches) setMenuOpen(false);
+      setMenuOpen(false);
     };
     query.addEventListener("change", sync);
     sync();
@@ -58,7 +96,8 @@ export function AppHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!drawerOpen) return;
+    drawer.current?.querySelector<HTMLElement>("a, button")?.focus();
     function close(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented) {
         setMenuOpen(false);
@@ -67,12 +106,12 @@ export function AppHeader() {
     }
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [menuOpen]);
+  }, [drawerOpen]);
 
   if (!currentUser) return null;
   const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
-  const isScientificHome = scientific && pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
-  const items = getNavigation(currentUser.role);
+  const isScientificHome =
+    scientific && pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
   const roles = currentUser.roles?.length
     ? currentUser.roles
     : [currentUser.role];
@@ -88,22 +127,82 @@ export function AppHeader() {
     navigate(getHomePath(role));
   }
 
+  function closeDrawer() {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }
+
+  function renderLink(item: NavigationItem, overflow = false, hidden = false) {
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        className="workspace-sidebar__link"
+        aria-current={
+          isNavigationItemActive(pathname, item) ? "page" : undefined
+        }
+        aria-hidden={hidden || undefined}
+        tabIndex={hidden ? -1 : undefined}
+        data-overflow={hidden || undefined}
+        title={item.label}
+        onClick={overflow ? closeDrawer : undefined}
+      >
+        <NavIcon icon={item.icon} />
+        <span className="workspace-sidebar__link-label">{item.label}</span>
+      </Link>
+    );
+  }
+
+  const accountActions = (
+    <div className="workspace-sidebar__actions">
+      {roles.length > 1 && (
+        <select
+          aria-label="تغییر نقش کاری"
+          value={currentUser.role}
+          onChange={(event) => switchRole(event.target.value as SystemRole)}
+        >
+          {roles.map((role) => (
+            <option key={role} value={role}>
+              {getRoleLabel(role)}
+            </option>
+          ))}
+        </select>
+      )}
+      <button
+        type="button"
+        className="workspace-sidebar__icon-button"
+        aria-label="خروج"
+        title="خروج"
+        onClick={logout}
+      >
+        <LogOut size={17} aria-hidden="true" />
+      </button>
+    </div>
+  );
+
   return (
     <>
-      <header className="workspace-sidebar" data-collapsed={sidebarCollapsed}>
-        <button
-          type="button"
-          className="workspace-sidebar__collapse workspace-sidebar__icon-button"
-          aria-label={sidebarCollapsed ? "بازکردن منوی کناری" : "جمع‌کردن منوی کناری"}
-          aria-expanded={!sidebarCollapsed}
-          onClick={() => {
-            const nextCollapsed = !sidebarCollapsed;
-            setSidebarCollapsed(nextCollapsed);
-            window.localStorage.setItem("tstaff-sidebar-collapsed", String(nextCollapsed));
-          }}
+      <header className="workspace-sidebar">
+        <Link
+          className="workspace-navbar__brand"
+          to={getHomePath(currentUser.role)}
+          aria-label="مکتب، کارنما"
         >
-          {sidebarCollapsed ? <PanelRightOpen size={18} aria-hidden="true" /> : <PanelRightClose size={18} aria-hidden="true" />}
-        </button>
+          <ShieldCheck size={30} />
+          <span>مکتب</span>
+        </Link>
+
+        <nav
+          ref={navbar}
+          className="workspace-navbar__links"
+          aria-label="منوی اصلی"
+        >
+          {!mobile &&
+            items.map((item, index) =>
+              renderLink(item, false, index >= visibleCount),
+            )}
+        </nav>
+
         <div className="workspace-sidebar__account">
           <button
             type="button"
@@ -124,104 +223,60 @@ export function AppHeader() {
           <NotificationBell key={currentUser.id} />
         </div>
 
+        {!mobile && accountActions}
+
         <button
           type="button"
           className="workspace-sidebar__menu workspace-sidebar__icon-button"
-          aria-label="فهرست بخش‌ها"
-          aria-expanded={menuOpen}
+          aria-label={mobile ? "فهرست بخش‌ها" : "بخش‌های بیشتر"}
+          aria-expanded={drawerOpen}
           aria-controls="workspace-menu-panel"
           ref={menuButton}
+          data-empty={!hasMenu || undefined}
           onClick={() => setMenuOpen((previous) => !previous)}
         >
-          {menuOpen ? <X size={21} /> : <Menu size={21} />}
+          {drawerOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
 
-        <div className="workspace-sidebar__backdrop" data-open={menuOpen} aria-hidden="true" onClick={() => {
-          setMenuOpen(false);
-          menuButton.current?.focus();
-        }} />
+        <div
+          className="workspace-sidebar__backdrop"
+          data-open={drawerOpen}
+          aria-hidden="true"
+          onClick={closeDrawer}
+        />
         <div
           id="workspace-menu-panel"
           className="workspace-sidebar__drawer"
-          data-open={menuOpen}
-          ref={(drawer) => { if (drawer) drawer.inert = mobile && !menuOpen; }}
+          data-open={drawerOpen}
+          ref={(panel) => {
+            drawer.current = panel;
+            if (panel) panel.inert = !drawerOpen;
+          }}
         >
-        <nav
-          id="workspace-navigation"
-          aria-label="منوی اصلی"
-          className="workspace-sidebar__navigation"
-          data-open={menuOpen}
-        >
-          {items.map((item) => {
-            const label =
-              isScientificHome && item.to === "/supervision/people"
-                ? "کاربران"
-                : item.label;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="workspace-sidebar__link"
-                aria-current={
-                  isNavigationItemActive(pathname, item) ? "page" : undefined
-                }
-                aria-label={label}
-                title={label}
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (mobile) menuButton.current?.focus();
-                }}
-              >
-                <NavIcon icon={item.icon} />
-                <span className="workspace-sidebar__link-label">{label}</span>
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            className="workspace-sidebar__link"
-            aria-label={isScientificHome ? "تنظیمات" : "حساب من"}
-            title={isScientificHome ? "تنظیمات" : "حساب من"}
-            aria-haspopup="dialog"
-            onClick={openProfile}
+          <nav
+            aria-label={mobile ? "منوی اصلی" : "بخش‌های بیشتر"}
+            className="workspace-sidebar__navigation"
           >
-            {isScientificHome ? (
-              <Settings size={19} aria-hidden="true" />
-            ) : (
-              <UserRound size={17} aria-hidden="true" />
+            {(mobile ? items : items.slice(visibleCount)).map((item) =>
+              renderLink(item, true),
             )}
-            <span className="workspace-sidebar__link-label">{isScientificHome ? "تنظیمات" : "حساب من"}</span>
-          </button>
-        </nav>
-
-
-        <div className="workspace-sidebar__actions">
-          {!isScientificHome && (
-            <span className="workspace-sidebar__product">سامانه پژوهش</span>
-          )}
-          {roles.length > 1 && (
-            <select
-              aria-label="تغییر نقش کاری"
-              value={currentUser.role}
-              onChange={(event) => switchRole(event.target.value as SystemRole)}
-            >
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {getRoleLabel(role)}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className="workspace-sidebar__icon-button"
-            aria-label="خروج"
-            title="خروج"
-            onClick={logout}
-          >
-            <LogOut size={17} aria-hidden="true" />
-          </button>
-        </div>
+            {mobile && (
+              <button
+                type="button"
+                className="workspace-sidebar__link"
+                aria-haspopup="dialog"
+                onClick={openProfile}
+              >
+                {isScientificHome ? (
+                  <Settings size={19} />
+                ) : (
+                  <UserRound size={17} />
+                )}
+                <span>{isScientificHome ? "تنظیمات" : "حساب من"}</span>
+              </button>
+            )}
+          </nav>
+          {mobile && accountActions}
         </div>
       </header>
 
