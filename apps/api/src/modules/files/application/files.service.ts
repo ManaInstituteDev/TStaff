@@ -99,9 +99,14 @@ export class FilesService {
     return { id, originalName: safeOriginalName, size: file.size, scanStatus: "AVAILABLE" as const };
   }
 
-  async rescan(id: string, requesterId: string) {
+  async rescan(id: string, requesterId: string, requesterRoles: readonly string[] = []) {
     const stored = await this.getStoredObject(id);
-    if (stored.uploadedById !== requesterId) throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند اسکن را دوباره اجرا کند");
+    const canManageScan = requesterRoles.some((role) =>
+      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(role),
+    );
+    if (stored.uploadedById !== requesterId && !canManageScan) {
+      throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند اسکن را دوباره اجرا کند");
+    }
     if (stored.scanStatus !== "QUARANTINED") return this.toUploadResult(stored);
     let scan: VirusScanResult = "UNAVAILABLE";
     try {

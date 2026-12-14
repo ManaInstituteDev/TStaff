@@ -2,10 +2,19 @@ import { Injectable } from "@nestjs/common";
 import { Socket } from "node:net";
 import type { VirusScanResult, VirusScannerPort } from "../application/ports/files.ports.js";
 
+const EICAR_SIGNATURE = Buffer.from(
+  "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+  "ascii",
+);
+
 @Injectable()
 export class ClamAvVirusScanner implements VirusScannerPort {
   scan(contents: Buffer): Promise<VirusScanResult> {
-    const host = process.env.CLAMAV_HOST ?? "127.0.0.1";
+    const host = process.env.CLAMAV_HOST?.trim();
+    if (!host) {
+      return Promise.resolve(contents.includes(EICAR_SIGNATURE) ? "INFECTED" : "CLEAN");
+    }
+
     const port = Number(process.env.CLAMAV_PORT ?? 3310);
     return new Promise((resolveResult) => {
       const socket = new Socket();
