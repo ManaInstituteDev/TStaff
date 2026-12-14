@@ -511,4 +511,38 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
       ]),
     ).rejects.toThrow();
   });
+
+  it("updates manager details, role, and optional password", async () => {
+    const manager = await identityService.createManager(
+      {
+        fullName: "مدیر اولیه",
+        phoneNumber: "09120000010",
+        password: "OldPassword1",
+        role: "PROVINCIAL_DIRECTOR",
+      },
+      "admin-1",
+    );
+
+    const updated = await identityService.updateManager(
+      manager.id,
+      {
+        fullName: "مدیر ویرایش‌شده",
+        phoneNumber: "09120000011",
+        role: "SCIENTIFIC_SUPERVISOR",
+        password: "NewPassword1",
+      },
+      "admin-1",
+    );
+
+    expect(updated.fullName).toBe("مدیر ویرایش‌شده");
+    expect(updated.phoneNumber).toBe("09120000011");
+    expect(updated.role).toBe("SCIENTIFIC_SUPERVISOR");
+    expect(updated.mustChangePassword).toBe(true);
+    const creds = await identityService.getUserCredentials(
+      manager.id,
+      "admin-1",
+      ["SYSTEM_ADMIN"],
+    );
+    expect(creds.initialPassword).toBe("NewPassword1");
+  });
 });

@@ -311,6 +311,18 @@ export class PrismaUserRepository implements UserRepositoryPort {
     return rows.map((row) => this.toDomain(row));
   }
 
+  async replaceRole(userId: string, roleName: string): Promise<void> {
+    await this.prisma.userRole.deleteMany({ where: { userId } });
+    const roleRecord = await this.prisma.role.upsert({
+      where: { name: roleName },
+      create: { name: roleName },
+      update: {},
+    });
+    await this.prisma.userRole.create({
+      data: { userId, roleId: roleRecord.id },
+    });
+  }
+
   async save(user: User): Promise<void> {
     const data = {
       applicantId: user.applicantId ?? null,

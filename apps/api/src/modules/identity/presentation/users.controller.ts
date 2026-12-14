@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   HttpCode,
@@ -17,6 +18,7 @@ import {
   SuspendUserDtoSchema,
   ReactivateUserDtoSchema,
   CreateManagerDtoSchema,
+  UpdateManagerDtoSchema,
   RequestStudyEvaluationDtoSchema,
   EvaluateStudyDtoSchema,
   CreateSupportTicketDtoSchema,
@@ -66,6 +68,35 @@ export class UsersController {
     }
     const user = await this.identityService.createManager(validated, request.user.id);
     return user.toJSON();
+  }
+
+  @Patch("managers/:id")
+  @RequireStage("INTERN")
+  @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN")
+  @ApiOperation({
+    summary: "ویرایش مشخصات و نقش مدیر",
+  })
+  async updateManager(
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Req() request: any,
+  ) {
+    const validated = UpdateManagerDtoSchema.parse(body);
+    const roles: string[] = request.user.roles ?? [request.user.role];
+    const restrictedRoles = ["SUPPORT_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"];
+    const target = await this.identityService.getById(id);
+    const targetRoles = target.toJSON().roles ?? (target.role ? [target.role] : []);
+    const touchesRestricted =
+      restrictedRoles.includes(validated.role) ||
+      targetRoles.some((r) => restrictedRoles.includes(r));
+    if (
+      touchesRestricted &&
+      !roles.some((role) => role === "SYSTEM_ADMIN" || role === "EXECUTIVE_DIRECTOR")
+    ) {
+      throw new ForbiddenException("ویرایش این نقش به مجوز مدیریت سامانه نیاز دارد");
+    }
+    const updated = await this.identityService.updateManager(id, validated, request.user.id);
+    return updated.toJSON();
   }
 
   @Get("managers")

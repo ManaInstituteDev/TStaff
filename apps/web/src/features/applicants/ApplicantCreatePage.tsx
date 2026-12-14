@@ -3,6 +3,7 @@ import { Database } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   IRAN_PROVINCES,
+  citiesForProvince,
   type CreateApplicantDto,
   type ResourceBankItem,
 } from "@tstaff/contracts";
@@ -129,6 +130,8 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
     if (sourceResource?.provinceId) allowedSet.add(sourceResource.provinceId);
     return IRAN_PROVINCES.filter((p) => allowedSet.has(p.id));
   }, [currentUser?.role, allowedProvinceIds, sourceResource?.provinceId]);
+
+  const cityOptions = useMemo(() => citiesForProvince(provinceId), [provinceId]);
 
   const convertedReferral = sourceResource?.referrals.find(
     (r) => r.applicantId,
@@ -297,7 +300,13 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
               <select
                 required
                 value={provinceId}
-                onChange={(e) => setProvinceId(e.target.value)}
+                onChange={(e) => {
+                  const nextProvinceId = e.target.value;
+                  setProvinceId(nextProvinceId);
+                  if (city && !citiesForProvince(nextProvinceId).includes(city)) {
+                    setCity("");
+                  }
+                }}
                 className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48]"
               >
                 <option value="">انتخاب استان...</option>
@@ -311,7 +320,28 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
           </div>
 
           )}
-          <Input label="شهر محل سکونت" required maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} />
+          <label className="block text-xs font-medium text-[#162F48]">
+            شهر محل سکونت
+            <select
+              required
+              disabled={!provinceId}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#162F48] disabled:bg-[#F4F7FA] disabled:text-[#7A8F9F]"
+            >
+              <option value="">
+                {provinceId ? "انتخاب شهر..." : "ابتدا استان را انتخاب کنید..."}
+              </option>
+              {city && !cityOptions.includes(city) && (
+                <option value={city}>{city}</option>
+              )}
+              {cityOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {!minimal && <Input
               label="کد ملی (۱۰ رقم)"

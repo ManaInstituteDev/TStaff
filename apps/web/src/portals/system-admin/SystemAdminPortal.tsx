@@ -6,6 +6,7 @@ import {
   Archive,
   Clock,
   Database,
+  Pencil,
   Save,
   Search,
   UserPlus,
@@ -34,6 +35,7 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { CountBars } from "../../shared/ui/CountBars.js";
 import { Input } from "../../shared/ui/Input.js";
+import { PasswordInput } from "../../shared/ui/PasswordInput.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import {
@@ -138,6 +140,13 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   const [newMgrRole, setNewMgrRole] = useState("SCIENTIFIC_SUPERVISOR");
   const [newMgrPassword, setNewMgrPassword] = useState("");
   const [creatingMgr, setCreatingMgr] = useState(false);
+
+  const [editingMgr, setEditingMgr] = useState<ManagerRow | null>(null);
+  const [editMgrName, setEditMgrName] = useState("");
+  const [editMgrPhone, setEditMgrPhone] = useState("");
+  const [editMgrRole, setEditMgrRole] = useState("SCIENTIFIC_SUPERVISOR");
+  const [editMgrPassword, setEditMgrPassword] = useState("");
+  const [savingEditMgr, setSavingEditMgr] = useState(false);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [summary, setSummary] = useState<GeneralDirectorSummary | null>(null);
@@ -307,6 +316,39 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
       );
     } finally {
       setCreatingMgr(false);
+    }
+  };
+
+  const openEditManager = (m: ManagerRow) => {
+    setEditingMgr(m);
+    setEditMgrName(m.fullName);
+    setEditMgrPhone(m.phoneNumber);
+    setEditMgrRole(m.role);
+    setEditMgrPassword("");
+  };
+
+  const handleEditManager = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMgr) return;
+    setSavingEditMgr(true);
+    try {
+      await apiClient.patch(`/users/managers/${encodeURIComponent(editingMgr.id)}`, {
+        fullName: editMgrName.trim(),
+        phoneNumber: editMgrPhone.trim(),
+        role: editMgrRole,
+        ...(editMgrPassword.trim() ? { password: editMgrPassword } : {}),
+      });
+      onNotify("success", "مشخصات مدیر به‌روزرسانی شد");
+      setEditingMgr(null);
+      await loadTab();
+    } catch (err) {
+      onNotify(
+        "error",
+        "ویرایش مدیر انجام نشد",
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setSavingEditMgr(false);
     }
   };
 
@@ -816,11 +858,22 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                         {m.isActive ? "فعال" : "معلق"}
                       </strong>
                     </span>
-                    <UserCredentialsButton
-                      userId={m.id}
-                      userName={m.fullName}
-                      targetRoles={[m.role]}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        icon={<Pencil className="h-3.5 w-3.5" />}
+                        onClick={() => openEditManager(m)}
+                      >
+                        ویرایش
+                      </Button>
+                      <UserCredentialsButton
+                        userId={m.id}
+                        userName={m.fullName}
+                        targetRoles={[m.role]}
+                      />
+                    </div>
                   </div>
                 </Card>
               ))}
@@ -998,10 +1051,8 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 <option value="EXECUTIVE_DIRECTOR">مدیر اجرایی</option>
               </select>
             </label>
-            <Input
+            <PasswordInput
               label="گذرواژه اولیه (حداقل ۸ کاراکتر)"
-              type="password"
-              dir="ltr"
               required
               minLength={8}
               value={newMgrPassword}
@@ -1022,6 +1073,74 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
                 icon={<UserPlus className="h-4 w-4" />}
               >
                 ایجاد حساب
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editingMgr && (
+        <Modal
+          isOpen
+          onClose={() => setEditingMgr(null)}
+          title={`ویرایش مدیر: ${editingMgr.fullName}`}
+          maxWidth="md"
+        >
+          <form
+            onSubmit={(e) => void handleEditManager(e)}
+            className="space-y-4 text-right"
+          >
+            <Input
+              label="نام و نام خانوادگی"
+              required
+              value={editMgrName}
+              onChange={(e) => setEditMgrName(e.target.value)}
+            />
+            <Input
+              label="شماره همراه"
+              type="tel"
+              dir="ltr"
+              required
+              value={editMgrPhone}
+              onChange={(e) => setEditMgrPhone(e.target.value)}
+              placeholder="09121234567"
+            />
+            <label className="block space-y-1 text-xs font-medium text-[#162F48]">
+              نقش سازمانی
+              <select
+                value={editMgrRole}
+                onChange={(e) => setEditMgrRole(e.target.value)}
+                className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-xs text-[#162F48]"
+              >
+                <option value="SCIENTIFIC_SUPERVISOR">مدیر علمی</option>
+                <option value="PROVINCIAL_DIRECTOR">مدیر استانی</option>
+                <option value="SUPPORT_DIRECTOR">مدیر پشتیبانی</option>
+                <option value="TRACKING_DIRECTOR">مدیر پیگیری</option>
+                <option value="SYSTEM_ADMIN">مدیر سامانه</option>
+                <option value="EXECUTIVE_DIRECTOR">مدیر اجرایی</option>
+              </select>
+            </label>
+            <PasswordInput
+              label="رمز عبور جدید (اختیاری - در صورت خالی بودن تغییر نمی‌کند)"
+              minLength={8}
+              value={editMgrPassword}
+              onChange={(e) => setEditMgrPassword(e.target.value)}
+            />
+            <div className="flex justify-end gap-2 border-t border-[#087674]/10 pt-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditingMgr(null)}
+              >
+                انصراف
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={savingEditMgr}
+                icon={<Save className="h-4 w-4" />}
+              >
+                ذخیره تغییرات
               </Button>
             </div>
           </form>

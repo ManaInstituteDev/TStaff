@@ -4,6 +4,7 @@ import { ChangePasswordDtoSchema } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { PasswordInput } from "../../shared/ui/PasswordInput.js";
 import type { CurrentUser } from "../../shared/types.js";
 import { useAuth } from "./AuthContext.js";
 
@@ -61,9 +62,6 @@ export const PasswordChangeForm: React.FC<PasswordChangeFormProps> = ({
     }
   };
 
-  const inputClass =
-    "mt-1 block w-full rounded-xl border border-[#087674]/25 bg-white px-3 py-2 text-sm text-[#162F48] focus:border-[#087674] focus:outline-none";
-
   return (
     <form className="space-y-3" onSubmit={(e) => void handleSubmit(e)}>
       {error && (
@@ -72,45 +70,30 @@ export const PasswordChangeForm: React.FC<PasswordChangeFormProps> = ({
         </p>
       )}
       {requireCurrentPassword && (
-        <label className="block text-xs font-medium text-[#162F48]">
-          رمز عبور فعلی
-          <input
-            type="password"
-            required
-            dir="ltr"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            className={inputClass}
-          />
-        </label>
+        <PasswordInput
+          label="رمز عبور فعلی"
+          required
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+        />
       )}
-      <label className="block text-xs font-medium text-[#162F48]">
-        رمز عبور جدید (حداقل ۸ کاراکتر)
-        <input
-          type="password"
-          required
-          minLength={8}
-          dir="ltr"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          className={inputClass}
-        />
-      </label>
-      <label className="block text-xs font-medium text-[#162F48]">
-        تکرار رمز عبور جدید
-        <input
-          type="password"
-          required
-          minLength={8}
-          dir="ltr"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          className={inputClass}
-        />
-      </label>
+      <PasswordInput
+        label="رمز عبور جدید (حداقل ۸ کاراکتر)"
+        required
+        minLength={8}
+        autoComplete="new-password"
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+      />
+      <PasswordInput
+        label="تکرار رمز عبور جدید"
+        required
+        minLength={8}
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+      />
       <div className="flex justify-end pt-1">
         <Button type="submit" variant="primary" size="sm" loading={busy}>
           ثبت رمز عبور جدید

@@ -20,6 +20,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   LoginDto,
   CreateManagerDto,
+  UpdateManagerDto,
   type DirectoryUserDto,
 } from "@tstaff/contracts";
 import { User } from "../domain/user.entity.js";
@@ -439,6 +440,57 @@ export class IdentityService {
         actorId, payload: { role: dto.role },
       });
       return user;
+    };
+    return this.transactions ? this.transactions.run(persist) : persist();
+  }
+
+  async updateManager(
+    managerId: string,
+    dto: UpdateManagerDto,
+    actorId?: string,
+  ): Promise<User> {
+    const existing = await this.userRepo.findById(managerId);
+    if (!existing) {
+      throw new UserNotFoundError(managerId);
+    }
+    if (dto.phoneNumber !== existing.phoneNumber) {
+      const conflict = await this.userRepo.findByPhoneNumber(dto.phoneNumber);
+      if (conflict && conflict.id !== managerId) {
+        throw new BadRequestException("کاربری با این شماره همراه از قبل در سامانه ثبت شده است");
+      }
+    }
+    const passwordHash = dto.password
+      ? await this.passwordHasher.hash(dto.password)
+      : existing.passwordHash;
+    const initialPasswordEncrypted = dto.password
+      ? encryptInitialPassword(dto.password)
+      : existing.initialPasswordEncrypted;
+    const mustChangePassword = dto.password ? true : existing.mustChangePassword;
+
+    const updated = User.reconstitute({
+      ...existing.toJSON(),
+      fullName: dto.fullName,
+      phoneNumber: dto.phoneNumber,
+      role: dto.role,
+      roles: [dto.role],
+      passwordHash,
+      initialPasswordEncrypted,
+      mustChangePassword,
+      avatarUrl: existing.avatarUrl,
+      updatedAt: new Date(),
+    });
+
+    const persist = async () => {
+      await this.userRepo.save(updated);
+      await this.userRepo.replaceRole?.(managerId, dto.role);
+      await this.auditService?.recordEvent({
+        aggregateType: "User",
+        aggregateId: managerId,
+        action: "MANAGER_ACCOUNT_UPDATED",
+        actorId,
+        payload: { role: dto.role },
+      });
+      return updated;
     };
     return this.transactions ? this.transactions.run(persist) : persist();
   }
