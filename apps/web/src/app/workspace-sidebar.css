@@ -169,9 +169,20 @@
   text-align: start;
 }
 
-.workspace-sidebar__link .animated-icon {
-  color: #e2bf60;
+.workspace-sidebar__link > .animated-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: #ffe39a;
   flex: none;
+}
+
+.workspace-sidebar__icon-button > .animated-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.workspace-sidebar .animated-icon__surface svg > g [stroke]:not([stroke="none"]) {
+  stroke-width: 2.6px;
 }
 
 .workspace-sidebar__link:hover,
@@ -383,8 +394,13 @@
     display: none;
   }
 
-  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link > span {
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link-label {
     display: none;
+  }
+
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__link > .animated-icon {
+    width: 1.75rem;
+    height: 1.75rem;
   }
 
   .workspace-sidebar[data-collapsed="true"] .workspace-sidebar__actions {

@@ -173,13 +173,14 @@ export function AppHeader() {
                 }}
               >
                 <NavIcon path={item.to} />
-                <span>{label}</span>
+                <span className="workspace-sidebar__link-label">{label}</span>
               </Link>
             );
           })}
           <button
             type="button"
             className="workspace-sidebar__link"
+            aria-label={isScientificHome ? "تنظیمات" : "حساب من"}
             title={isScientificHome ? "تنظیمات" : "حساب من"}
             aria-haspopup="dialog"
             onClick={openProfile}
@@ -189,7 +190,7 @@ export function AppHeader() {
             ) : (
               <UserRound size={17} aria-hidden="true" />
             )}
-            <span>{isScientificHome ? "تنظیمات" : "حساب من"}</span>
+            <span className="workspace-sidebar__link-label">{isScientificHome ? "تنظیمات" : "حساب من"}</span>
           </button>
         </nav>
 
