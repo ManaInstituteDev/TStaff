@@ -1,9 +1,9 @@
 import { auditActionLabelFa, auditEntityLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
+import { Pencil } from "lucide-react";
 import {
   Clock,
-  Pencil,
   Search,
   ShieldCheck,
   Trash2,
