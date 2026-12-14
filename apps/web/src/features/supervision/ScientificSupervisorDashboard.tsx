@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "../../shared/icons/index.js";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";

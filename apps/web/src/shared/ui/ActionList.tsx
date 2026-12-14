@@ -1,4 +1,4 @@
-import { ArrowUpLeft, CheckCheck, ListChecks } from "lucide-react";
+import { ArrowUpLeft, CheckCheck, ListChecks } from "../icons/index.js";
 import { Link } from "react-router-dom";
 
 export function ActionList({

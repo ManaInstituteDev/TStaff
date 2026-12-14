@@ -8,7 +8,7 @@ import {
   Trash2,
   UserPlus,
   Users,
-} from "lucide-react";
+} from "../../shared/icons/index.js";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   AuditEventDto,

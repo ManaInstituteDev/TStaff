@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { Link, useSearchParams } from "react-router-dom";
-import { ShieldCheck, UserCheck, Users } from "lucide-react";
+import { ShieldCheck, UserCheck, Users } from "../../shared/icons/index.js";
 import type { CaseSupervisorDto, DirectoryUserDto } from "@tstaff/contracts";
 import { getRoleLabel } from "../../app/navigation.js";
 import { apiClient } from "../../shared/api-client.js";

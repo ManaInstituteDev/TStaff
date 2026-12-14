@@ -1,4 +1,4 @@
-import { Archive, FolderOpen } from "lucide-react";
+import { Archive, FolderOpen } from "../../shared/icons/index.js";
 import type { ResearchCaseSnapshot } from "@tstaff/contracts";
 import { Card } from "../../shared/ui/Card.js";
 

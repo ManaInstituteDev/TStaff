@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "../icons/index.js";
 import { Link } from "react-router-dom";
 
 export interface BreadcrumbItem {

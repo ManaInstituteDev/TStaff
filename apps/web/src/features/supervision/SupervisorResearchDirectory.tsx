@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "../../shared/icons/index.js";
 import { Link } from "react-router-dom";
 import type { SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

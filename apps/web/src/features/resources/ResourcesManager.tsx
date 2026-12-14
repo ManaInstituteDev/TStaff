@@ -4,7 +4,7 @@ import { ResourcePersonDetails, ResourceReadOnlyStep } from "./ResourceReadOnlyS
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Building2, Mic, Plus, RotateCcw, UserRound } from "lucide-react";
+import { Building2, Mic, Plus, RotateCcw, UserRound } from "../../shared/icons/index.js";
 import { IRAN_PROVINCES, RESOURCE_PERSON_POSITIONS, provinceIdFromName, provinceNameFromId, type StageStatus } from "@tstaff/contracts";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";

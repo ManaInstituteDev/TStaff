@@ -6,7 +6,7 @@ import {
   Search,
   Send,
   UserX,
-} from "lucide-react";
+} from "../../shared/icons/index.js";
 import {
   Link,
   useNavigate,

@@ -1,6 +1,6 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
-import { Archive, Download, Plus, Search, Upload } from "lucide-react";
+import { Archive, Download, Plus, Search, Upload } from "../../shared/icons/index.js";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { LibraryDocumentDto } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

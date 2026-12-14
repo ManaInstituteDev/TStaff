@@ -1,6 +1,6 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, Download, FileText } from "lucide-react";
+import { BookOpen, Download, FileText } from "../../shared/icons/index.js";
 import { useParams } from "react-router-dom";
 import { isAccountProfileComplete, type AccountProfile, type PublishedLibraryDocumentDto, type StudyEvaluationStatus } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

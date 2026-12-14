@@ -11,7 +11,7 @@ import {
   XCircle,
   FileUp,
   Download,
-} from "lucide-react";
+} from "../../shared/icons/index.js";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiClient } from "../../shared/api-client.js";
 import type { ApplicantItem } from "../../shared/types.js";

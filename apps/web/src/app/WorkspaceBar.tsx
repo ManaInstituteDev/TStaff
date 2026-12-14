@@ -1,4 +1,4 @@
-import { ChevronLeft, LayoutGrid } from "lucide-react";
+import { ChevronLeft, LayoutGrid } from "../shared/icons/index.js";
 import { Link, useLocation } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { getHomePath, getNavigation } from "./navigation.js";

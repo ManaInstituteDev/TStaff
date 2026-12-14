@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, MessageSquare, Search } from "lucide-react";
+import { BookOpen, MessageSquare, Search } from "../shared/icons/index.js";
 
 export type UserNavigationTab = "researcher" | "resources" | "chat";
 type UserTabIcon = "researcher" | "resources" | "chat";

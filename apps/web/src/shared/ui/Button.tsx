@@ -1,4 +1,5 @@
 import React from "react";
+import { Loader } from "../icons/index.js";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "danger" | "ghost";
@@ -45,26 +46,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {loading ? (
-        <svg
-          className="animate-spin h-4 w-4 shrink-0 text-current"
-          aria-hidden="true"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8v8H4z"
-          />
-        </svg>
+        <Loader size={16} />
       ) : icon ? (
         <span className="inline-flex shrink-0">{icon}</span>
       ) : null}

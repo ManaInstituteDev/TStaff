@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, FolderGit2, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderGit2, Search } from "../../shared/icons/index.js";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getResearcherScoreLevel, RESEARCHER_SCORE_LEVELS, type SupervisorWorkspaceUser } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

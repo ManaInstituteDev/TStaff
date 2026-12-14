@@ -74,7 +74,7 @@
   color: var(--muted);
 }
 
-.figma-workspace.atlas-home .app-main .page-header h1 svg {
+.figma-workspace.atlas-home .app-main .page-header h1 .animated-icon {
   color: var(--forest);
 }
 
@@ -127,7 +127,7 @@
   height: 2.75rem;
 }
 
-.workspace-sidebar__profile > span:first-child svg {
+.workspace-sidebar__profile > span:first-child .animated-icon {
   width: 55%;
   height: 55%;
 }
@@ -169,7 +169,7 @@
   text-align: start;
 }
 
-.workspace-sidebar__link svg {
+.workspace-sidebar__link .animated-icon {
   color: #e2bf60;
   flex: none;
 }
@@ -186,7 +186,7 @@
   font-weight: 700;
 }
 
-.workspace-sidebar__link[aria-current="page"] svg {
+.workspace-sidebar__link[aria-current="page"] .animated-icon {
   color: #6f5b27;
 }
 
@@ -656,7 +656,7 @@
   }
 
   .figma-workspace .page-breadcrumbs :is(a, span) { min-width: 0; }
-  .figma-workspace .page-breadcrumbs svg { flex: none; }
+  .figma-workspace .page-breadcrumbs .animated-icon { flex: none; }
 
   .figma-workspace :is(.app-main, [role="dialog"]) :is(form, fieldset, label, input, select, textarea) {
     min-inline-size: 0;

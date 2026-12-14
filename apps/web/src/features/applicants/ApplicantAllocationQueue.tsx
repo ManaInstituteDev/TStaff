@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { Clock, UserCheck } from "lucide-react";
+import { Clock, UserCheck } from "../../shared/icons/index.js";
 import { provinceNameFromId } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";

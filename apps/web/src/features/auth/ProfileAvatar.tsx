@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from "react";
-import { UserRound } from "lucide-react";
+import { UserRound } from "../../shared/icons/index.js";
 import {
   ProfileAvatarDtoSchema,
   type ProfileAvatarDto,

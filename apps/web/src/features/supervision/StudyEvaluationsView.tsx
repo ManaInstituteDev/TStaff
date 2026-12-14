@@ -1,7 +1,7 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { CheckCircle2, Clock, GraduationCap, RotateCcw, Sparkles, UserCheck } from "lucide-react";
+import { CheckCircle2, Clock, GraduationCap, RotateCcw, Sparkles, UserCheck } from "../../shared/icons/index.js";
 import type { StudyDocumentSnapshot } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";

@@ -1,7 +1,7 @@
 import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, Menu, PanelRightClose, PanelRightOpen, Settings, UserRound, X } from "lucide-react";
+import { LogOut, Menu, PanelRightClose, PanelRightOpen, Settings, UserRound, X } from "../shared/icons/index.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";

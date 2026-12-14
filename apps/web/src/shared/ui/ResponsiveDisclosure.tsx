@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../icons/index.js";
 
 export function ResponsiveDisclosure({ title, subtitle, status, children }: {
   title: ReactNode;

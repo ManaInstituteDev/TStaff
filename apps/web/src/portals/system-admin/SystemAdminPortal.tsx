@@ -9,7 +9,7 @@ import {
   Save,
   Search,
   UserPlus,
-} from "lucide-react";
+} from "../../shared/icons/index.js";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   ArchiveJobDto,

@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
+import { AlertCircle, Inbox, Loader, RefreshCw } from "../icons/index.js";
 import { Card } from "./Card.js";
 import { Button } from "./Button.js";
 
@@ -8,7 +8,9 @@ export const LoadingState: React.FC<{ label?: string; message?: string }> = ({
   message,
 }) => (
   <Card className="atlas-loading p-8 text-center" aria-busy="true">
-    <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-[#087674]/20 border-t-[#087674]" />
+    <div className="mb-3 text-[#087674]">
+      <Loader size={28} />
+    </div>
     <p className="text-sm font-medium text-[#3D576C]">
       {message ?? label ?? "در حال دریافت اطلاعات..."}
     </p>

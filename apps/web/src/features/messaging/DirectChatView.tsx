@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, User, X } from "lucide-react";
+import { ArrowRight, CheckCheck, MessageSquare, Paperclip, Send, User, X } from "../../shared/icons/index.js";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ConversationContactDto, MessageDto } from "@tstaff/contracts";
 import { ApiError, apiClient } from "../../shared/api-client.js";

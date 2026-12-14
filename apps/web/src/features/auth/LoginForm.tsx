@@ -1,6 +1,6 @@
 import { getRoleLabel } from "../../app/navigation.js";
 import React, { useState } from "react";
-import { Phone, Lock, ArrowLeft, ShieldCheck } from "lucide-react";
+import { Phone, Lock, ArrowLeft, ShieldCheck } from "../../shared/icons/index.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { Button } from "../../shared/ui/Button.js";

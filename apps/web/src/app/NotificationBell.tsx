@@ -1,4 +1,4 @@
-import { Bell, X } from "lucide-react";
+import { Bell, X } from "../shared/icons/index.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NotificationDto } from "@tstaff/contracts";

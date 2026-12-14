@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "../icons/index.js";
 import type { ToastMessage } from "../types.js";
 
 export interface ToastProps {

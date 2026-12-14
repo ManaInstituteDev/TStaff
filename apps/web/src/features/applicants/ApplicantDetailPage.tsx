@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, CheckCircle, RotateCcw, XCircle, Download, FileUp } from "lucide-react";
+import { ArrowUpRight, CheckCircle, RotateCcw, XCircle, Download, FileUp } from "../../shared/icons/index.js";
 import { useParams } from "react-router-dom";
 import { provinceNameFromId, type ApplicantStatus, type ProvincialPersonActivity } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

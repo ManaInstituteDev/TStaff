@@ -145,7 +145,7 @@
   gap: 0.65rem;
   font-weight: 750;
 }
-.atlas .atlas-panel h2 svg {
+.atlas .atlas-panel h2 .animated-icon {
   color: var(--forest);
 }
 .atlas-row {
@@ -284,7 +284,7 @@
   opacity: 0.65;
   background: url("/atlas-network.svg") left center / cover no-repeat;
 }
-.atlas-home .page-header h1 svg {
+.atlas-home .page-header h1 .animated-icon {
   color: #8cf0db;
 }
 .atlas-home #allocation-queue > :first-child {
@@ -389,7 +389,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.workspace-bar nav svg {
+.workspace-bar nav .animated-icon {
   flex: none;
 }
 @media (max-width: 639px) {

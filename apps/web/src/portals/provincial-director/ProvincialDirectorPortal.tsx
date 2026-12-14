@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { UserPlus } from "lucide-react";
+import { UserPlus } from "../../shared/icons/index.js";
 import { Link } from "react-router-dom";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Card } from "../../shared/ui/Card.js";

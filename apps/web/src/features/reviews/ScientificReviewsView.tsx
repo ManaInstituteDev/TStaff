@@ -3,7 +3,7 @@ import { ScenarioStructuredContentSchema } from "@tstaff/contracts";
 import { stageLabelFa } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
-import { CheckCircle2, FileCheck2, FolderGit2, RotateCcw, Search } from "lucide-react";
+import { CheckCircle2, FileCheck2, FolderGit2, RotateCcw, Search } from "../../shared/icons/index.js";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";

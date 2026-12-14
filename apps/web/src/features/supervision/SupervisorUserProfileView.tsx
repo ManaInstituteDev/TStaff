@@ -13,7 +13,7 @@ import {
   Plus,
   RotateCcw,
   UserRound,
-} from "lucide-react";
+} from "../../shared/icons/index.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import type {
   ResearchChangeRequestDto,

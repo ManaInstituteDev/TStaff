@@ -198,7 +198,7 @@
   opacity: 0.45;
 }
 
-.scientific-dashboard__pagination svg {
+.scientific-dashboard__pagination .animated-icon {
   width: 1rem;
   height: 1rem;
 }

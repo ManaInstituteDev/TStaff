@@ -17,7 +17,7 @@ import {
   Settings,
   ShieldCheck,
   Users,
-} from "lucide-react";
+} from "../shared/icons/index.js";
 
 const icons = {
   overview: LayoutDashboard,

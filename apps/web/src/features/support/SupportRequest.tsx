@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Headset, Send } from "lucide-react";
+import { Headset, Send } from "../../shared/icons/index.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";

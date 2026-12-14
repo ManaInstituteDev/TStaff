@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { ChevronLeft, FolderGit2, Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronLeft, FolderGit2, Plus, RotateCcw, Search } from "../../shared/icons/index.js";
 import type {
   ResearchChangeRequestDto,
   StageStatus,

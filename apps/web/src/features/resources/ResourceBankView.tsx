@@ -1,7 +1,7 @@
 import { ResourcePersonDetails } from "./ResourceReadOnlyStep.js";
 import { ResourceSummaryRow } from "./ResourceSummaryRow.js";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Database, Search, Send, Trash2, UserPlus, UserRound } from "lucide-react";
+import { ArrowLeft, Database, Search, Send, Trash2, UserPlus, UserRound } from "../../shared/icons/index.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { IRAN_PROVINCES, type ResourceBankItem, type ResourceBankPage } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";

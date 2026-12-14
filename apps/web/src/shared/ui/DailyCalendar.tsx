@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays } from "../icons/index.js";
 
 const dashboardDate = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
   timeZone: "Asia/Tehran", weekday: "long", day: "numeric", month: "long", year: "numeric",
