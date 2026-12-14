@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Menu,
   Settings,
-  ShieldCheck,
   UserRound,
   X,
 } from "../shared/icons/index.js";
@@ -12,6 +11,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";
 import { Modal } from "../shared/ui/Modal.js";
+import maktabLogo from "../shared/assets/maktab-logo.png";
 import { NavIcon } from "./NavIcon.js";
 import { WorkspaceAccount } from "./WorkspaceAccount.js";
 import {
@@ -163,8 +163,7 @@ export function AppHeader() {
           to={getHomePath(currentUser.role)}
           aria-label="مکتب، کارنما"
         >
-          <ShieldCheck size={30} />
-          <span>مکتب</span>
+          <img src={maktabLogo} alt="" width={512} height={238} />
         </Link>
 
         <nav
