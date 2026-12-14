@@ -2,7 +2,6 @@ import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  LogOut,
   Menu,
   Settings,
   ShieldCheck,
@@ -12,32 +11,20 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { SystemRole } from "@tstaff/contracts";
 import { useAuth } from "../features/auth/AuthContext.js";
-import { ProfileAvatar } from "../features/auth/ProfileAvatar.js";
 import { Modal } from "../shared/ui/Modal.js";
 import { NavIcon } from "./NavIcon.js";
+import { WorkspaceAccount } from "./WorkspaceAccount.js";
 import {
   getHomePath,
   getNavigation,
-  getRoleLabel,
   isNavigationItemActive,
   type NavigationItem,
 } from "./navigation.js";
 import "./atlas.css";
 import "./workspace-sidebar.css";
 
-const roleInitials: Record<SystemRole, string | undefined> = {
-  APPRENTICE: "کر",
-  INTERN: "کا",
-  SCIENTIFIC_SUPERVISOR: undefined,
-  PROVINCIAL_DIRECTOR: "اس",
-  TRACKING_DIRECTOR: "پی",
-  EXECUTIVE_DIRECTOR: "اج",
-  SUPPORT_DIRECTOR: "پش",
-  SYSTEM_ADMIN: "سا",
-};
-
 export function AppHeader() {
-  const { currentUser, logout, chooseRole } = useAuth();
+  const { currentUser, chooseRole } = useAuth();
   const [mobile, setMobile] = useState(
     () => window.matchMedia("(max-width: 899px)").matches,
   );
@@ -112,9 +99,6 @@ export function AppHeader() {
   const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
   const isScientificHome =
     scientific && pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
-  const roles = currentUser.roles?.length
-    ? currentUser.roles
-    : [currentUser.role];
 
   function openProfile() {
     setMenuOpen(false);
@@ -153,33 +137,6 @@ export function AppHeader() {
     );
   }
 
-  const accountActions = (
-    <div className="workspace-sidebar__actions">
-      {roles.length > 1 && (
-        <select
-          aria-label="تغییر نقش کاری"
-          value={currentUser.role}
-          onChange={(event) => switchRole(event.target.value as SystemRole)}
-        >
-          {roles.map((role) => (
-            <option key={role} value={role}>
-              {getRoleLabel(role)}
-            </option>
-          ))}
-        </select>
-      )}
-      <button
-        type="button"
-        className="workspace-sidebar__icon-button"
-        aria-label="خروج"
-        title="خروج"
-        onClick={logout}
-      >
-        <LogOut size={17} aria-hidden="true" />
-      </button>
-    </div>
-  );
-
   return (
     <>
       <header className="workspace-sidebar">
@@ -204,26 +161,12 @@ export function AppHeader() {
         </nav>
 
         <div className="workspace-sidebar__account">
-          <button
-            type="button"
-            className="workspace-sidebar__profile"
-            aria-label="پروفایل من"
-            aria-haspopup="dialog"
-            onClick={openProfile}
-          >
-            <ProfileAvatar
-              src={currentUser.avatarUrl}
-              initials={roleInitials[currentUser.role]}
-              large
-            />
-            <span className="workspace-sidebar__identity">
-              <strong>{currentUser.fullName || "پروفایل من"}</strong>
-            </span>
-          </button>
           <NotificationBell key={currentUser.id} />
+          <WorkspaceAccount
+            onOpenProfile={openProfile}
+            onSwitchRole={switchRole}
+          />
         </div>
-
-        {!mobile && accountActions}
 
         <button
           type="button"
@@ -276,7 +219,6 @@ export function AppHeader() {
               </button>
             )}
           </nav>
-          {mobile && accountActions}
         </div>
       </header>
 

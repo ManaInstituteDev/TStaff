@@ -112,39 +112,6 @@
   outline-offset: -2px;
 }
 
-.workspace-sidebar__profile {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 9rem;
-  align-items: center;
-  gap: 0.65rem;
-  border-radius: 0.75rem;
-  text-align: start;
-}
-
-.workspace-sidebar__profile > span:first-child {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-.workspace-sidebar__profile > span:first-child .animated-icon {
-  width: 55%;
-  height: 55%;
-}
-
-.workspace-sidebar__identity {
-  display: grid;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  gap: 0.125rem;
-  font-size: 0.875rem;
-}
-
-.workspace-sidebar__identity > span {
-  color: #d7e7e7;
-  font-size: 0.75rem;
-}
-
 .workspace-sidebar__navigation {
   display: none;
   width: 100%;
@@ -200,24 +167,6 @@
   outline-color: var(--forest);
 }
 
-.workspace-sidebar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-}
-
-.workspace-sidebar__actions select {
-  max-width: 100%;
-  border: 1px solid #ffffff55;
-  border-radius: 0.5rem;
-  background: var(--figma-sidebar);
-  color: #f9fcfc;
-  font-size: 0.75rem;
-  padding: 0.375rem 0.5rem;
-}
-
 .workspace-sidebar__icon-button {
   display: inline-flex;
   min-width: 2.75rem;
@@ -244,7 +193,7 @@
     inset-block-start: 0.5rem;
     z-index: 45;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0.375rem;
     margin: 0.5rem var(--workspace-header-gutter) 0;
     padding: 0.5rem clamp(0.625rem, 1.4vw, 1.375rem);
@@ -274,22 +223,6 @@
     white-space: nowrap;
   }
 
-  .workspace-sidebar__profile {
-    flex: none;
-    border-radius: 999px;
-  }
-
-  .workspace-sidebar__identity {
-    max-inline-size: 7rem;
-    font-size: 0.8125rem;
-  }
-
-  .workspace-sidebar__identity strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .workspace-navbar__links {
     display: flex;
     justify-content: safe center;
@@ -307,10 +240,6 @@
   .workspace-navbar__links > [data-overflow],
   .workspace-sidebar__menu[data-empty] {
     visibility: hidden;
-  }
-
-  .workspace-sidebar > .workspace-sidebar__actions {
-    flex-wrap: nowrap;
   }
 
   .workspace-sidebar__icon-button {
@@ -335,11 +264,6 @@
     outline-color: var(--forest);
   }
 
-  .workspace-sidebar__actions select {
-    border-color: #cfe0df;
-    background: #fff;
-    color: var(--forest-deep);
-  }
 }
 
 .figma-workspace .workspace-metrics {
@@ -499,20 +423,7 @@
     }
   }
 
-  .workspace-sidebar__profile {
-    grid-column: 2;
-    grid-row: 1;
-    flex-direction: row-reverse;
-    justify-self: end;
-    max-inline-size: 100%;
-  }
   .workspace-sidebar__menu { grid-column: 1; grid-row: 1; }
-  .workspace-sidebar__actions {
-    margin-block-start: auto;
-    justify-content: flex-start;
-    border-block-start: 1px solid #ffffff26;
-    padding-block-start: 0.5rem;
-  }
   .workspace-sidebar__link { min-width: 0; overflow-wrap: anywhere; }
 
   .figma-workspace .app-main .workspace-bar nav { flex-wrap: wrap; }
@@ -691,8 +602,4 @@
     justify-self: stretch;
   }
 
-  .workspace-sidebar__account .workspace-sidebar__profile {
-    flex-direction: row;
-    min-inline-size: 0;
-  }
 }
