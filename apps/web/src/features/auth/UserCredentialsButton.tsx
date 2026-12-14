@@ -135,7 +135,7 @@ export const UserCredentialsButton: React.FC<UserCredentialsButtonProps> = ({
             )}
 
             <div className="rounded-xl border border-[#087674]/15 bg-white p-3">
-              <div className="text-xs text-[#496479]">رمز عبور اولیه</div>
+              <div className="text-xs text-[#496479]">رمز عبور</div>
               {credentials.initialPassword ? (
                 <>
                   <div className="mt-1 flex items-center justify-between gap-2">
@@ -151,13 +151,15 @@ export const UserCredentialsButton: React.FC<UserCredentialsButtonProps> = ({
                       {copiedField === "password" ? "کپی شد" : "کپی"}
                     </button>
                   </div>
-                  <p className="mt-2 text-[11px] text-[#7A4B07]">
-                    این رمز موقت است و کاربر پس از اولین ورود هشدار تغییر رمز دریافت خواهد کرد.
-                  </p>
+                  {credentials.mustChangePassword && (
+                    <p className="mt-2 text-[11px] text-[#7A4B07]">
+                      این رمز موقت است و کاربر پس از اولین ورود هشدار تغییر رمز دریافت خواهد کرد.
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="mt-1 text-xs text-[#496479]">
-                  کاربر رمز عبور خود را تغییر داده است؛ رمز جدید به صورت هش در پایگاه داده ذخیره شده و قابل نمایش نیست.
+                  رمز عبور این حساب پیش‌تر به صورت هش ذخیره شده و پس از ورود بعدی کاربر یا بازنشانی رمز، در این بخش نمایش داده می‌شود.
                 </p>
               )}
             </div>
