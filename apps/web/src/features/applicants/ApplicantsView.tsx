@@ -522,7 +522,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
               className="block w-full text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--forest)]"
               aria-label={`جزئیات پروندهٔ ${app.fullName}`} onClick={() => setSelectedId(app.id)}>
               <span className="flex items-center gap-3">
-                <span className="shrink-0 [&>span]:h-12 [&>span]:w-12 [&_.animated-icon]:h-7 [&_.animated-icon]:w-7"><ProfileAvatar large /></span>
+                <span className="shrink-0 [&>span]:h-12 [&>span]:w-12"><ProfileAvatar large /></span>
                 <span className="min-w-0 flex-1">
                   <strong className="block break-words text-sm">{app.fullName}</strong>
                   <span className="block text-xs text-[var(--muted)]"><bdi dir="ltr">{app.phoneNumber}</bdi></span>

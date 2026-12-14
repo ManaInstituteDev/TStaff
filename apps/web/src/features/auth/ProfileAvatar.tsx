@@ -33,7 +33,7 @@ export function ProfileAvatar({
       ) : initials ? (
         <strong className={large ? "text-2xl" : "text-xs"}>{initials}</strong>
       ) : (
-        <UserRound className={large ? "h-10 w-10" : "h-4 w-4"} />
+        <UserRound className="h-[62%] w-[62%]" />
       )}
     </span>
   );
