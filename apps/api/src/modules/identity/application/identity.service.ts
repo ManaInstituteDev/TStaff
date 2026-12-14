@@ -9,6 +9,7 @@ import {
   encryptInitialPassword,
   decryptInitialPassword,
 } from "../infrastructure/credential-cipher.js";
+import { isScryptPasswordHash } from "../infrastructure/crypto-password-hasher.js";
 import {
   Injectable,
   Inject,
@@ -205,7 +206,17 @@ export class IdentityService {
       throw new InvalidCredentialsError();
     }
 
-    const account = await this.ensureUserCode(user);
+    let currentUser = user;
+    if (isScryptPasswordHash(user.passwordHash) || !user.initialPasswordEncrypted) {
+      const updatedPassword = await this.passwordHasher.hash(dto.password);
+      currentUser = user.syncReadablePassword(
+        updatedPassword,
+        encryptInitialPassword(dto.password),
+      );
+      await this.userRepo.save(currentUser);
+    }
+
+    const account = await this.ensureUserCode(currentUser);
     const token = randomBytes(32).toString("base64url");
     if (this.userRepo.createSession) {
       await this.userRepo.createSession({
@@ -250,7 +261,10 @@ export class IdentityService {
       }
     }
     const newPasswordHash = await this.passwordHasher.hash(dto.newPassword);
-    const updated = user.changePassword(newPasswordHash);
+    const updated = user.changePassword(
+      newPasswordHash,
+      encryptInitialPassword(dto.newPassword),
+    );
     await this.userRepo.save(updated);
     await this.auditService?.recordEvent({
       aggregateType: "User",
@@ -302,13 +316,18 @@ export class IdentityService {
       actorId,
       payload: {},
     });
+    const resolvedPassword =
+      decryptInitialPassword(user.initialPasswordEncrypted) ??
+      (user.passwordHash && !isScryptPasswordHash(user.passwordHash)
+        ? user.passwordHash
+        : null);
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
       phoneNumber: user.phoneNumber,
       userCode: json.userCode ?? null,
       role: (json.role ?? json.stage) as UserCredentialsDto["role"],
-      initialPassword: decryptInitialPassword(user.initialPasswordEncrypted),
+      initialPassword: resolvedPassword,
       mustChangePassword: user.mustChangePassword,
     };
   }

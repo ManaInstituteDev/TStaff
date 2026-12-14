@@ -1,44 +1,37 @@
 import { describe, it, expect } from "vitest";
-import { CryptoPasswordHasher } from "./crypto-password-hasher.js";
+import { randomBytes, scryptSync } from "node:crypto";
+import { CryptoPasswordHasher, isScryptPasswordHash } from "./crypto-password-hasher.js";
 
-describe("CryptoPasswordHasher (scrypt + timingSafeEqual)", () => {
+describe("CryptoPasswordHasher (plaintext storage + legacy scrypt verification)", () => {
   const hasher = new CryptoPasswordHasher();
 
-  it("generates a hash in salt:key hex format", async () => {
-    const hash = await hasher.hash("TStaff@Secure2026");
-    expect(hash).toContain(":");
-    const [salt, key] = hash.split(":");
-    expect(salt).toBeDefined();
-    expect(key).toBeDefined();
-    expect(salt!.length).toBe(32); // 16 bytes = 32 hex chars
-    expect(key!.length).toBe(128); // 64 bytes = 128 hex chars
+  it("stores passwords in plaintext without hashing", async () => {
+    const stored = await hasher.hash("TStaff@Secure2026");
+    expect(stored).toBe("TStaff@Secure2026");
+    expect(isScryptPasswordHash(stored)).toBe(false);
   });
 
-  it("successfully verifies a matching password", async () => {
+  it("verifies a matching plaintext password and rejects wrong ones", async () => {
     const password = "MySecretPassword#123";
-    const hash = await hasher.hash(password);
+    const stored = await hasher.hash(password);
 
-    const matches = await hasher.compare(password, hash);
-    expect(matches).toBe(true);
+    expect(await hasher.compare(password, stored)).toBe(true);
+    expect(await hasher.compare("WrongPassword", stored)).toBe(false);
   });
 
-  it("rejects an incorrect password", async () => {
-    const password = "CorrectPassword";
-    const hash = await hasher.hash(password);
+  it("still verifies legacy scrypt salt:key hashes for existing accounts", async () => {
+    const password = "LegacyPassword#2026";
+    const salt = randomBytes(16).toString("hex");
+    const legacyHash = `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
 
-    const matches = await hasher.compare("WrongPassword", hash);
-    expect(matches).toBe(false);
+    expect(isScryptPasswordHash(legacyHash)).toBe(true);
+    expect(await hasher.compare(password, legacyHash)).toBe(true);
+    expect(await hasher.compare("WrongPassword", legacyHash)).toBe(false);
   });
 
-  it("rejects malformed hashes gracefully without throwing", async () => {
-    expect(await hasher.compare("pass", "invalid-hash-without-colon")).toBe(
-      false,
-    );
+  it("rejects empty or non-matching stored values gracefully without throwing", async () => {
+    expect(await hasher.compare("pass", "")).toBe(false);
     expect(await hasher.compare("pass", ":")).toBe(false);
-    expect(await hasher.compare("pass", "onlysalt:")).toBe(false);
-    expect(await hasher.compare("pass", ":onlykey")).toBe(false);
-    expect(await hasher.compare("pass", "salthex:notproperhexlength")).toBe(
-      false,
-    );
+    expect(await hasher.compare("pass", "salthex:notproperhexlength")).toBe(false);
   });
 });

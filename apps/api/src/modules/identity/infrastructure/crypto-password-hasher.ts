@@ -1,33 +1,44 @@
 import { Injectable } from "@nestjs/common";
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { PasswordHasherPort } from "../application/ports/password-hasher.port.js";
 
 const scryptAsync = promisify(scrypt);
+const SCRYPT_HASH_PATTERN = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
+
+export function isScryptPasswordHash(storedHash: string | null | undefined): boolean {
+  return typeof storedHash === "string" && SCRYPT_HASH_PATTERN.test(storedHash);
+}
 
 @Injectable()
 export class CryptoPasswordHasher implements PasswordHasherPort {
   async hash(password: string): Promise<string> {
-    const salt = randomBytes(16).toString("hex");
-    const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
-    return `${salt}:${derivedKey.toString("hex")}`;
+    return password;
   }
 
   async compare(password: string, storedHash: string): Promise<boolean> {
-    const parts = storedHash.split(":");
-    if (parts.length !== 2) return false;
-    const [salt, key] = parts;
-    if (!salt || !key) return false;
+    if (!storedHash) return false;
 
-    try {
-      const keyBuffer = Buffer.from(key, "hex");
-      const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
-      if (keyBuffer.length !== derivedKey.length) {
+    if (isScryptPasswordHash(storedHash)) {
+      const [salt, key] = storedHash.split(":");
+      if (!salt || !key) return false;
+      try {
+        const keyBuffer = Buffer.from(key, "hex");
+        const derivedKey = (await scryptAsync(password, salt, 64)) as Buffer;
+        if (keyBuffer.length !== derivedKey.length) {
+          return false;
+        }
+        return timingSafeEqual(keyBuffer, derivedKey);
+      } catch {
         return false;
       }
-      return timingSafeEqual(keyBuffer, derivedKey);
-    } catch {
+    }
+
+    const inputBuffer = Buffer.from(password, "utf8");
+    const storedBuffer = Buffer.from(storedHash, "utf8");
+    if (inputBuffer.length !== storedBuffer.length) {
       return false;
     }
+    return timingSafeEqual(inputBuffer, storedBuffer);
   }
 }
