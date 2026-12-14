@@ -322,10 +322,10 @@ export const DirectChatView: React.FC<DirectChatViewProps> = ({ onNotify }) => {
                     aria-label="بازگشت به فهرست گفت‌وگوها"
                     className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-[#087674] hover:bg-[#087674]/10 lg:hidden"
                   >
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-5 w-5" />
                   </button>
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#087674]/15 text-[#087674]">
-                    <User className="h-4 w-4" />
+                    <User className="h-5 w-5" />
                   </div>
                   <div>
                     <h2 className="break-words text-sm font-bold text-[#162F48]">

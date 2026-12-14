@@ -46,7 +46,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {loading ? (
-        <Loader size={16} />
+        <Loader size={18} />
       ) : icon ? (
         <span className="inline-flex shrink-0">{icon}</span>
       ) : null}

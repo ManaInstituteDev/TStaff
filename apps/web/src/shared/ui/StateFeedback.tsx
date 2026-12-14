@@ -25,7 +25,7 @@ export const EmptyState: React.FC<{
 }> = ({ title, description, action, icon }) => (
   <Card className="p-8 text-center">
     <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E1EEF7] text-[#087674]">
-      {icon ?? <Inbox className="h-6 w-6" />}
+      {icon ?? <Inbox className="h-7 w-7" />}
     </div>
     <h3 className="text-sm font-bold text-[#162F48]">{title}</h3>
     {description && (
@@ -60,7 +60,7 @@ export const ErrorState: React.FC<{
           <Button
             size="sm"
             variant="secondary"
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
+            icon={<RefreshCw className="h-4 w-4" />}
             onClick={onRetry}
           >
             تلاش مجدد

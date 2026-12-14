@@ -33,7 +33,7 @@ export const Input: React.FC<InputProps> = ({
       )}
       <div className="relative flex items-center">
         {icon && (
-          <span className="pointer-events-none absolute right-3.5 flex items-center justify-center text-[#50677A]">
+          <span className="pointer-events-none absolute right-3.5 flex items-center justify-center text-[#50677A] [&_.animated-icon]:min-h-5 [&_.animated-icon]:min-w-5">
             {icon}
           </span>
         )}
@@ -51,7 +51,7 @@ export const Input: React.FC<InputProps> = ({
       </div>
       {error ? (
         <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#B43A31]">
-          <AlertCircle size={14} />
+          <AlertCircle size={16} />
           {error}
         </span>
       ) : hint ? (

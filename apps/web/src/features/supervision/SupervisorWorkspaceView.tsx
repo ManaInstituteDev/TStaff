@@ -74,7 +74,7 @@ export function WorkspaceUserCards({ users, mobileOnly = true, directory = users
             className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           >
             <div className="flex items-center gap-3">
-              <span className="[&>span]:h-12 [&>span]:w-12 [&_svg]:h-6 [&_svg]:w-6">
+              <span className="[&>span]:h-12 [&>span]:w-12 [&_.animated-icon]:h-7 [&_.animated-icon]:w-7">
                 <ProfileAvatar src={user.avatarUrl ?? null} large />
               </span>
               <div className="min-w-0 flex-1">
