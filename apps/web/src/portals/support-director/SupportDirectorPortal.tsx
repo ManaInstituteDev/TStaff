@@ -13,7 +13,8 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { DirectoryUserDto } from "@tstaff/contracts";
+import { IRAN_PROVINCES, type DirectoryUserDto } from "@tstaff/contracts";
+import { SegmentedSwitch } from "../../shared/ui/SegmentedSwitch.js";
 import { getRoleLabel } from "../../app/navigation.js";
 import { usePortalSection } from "../../app/usePortalSection.js";
 import { apiClient } from "../../shared/api-client.js";
@@ -164,6 +165,10 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
   );
   const { ticketId, userId } = useParams();
   const [query] = useSearchParams();
+  const [userSearch, setUserSearch] = useState(query.get("q") ?? "");
+  const [userDirectory, setUserDirectory] = useState<"list" | "province">("list");
+  const [userProvince, setUserProvince] = useState("");
+  const [userGroup, setUserGroup] = useState<"all" | "active" | "suspended">("all");
   const navigate = useNavigate();
 
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
@@ -574,12 +579,17 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
       );
     });
 
-  const filteredUsers = users.filter(
-    (u) =>
-      !searchTerm ||
-      `${u.fullName} ${u.phoneNumber} ${getRoleLabel(u.role)}`
+  const userSearchTerm = userSearch.trim().toLowerCase();
+  const visibleProvinces = IRAN_PROVINCES.filter(({ id }) =>
+    users.some(({ provinceId }) => provinceId === id),
+  );
+  const filteredUsers = users.filter((user) =>
+    (userDirectory === "list" || !userProvince || user.provinceId === userProvince) &&
+    (userGroup === "all" || user.isActive === (userGroup === "active")) &&
+    (!userSearchTerm ||
+      `${user.fullName} ${user.phoneNumber} ${getRoleLabel(user.role)}`
         .toLowerCase()
-        .includes(searchTerm),
+        .includes(userSearchTerm)),
   );
 
   return (
@@ -670,15 +680,32 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
         />
       )}
 
-      <Card variant="default" padding="sm">
+      <Card variant="default" padding="sm" className="space-y-3">
+        {activeTab === "users" && (
+          <section aria-label="نمایش و دسته‌بندی کاربران" className="space-y-3">
+            <SegmentedSwitch label="نمای کاربران" value={userDirectory}
+              options={[{ id: "list", label: "فهرست کاربران" }, { id: "province", label: "به تفکیک استان" }]}
+              onChange={setUserDirectory} />
+            {userDirectory === "province" && (
+              <select aria-label="استان" value={userProvince} onChange={(event) => setUserProvince(event.target.value)}
+                className="motion-pop min-h-11 rounded-xl border border-[var(--line)] bg-white px-3 text-sm">
+                <option value="">همهٔ استان‌ها</option>
+                {visibleProvinces.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            )}
+            <SegmentedSwitch label="گروه کاربران" value={userGroup}
+              options={[{ id: "all", label: "همهٔ حساب‌ها" }, { id: "active", label: "فعال" }, { id: "suspended", label: "تعلیق‌شده" }]}
+              onChange={setUserGroup} />
+          </section>
+        )}
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-44 flex-1">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#536E84]" />
             <input
               type="search"
               aria-label="جست‌وجو"
-              value={query.get("q") ?? ""}
-              onChange={(e) => setListFilter("q", e.target.value)}
+              value={activeTab === "users" ? userSearch : query.get("q") ?? ""}
+              onChange={(event) => activeTab === "users" ? setUserSearch(event.target.value) : setListFilter("q", event.target.value)}
               placeholder={
                 activeTab === "tickets"
                   ? "جست‌وجوی موضوع یا نام فرستنده..."

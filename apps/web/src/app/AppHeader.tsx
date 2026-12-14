@@ -52,12 +52,20 @@ export function AppHeader() {
       const available = nav.getBoundingClientRect().width;
       let used = 0;
       let count = 0;
+      let activeLink: Element | undefined;
       for (const link of links) {
         used += link.getBoundingClientRect().width + (count ? gap : 0);
         if (used > available) break;
+        if (link.getAttribute("aria-current") === "page" && !activeLink) activeLink = link;
         count += 1;
       }
       setVisibleCount(count);
+      nav.dataset.active = String(Boolean(activeLink));
+      if (activeLink) {
+        const bounds = activeLink.getBoundingClientRect();
+        nav.style.setProperty("--navbar-active-left", `${bounds.left - nav.getBoundingClientRect().left}px`);
+        nav.style.setProperty("--navbar-active-width", `${bounds.width}px`);
+      }
     };
 
     const observer = new ResizeObserver(measure);
@@ -65,7 +73,7 @@ export function AppHeader() {
     links.forEach((link) => observer.observe(link));
     measure();
     return () => observer.disconnect();
-  }, [mobile, role]);
+  }, [mobile, role, pathname]);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 899px)");

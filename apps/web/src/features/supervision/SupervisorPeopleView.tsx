@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DirectoryParamsContext } from "../../shared/useDirectoryParams.js";
-import "./people-directory.css";
+import { SegmentedSwitch } from "../../shared/ui/SegmentedSwitch.js";
 import { provinceNameFromId } from "@tstaff/contracts";
 import { MapPin, Users } from "../../shared/icons/index.js";
 import { ApplicantsView } from "../applicants/ApplicantsView.js";
@@ -18,9 +18,6 @@ type Notice = (
   title: string,
   message?: string,
 ) => void;
-const directoryButtonClass =
-  "flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-2 text-center focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:px-4";
-
 const tabs = [
   { id: "admissions", label: "پذیرش علمی" },
   { id: "apprentices", label: "کارآموز" },
@@ -116,33 +113,19 @@ export function SupervisorPeopleView({
         aria-label="نمایش و دسته‌بندی کاربران"
         className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4"
       >
-        <div className="rounded-xl bg-[var(--surface-muted)] p-1 text-sm font-semibold">
-          <div
-            className="people-directory-switch"
-            role="group"
-            aria-label="نمای کاربران"
-            data-province={byProvince}
-          >
-            <button
-              type="button"
-              aria-pressed={!byProvince}
-              className={directoryButtonClass}
-              onClick={() => changeDirectory(false)}
-            >
-              <Users size={20} />
-              فهرست کاربران
-            </button>
-            <button
-              type="button"
-              aria-pressed={byProvince}
-              className={directoryButtonClass}
-              onClick={() => changeDirectory(true)}
-            >
-              <MapPin size={20} />
-              به تفکیک استان
-            </button>
-          </div>
-        </div>
+        <SegmentedSwitch
+          label="نمای کاربران"
+          value={byProvince ? "province" : "list"}
+          options={[
+            { id: "list", label: "فهرست کاربران", icon: <Users size={20} /> },
+            {
+              id: "province",
+              label: "به تفکیک استان",
+              icon: <MapPin size={20} />,
+            },
+          ]}
+          onChange={(mode) => changeDirectory(mode === "province")}
+        />
         {byProvince && (
           <div className="motion-pop">
             <ProvincePeopleMap
@@ -161,19 +144,14 @@ export function SupervisorPeopleView({
         {(!byProvince || provinceId) && (
           <nav
             aria-label="گروه کاربران"
-            className="motion-pop flex flex-wrap gap-2 border-t border-[var(--line)] pt-3"
+            className="motion-pop border-t border-[var(--line)] pt-3"
           >
-            {visibleTabs.map(({ id, label }) => (
-              <button
-                type="button"
-                key={id}
-                onClick={() => changeTab(id)}
-                aria-pressed={tab === id}
-                className="inline-flex min-h-11 max-w-full items-center rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] aria-pressed:border-[var(--forest)] aria-pressed:bg-[var(--surface-muted)] aria-pressed:text-[var(--forest-deep)] sm:min-h-9"
-              >
-                {label}
-              </button>
-            ))}
+            <SegmentedSwitch
+              label="دسته‌بندی"
+              value={tab}
+              options={visibleTabs}
+              onChange={changeTab}
+            />
           </nav>
         )}
       </section>

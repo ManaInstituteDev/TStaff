@@ -1,0 +1,52 @@
+.segmented-switch {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  transition: grid-template-columns var(--motion-switch) var(--motion-ease);
+}
+
+.segmented-switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-start: var(--segment-start);
+  inline-size: var(--segment-width);
+  border-radius: 0.625rem;
+  background: var(--forest);
+  box-shadow: 0 0.2rem 0.45rem #17383d29;
+  transition:
+    inset-inline-start var(--motion-switch) var(--motion-ease),
+    inline-size var(--motion-switch) var(--motion-ease);
+}
+
+.segmented-switch > button {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.25rem;
+  border-radius: 0.625rem;
+  color: var(--ink);
+  text-align: center;
+  transition:
+    color var(--motion-control) var(--motion-ease),
+    transform var(--motion-control) var(--motion-ease);
+}
+
+.segmented-switch > button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+.segmented-switch > button[aria-pressed="true"] {
+  color: white;
+}
+.segmented-switch > button:active {
+  transform: scale(0.98);
+}

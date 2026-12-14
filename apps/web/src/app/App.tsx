@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   createBrowserRouter,
   Link,
@@ -138,6 +138,22 @@ function AppContent() {
   } = useAuth();
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const motion = getComputedStyle(main);
+    const animation = main.animate(
+      [{ opacity: 0.65 }, { opacity: 1 }],
+      {
+        duration: Number.parseFloat(motion.getPropertyValue("--motion-panel")),
+        easing: motion.getPropertyValue("--motion-ease").trim(),
+      },
+    );
+    return () => animation.cancel();
+  }, [location.pathname]);
   const addToast = useCallback<Notify>(
     (type, title, message) =>
       setToasts((previous) => [
@@ -239,32 +255,31 @@ function AppContent() {
       className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}`}
     >
       <AppHeader />
-      <main id="main-content" className="app-main flex-1">
+      <main ref={mainRef} id="main-content" className="app-main flex-1">
         {currentUser &&
           !["PROVINCIAL_DIRECTOR", "SCIENTIFIC_SUPERVISOR"].includes(
             currentUser.role,
           ) && <WorkspaceBar role={currentUser.role} />}
-        <Outlet />
+        {currentUser &&
+        location.pathname.replace(/\/$/, "") === "/supervision/dashboard" &&
+        ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role) ? (
+          <ScientificDashboardProvider
+            key={currentUser.id}
+            supervisorId={currentUser.id}
+            onError={notifyDashboardError}
+          >
+            <Outlet />
+          </ScientificDashboardProvider>
+        ) : (
+          <Outlet />
+        )}
       </main>
       {currentUser && <SupportRequest key={currentUser.id} onNotify={addToast} />}
       {notices}
     </div>
   );
   return (
-    <NoticeContext.Provider value={addToast}>
-      {currentUser && location.pathname.replace(/\/$/, "") === "/supervision/dashboard" &&
-      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"].includes(currentUser.role) ? (
-        <ScientificDashboardProvider
-          key={currentUser.id}
-          supervisorId={currentUser.id}
-          onError={notifyDashboardError}
-        >
-          {shell}
-        </ScientificDashboardProvider>
-      ) : (
-        shell
-      )}
-    </NoticeContext.Provider>
+    <NoticeContext.Provider value={addToast}>{shell}</NoticeContext.Provider>
   );
 }
 
