@@ -1,0 +1,40 @@
+name: Mirror main to seyedan0
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-seyedan0-main
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'ManaInstituteDev/TStaff' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push main to seyedan0/TStaff
+        env:
+          SSH_KEY: ${{ secrets.SEYEDAN0_MIRROR_SSH_KEY }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "::error::Missing SEYEDAN0_MIRROR_SSH_KEY secret in repository settings."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            git push git@github.com:seyedan0/TStaff.git HEAD:refs/heads/main
