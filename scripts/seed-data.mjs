@@ -1,13 +1,8 @@
-import { randomBytes, scrypt } from "node:crypto";
-import { promisify } from "node:util";
 import { PrismaService } from "../packages/database/dist/index.js";
 
-const scryptAsync = promisify(scrypt);
-
+// Passwords are intentionally stored readable for now (no hashing).
 async function hashPassword(password) {
-  const salt = randomBytes(16).toString("hex");
-  const derivedKey = await scryptAsync(password, salt, 64);
-  return `${salt}:${derivedKey.toString("hex")}`;
+  return password;
 }
 
 async function main() {

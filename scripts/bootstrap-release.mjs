@@ -1,5 +1,3 @@
-import { randomBytes, scrypt } from "node:crypto";
-import { promisify } from "node:util";
 import { PrismaClient } from "../packages/database/dist/index.js";
 
 const roles = [
@@ -23,8 +21,6 @@ async function bootstrap() {
     return;
   }
 
-  const salt = randomBytes(16).toString("hex");
-  const key = await promisify(scrypt)(INITIAL_ADMIN_PASSWORD, salt, 64);
   const prisma = new PrismaClient();
   try {
     const outcome = await prisma.$transaction(async (tx) => {
@@ -46,7 +42,7 @@ async function bootstrap() {
       await tx.user.create({
         data: {
           phoneNumber: INITIAL_ADMIN_PHONE,
-          passwordHash: `${salt}:${key.toString("hex")}`,
+          passwordHash: INITIAL_ADMIN_PASSWORD,
           stage: "INTERN",
           profile: { create: { firstName: "مدیر", lastName: "سامانه" } },
           userRoles: { create: { roleId: role.id } },
