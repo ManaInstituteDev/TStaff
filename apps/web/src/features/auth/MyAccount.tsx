@@ -12,6 +12,7 @@ import {
 import { getRoleLabel } from "../../app/navigation.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
+import { JalaliDateInput } from "../../shared/ui/JalaliDateInput.js";
 import { useAuth } from "./AuthContext.js";
 import { ProfileAvatarEditor } from "./ProfileAvatar.js";
 import { PasswordChangeForm } from "./ChangePasswordBanner.js";
@@ -184,8 +185,8 @@ export function MyAccount() {
                 })()}
               </select>
             </label>
-            <label>تاریخ تولد<input type="date" className={control} value={profile.birthDate}
-              max={new Date().toISOString().slice(0, 10)} onChange={(event) => change("birthDate", event.target.value)} /></label>
+            <JalaliDateInput label="تاریخ تولد" className={control} value={profile.birthDate}
+              onChange={(isoDate) => change("birthDate", isoDate)} />
             <label>وضعیت تأهل<select className={control} value={profile.maritalStatus}
               onChange={(event) => change("maritalStatus", event.target.value as AccountProfile["maritalStatus"])}>
               <option value="">انتخاب نشده</option><option value="SINGLE">مجرد</option><option value="MARRIED">متأهل</option><option value="OTHER">سایر</option>

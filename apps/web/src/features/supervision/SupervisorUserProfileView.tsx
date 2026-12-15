@@ -1,4 +1,5 @@
 import { RecordedAt } from "../../shared/ui/RecordedAt.js";
+import { formatJalaliDate } from "../../shared/jalali.js";
 import {
   auditActionLabelFa,
   auditEntityLabelFa,
@@ -431,7 +432,7 @@ export const SupervisorUserProfileView: React.FC<{
                     ["نام", profile.accountDetails?.firstName],
                     ["نام خانوادگی", profile.accountDetails?.lastName],
                     ["کد ملی خوداظهاری", profile.accountDetails?.reportedNationalId],
-                    ["تاریخ تولد", profile.accountDetails?.birthDate],
+                    ["تاریخ تولد", formatJalaliDate(profile.accountDetails?.birthDate)],
                     ["محل تولد", profile.accountDetails?.birthPlace],
                     [
                       "جنسیت",
