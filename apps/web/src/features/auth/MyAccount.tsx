@@ -5,6 +5,7 @@ import {
   IRAN_PROVINCES,
   PROVINCE_CITIES,
   citiesForProvince,
+  getMissingAccountProfileFields,
   isAccountProfileComplete,
   type AccountProfile,
   type AccountProfileDetails,
@@ -96,15 +97,20 @@ export function MyAccount() {
     const { nationalId: _nationalId, ...details } = profile;
     const parsed = AccountProfileDetailsSchema.safeParse(details);
     if (!parsed.success) {
-      setError("مقادیر فرم را بررسی کنید. نام و نام خانوادگی الزامی است.");
+      setError(parsed.error.issues[0]?.message || "مقادیر فرم را بررسی کنید.");
       return;
     }
     setBusy(true);
     try {
       const updated = await apiClient.patch<AccountProfile>("/auth/profile", parsed.data);
-      setProfile(updated);
+      const normalized = {
+        ...updated,
+        reportedNationalId: updated.reportedNationalId || updated.nationalId || "",
+      };
+      setProfile(normalized);
       setUser({ ...currentUser, fullName: `${updated.firstName} ${updated.lastName}` });
       setSaved(true);
+      window.dispatchEvent(new CustomEvent("tstaff:profile-updated", { detail: normalized }));
     } catch {
       setError("ذخیرهٔ اطلاعات انجام نشد. دوباره تلاش کنید.");
     } finally {
@@ -135,7 +141,12 @@ export function MyAccount() {
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!profile && !error && <p role="status">در حال دریافت اطلاعات…</p>}
-      {profile && role === "APPRENTICE" && !isAccountProfileComplete(profile) && <p className="text-sm">برای درخواست ارتقا به کارورز، اطلاعات حساب را تکمیل و ذخیره کنید.</p>}
+      {profile && role === "APPRENTICE" && !isAccountProfileComplete(profile) && (
+        <p className="rounded-xl border border-[#D49B2A]/35 bg-[#FFF8E8] px-3.5 py-2.5 text-xs leading-6 text-[#7A4B07]">
+          برای درخواست ارتقا به کارورز، این موارد را هم تکمیل و ذخیره کنید:{" "}
+          <strong>{getMissingAccountProfileFields(profile).join("، ")}</strong>
+        </p>
+      )}
       {profile && (
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <fieldset disabled={busy} className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">

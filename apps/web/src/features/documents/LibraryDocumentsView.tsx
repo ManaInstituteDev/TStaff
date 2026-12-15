@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye } from "lucide-react";
 import { BookOpen, Download, FileText } from "../../shared/icons/index.js";
 import { useParams } from "react-router-dom";
-import { isAccountProfileComplete, type AccountProfile, type PublishedLibraryDocumentDto, type StudyEvaluationStatus } from "@tstaff/contracts";
+import { getMissingAccountProfileFields, isAccountProfileComplete, type AccountProfile, type PublishedLibraryDocumentDto, type StudyEvaluationStatus } from "@tstaff/contracts";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -33,6 +33,8 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const [selectedDoc, setSelectedDoc] = useState<PublishedLibraryDocumentDto | null>(null);
   const [evaluation, setEvaluation] = useState<StudyEvaluationStatus | null>(null);
   const [profileComplete, setProfileComplete] = useState(false);
+  const [missingProfileFields, setMissingProfileFields] = useState<string[]>([]);
+  const [checkingProfile, setCheckingProfile] = useState(false);
   const [studyDialog, setStudyDialog] = useState(false);
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -75,6 +77,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
 
   const loadEvaluation = useCallback(async (background = false) => {
     if (!isApprentice) return;
+    if (!background) setCheckingProfile(true);
     try {
       const [status, profile] = await Promise.all([
         apiClient.get<StudyEvaluationStatus | null>("/users/study-evaluations/my-status"),
@@ -82,10 +85,28 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
       ]);
       setEvaluation(status);
       setProfileComplete(isAccountProfileComplete(profile));
+      setMissingProfileFields(getMissingAccountProfileFields(profile));
     } catch {
       if (!background) setEvaluation(null);
+    } finally {
+      if (!background) setCheckingProfile(false);
     }
   }, [isApprentice]);
+
+  useEffect(() => {
+    if (!isApprentice) return;
+    const onProfileUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<AccountProfile | undefined>).detail;
+      if (updated) {
+        setProfileComplete(isAccountProfileComplete(updated));
+        setMissingProfileFields(getMissingAccountProfileFields(updated));
+      } else {
+        void loadEvaluation(true);
+      }
+    };
+    window.addEventListener("tstaff:profile-updated", onProfileUpdated);
+    return () => window.removeEventListener("tstaff:profile-updated", onProfileUpdated);
+  }, [isApprentice, loadEvaluation]);
 
   useAutoRefresh(() => Promise.all([loadData(true), loadEvaluation(true)]),
     !documentId && !isLoading && !isSubmitting && !studyDialog);
@@ -255,7 +276,16 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
                 {approved ? "ارزیابی تأیید شد" : pending ? "در انتظار ارزیابی" : evaluation?.status === "REVISION_REQUIRED" ? "نیازمند بازبینی" : progress.canRequestEvaluation ? "آمادهٔ درخواست ارزیابی" : "در حال مطالعه"}
               </Badge>
               {progress.canRequestEvaluation && !pending && !approved && (
-                <Button type="button" size="sm" onClick={() => setStudyDialog(true)}>آزمون</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setStudyDialog(true);
+                    void loadEvaluation();
+                  }}
+                >
+                  آزمون
+                </Button>
               )}
             </div>
           </div>
@@ -306,15 +336,28 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
         </Card>
       )}
       <Modal isOpen={studyDialog} onClose={() => { if (!isSubmitting) setStudyDialog(false); }} title="درخواست بررسی" maxWidth="sm">
-        {profileComplete ? <div className="space-y-4">
-<label className="block text-sm">
+        {checkingProfile && !profileComplete ? (
+          <LoadingState message="در حال بررسی تکمیل اطلاعات حساب..." />
+        ) : profileComplete ? (
+          <div className="space-y-4">
+            <label className="block text-sm">
               یادداشت برای مدیر علمی (اختیاری)
               <textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} rows={3} className="mt-2 w-full rounded-xl border p-3" />
             </label>
-          <Button variant="primary" loading={isSubmitting} onClick={() => void submitEvaluation()}>
-            ارسال درخواست
-          </Button>
-        </div> : <p className="text-sm">برای ارسال درخواست ارزیابی، ابتدا اطلاعاتت را در «حساب من» تکمیل کن.</p>}
+            <Button variant="primary" loading={isSubmitting} onClick={() => void submitEvaluation()}>
+              ارسال درخواست
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2 text-sm leading-6 text-[#162F48]">
+            <p>برای ارسال درخواست ارزیابی، ابتدا اطلاعاتت را در «حساب من» تکمیل و ذخیره کن.</p>
+            {missingProfileFields.length > 0 && (
+              <p className="rounded-xl border border-[#D49B2A]/35 bg-[#FFF8E8] px-3 py-2 text-xs text-[#7A4B07]">
+                موارد باقی‌مانده: <strong>{missingProfileFields.join("، ")}</strong>
+              </p>
+            )}
+          </div>
+        )}
       </Modal>
       <LibraryFilePreviewModal
         target={previewTarget}

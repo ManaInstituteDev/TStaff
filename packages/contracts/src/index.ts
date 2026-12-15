@@ -1307,27 +1307,57 @@ export type ConversationContactDto = z.infer<
   typeof ConversationContactDtoSchema
 >;
 
+const normalizeDigits = (value: string) =>
+  value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+
 export const AccountProfileDetailsSchema = z.object({
-  reportedNationalId: z.union([z.literal(""), z.string().regex(/^\d{10}$/)]).default(""),
-  firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().min(1).max(100),
+  reportedNationalId: z.preprocess(
+    (val) => (typeof val === "string" ? normalizeDigits(val).trim() : val),
+    z.union([z.literal(""), z.string().regex(/^\d{10}$/, "کد ملی باید ۱۰ رقم باشد")]),
+  ).default(""),
+  firstName: z.string().trim().min(1, "نام الزامی است").max(100),
+  lastName: z.string().trim().min(1, "نام خانوادگی الزامی است").max(100),
   birthDate: z.union([z.literal(""), z.string().date()]),
   maritalStatus: z.enum(["", "SINGLE", "MARRIED", "OTHER"]),
   gender: z.enum(["", "FEMALE", "MALE", "OTHER"]),
   birthPlace: z.string().trim().max(150),
-  city: CitySchema.optional(),
-  landline: z.string().trim().regex(/^[0-9+ ()-]{0,25}$/),
+  city: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    CitySchema.optional(),
+  ),
+  landline: z.preprocess(
+    (val) => (typeof val === "string" ? normalizeDigits(val).trim() : val),
+    z.string().regex(/^[0-9+ ()-]{0,25}$/, "شماره تلفن معتبر نیست"),
+  ),
   address: z.string().trim().max(500),
-  childrenCount: z.number().int().min(0).max(99).nullable(),
+  childrenCount: z.preprocess(
+    (val) => (typeof val === "number" && Number.isNaN(val) ? null : val),
+    z.number().int().min(0).max(99).nullable(),
+  ),
   education: z.string().trim().max(500),
   experience: z.string().trim().max(3000),
   skills: z.string().trim().max(2000),
 }).strict();
 export type AccountProfileDetails = z.infer<typeof AccountProfileDetailsSchema>;
+
+export function getMissingAccountProfileFields(profile: AccountProfile): string[] {
+  const missing: string[] = [];
+  if (!profile.firstName?.trim()) missing.push("نام");
+  if (!profile.lastName?.trim()) missing.push("نام خانوادگی");
+  if (!profile.birthPlace?.trim()) missing.push("محل تولد");
+  if (!profile.birthDate) missing.push("تاریخ تولد");
+  if (!profile.maritalStatus) missing.push("وضعیت تأهل");
+  if (!profile.gender) missing.push("جنسیت");
+  if (!(profile.nationalId?.trim() || profile.reportedNationalId?.trim())) missing.push("کد ملی");
+  if (!profile.address?.trim()) missing.push("آدرس");
+  if (!profile.education?.trim()) missing.push("تحصیلات");
+  return missing;
+}
+
 export function isAccountProfileComplete(profile: AccountProfile): boolean {
-  return Boolean(profile.firstName.trim() && profile.lastName.trim() && profile.birthDate &&
-    profile.maritalStatus && profile.gender && profile.birthPlace && (profile.nationalId || profile.reportedNationalId) &&
-    profile.address && profile.childrenCount !== null && profile.education && profile.skills);
+  return getMissingAccountProfileFields(profile).length === 0;
 }
 export interface AccountProfile extends AccountProfileDetails {
   nationalId: string | null;
