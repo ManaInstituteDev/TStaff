@@ -340,6 +340,68 @@ export const StudyDocumentSnapshotSchema = z.object({
 });
 export type StudyDocumentSnapshot = z.infer<typeof StudyDocumentSnapshotSchema>;
 
+export const StudyExamQuestionSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(3, "متن سوال باید حداقل ۳ کاراکتر باشد").max(1000),
+  type: z.enum(["MULTIPLE_CHOICE", "DESCRIPTIVE"]),
+  options: z.array(z.string().trim().min(1, "متن گزینه نمی‌تواند خالی باشد").max(300)).min(2).max(6).optional(),
+  correctOptionIndex: z.number().int().min(0).max(5).optional(),
+}).superRefine((question, ctx) => {
+  if (question.type === "MULTIPLE_CHOICE") {
+    if (!question.options || question.options.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message: "سوال تستی باید حداقل ۲ گزینه داشته باشد",
+      });
+    } else if (
+      question.correctOptionIndex !== undefined &&
+      question.correctOptionIndex >= question.options.length
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["correctOptionIndex"],
+        message: "گزینه صحیح معتبر نیست",
+      });
+    }
+  }
+});
+export type StudyExamQuestion = z.infer<typeof StudyExamQuestionSchema>;
+
+export const SendStudyExamDtoSchema = z.object({
+  title: z.string().trim().min(3, "عنوان آزمون باید حداقل ۳ کاراکتر باشد").max(200),
+  instructions: z.string().trim().max(2000).optional(),
+  questions: z.array(StudyExamQuestionSchema).min(1, "حداقل یک سوال برای آزمون الزامی است").max(50),
+});
+export type SendStudyExamDto = z.infer<typeof SendStudyExamDtoSchema>;
+
+export const StudyExamPayloadSchema = SendStudyExamDtoSchema.extend({
+  sentAt: z.string().datetime(),
+  sentById: z.string().min(1),
+});
+export type StudyExamPayload = z.infer<typeof StudyExamPayloadSchema>;
+
+export const StudyExamAnswerSchema = z.object({
+  questionId: z.string().min(1),
+  selectedOptionIndex: z.number().int().min(0).max(5).optional(),
+  textAnswer: z.string().trim().max(4000).optional(),
+});
+export type StudyExamAnswer = z.infer<typeof StudyExamAnswerSchema>;
+
+export const SubmitStudyExamDtoSchema = z.object({
+  answers: z.array(StudyExamAnswerSchema).min(1, "ثبت پاسخ سوالات الزامی است"),
+});
+export type SubmitStudyExamDto = z.infer<typeof SubmitStudyExamDtoSchema>;
+
+export const StudyExamSubmissionSchema = z.object({
+  answers: z.array(StudyExamAnswerSchema),
+  autoScore: z.number().finite().min(0).max(100).nullable(),
+  correctCount: z.number().int().min(0),
+  gradedQuestionsCount: z.number().int().min(0),
+  submittedAt: z.string().datetime(),
+});
+export type StudyExamSubmission = z.infer<typeof StudyExamSubmissionSchema>;
+
 export const StudyEvaluationStatusSchema = z.object({
   id: z.string().uuid(),
   userId: z.string().uuid(),
@@ -348,6 +410,8 @@ export const StudyEvaluationStatusSchema = z.object({
   feedback: z.string().nullable().optional(),
   score: z.number().finite().nonnegative().nullable().optional(),
   completedDocuments: z.array(StudyDocumentSnapshotSchema),
+  examPayload: StudyExamPayloadSchema.nullable().optional(),
+  examSubmission: StudyExamSubmissionSchema.nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

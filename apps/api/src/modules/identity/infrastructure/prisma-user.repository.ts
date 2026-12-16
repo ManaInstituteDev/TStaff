@@ -8,8 +8,12 @@ import {
   type AccountProfileDetails,
   type AccountProfile,
   StudyDocumentSnapshotSchema,
+  StudyExamPayloadSchema,
+  StudyExamSubmissionSchema,
   type DirectoryUserDto,
   type StudyDocumentSnapshot,
+  type StudyExamPayload,
+  type StudyExamSubmission,
 } from "@tstaff/contracts";
 import { User, UserStageType } from "../domain/user.entity.js";
 import type {
@@ -42,6 +46,8 @@ function mapStudyEvaluation(
   const parsedDocuments = StudyDocumentSnapshotSchema.array().safeParse(
     raw.completedDocuments,
   );
+  const parsedExamPayload = StudyExamPayloadSchema.safeParse(raw.examPayload);
+  const parsedExamSubmission = StudyExamSubmissionSchema.safeParse(raw.examSubmission);
   return {
     id: raw.id,
     userId: raw.userId,
@@ -55,6 +61,8 @@ function mapStudyEvaluation(
     feedback: raw.feedback,
     score: raw.score,
     completedDocuments: parsedDocuments.success ? parsedDocuments.data : [],
+    examPayload: parsedExamPayload.success ? parsedExamPayload.data : null,
+    examSubmission: parsedExamSubmission.success ? parsedExamSubmission.data : null,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -544,6 +552,60 @@ export class PrismaUserRepository implements UserRepositoryPort {
     });
     if (!raw) return null;
 
+    return mapStudyEvaluation(raw);
+  }
+
+  async getStudyEvaluationById(
+    id: string,
+  ): Promise<StudyEvaluationRecord | null> {
+    const raw = await this.prisma.apprenticeEvaluation.findUnique({
+      where: { id },
+      include: {
+        user: {
+          include: { profile: true },
+        },
+      },
+    });
+    if (!raw) return null;
+    return mapStudyEvaluation(raw);
+  }
+
+  async assignStudyExam(
+    id: string,
+    supervisorId: string,
+    examPayload: StudyExamPayload,
+  ): Promise<StudyEvaluationRecord> {
+    const raw = await this.prisma.apprenticeEvaluation.update({
+      where: { id },
+      data: {
+        supervisorId,
+        examPayload: examPayload as unknown as Prisma.InputJsonValue,
+        examSubmission: null as unknown as Prisma.InputJsonValue,
+      },
+      include: {
+        user: {
+          include: { profile: true },
+        },
+      },
+    });
+    return mapStudyEvaluation(raw);
+  }
+
+  async submitStudyExam(
+    id: string,
+    examSubmission: StudyExamSubmission,
+  ): Promise<StudyEvaluationRecord> {
+    const raw = await this.prisma.apprenticeEvaluation.update({
+      where: { id },
+      data: {
+        examSubmission: examSubmission as unknown as Prisma.InputJsonValue,
+      },
+      include: {
+        user: {
+          include: { profile: true },
+        },
+      },
+    });
     return mapStudyEvaluation(raw);
   }
 

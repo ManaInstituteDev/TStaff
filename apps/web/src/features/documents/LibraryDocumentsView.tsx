@@ -16,6 +16,7 @@ import { getStudyProgress } from "./study-progress.js";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import { LibraryFilePreviewModal, type LibraryPreviewTarget } from "./LibraryFilePreviewModal.js";
+import { TakeStudyExamModal } from "./TakeStudyExamModal.js";
 
 interface LibraryDocumentsViewProps {
   isApprentice: boolean;
@@ -36,6 +37,7 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
   const [missingProfileFields, setMissingProfileFields] = useState<string[]>([]);
   const [checkingProfile, setCheckingProfile] = useState(false);
   const [studyDialog, setStudyDialog] = useState(false);
+  const [examDialog, setExamDialog] = useState(false);
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -229,7 +231,19 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             </div>
           </div>
         </Card>
-        <LibraryFilePreviewModal
+        {evaluation?.examPayload && (
+        <TakeStudyExamModal
+          open={examDialog}
+          evaluationId={evaluation.id}
+          exam={evaluation.examPayload}
+          onClose={() => setExamDialog(false)}
+          onSubmitted={async () => {
+            await loadEvaluation();
+          }}
+          onNotify={onNotify}
+        />
+      )}
+      <LibraryFilePreviewModal
           target={previewTarget}
           onClose={() => setPreviewTarget(null)}
           onDownload={(endpoint, fileName) =>
@@ -287,8 +301,31 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
                   آزمون
                 </Button>
               )}
+              {pending && evaluation?.examPayload && !evaluation.examSubmission && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setExamDialog(true)}
+                >
+                  شرکت در آزمون
+                </Button>
+              )}
             </div>
           </div>
+          {pending && evaluation?.examPayload && !evaluation.examSubmission && (
+            <p className="mt-3 rounded-xl border border-[#087674]/20 bg-[#EAF3FA]/65 px-3 py-2 text-xs text-[#162F48]">
+              مدیر علمی آزمون «<strong>{evaluation.examPayload.title}</strong>» را برای شما ارسال کرده است. برای شرکت در آزمون روی دکمهٔ «شرکت در آزمون» کلیک کنید.
+            </p>
+          )}
+          {pending && evaluation?.examSubmission && (
+            <p className="mt-3 rounded-xl border border-[#087674]/20 bg-[#EBF7F2] px-3 py-2 text-xs text-[#0B5D4B]">
+              پاسخ آزمون شما ثبت شد و برای بررسی به مدیر علمی ارسال گردید.
+              {evaluation.examSubmission.autoScore !== null && (
+                <> نمره بخش تستی: <strong>{evaluation.examSubmission.autoScore} از ۱۰۰</strong></>
+              )}
+            </p>
+          )}
         </Card>
       )}
       {isLoading ? (
@@ -359,6 +396,18 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
           </div>
         )}
       </Modal>
+      {evaluation?.examPayload && (
+        <TakeStudyExamModal
+          open={examDialog}
+          evaluationId={evaluation.id}
+          exam={evaluation.examPayload}
+          onClose={() => setExamDialog(false)}
+          onSubmitted={async () => {
+            await loadEvaluation();
+          }}
+          onNotify={onNotify}
+        />
+      )}
       <LibraryFilePreviewModal
         target={previewTarget}
         onClose={() => setPreviewTarget(null)}

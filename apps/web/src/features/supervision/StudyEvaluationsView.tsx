@@ -2,7 +2,12 @@ import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "../../shared/useAutoRefresh.js";
 import { CheckCircle2, Clock, GraduationCap, RotateCcw, Sparkles, UserCheck } from "../../shared/icons/index.js";
-import type { StudyDocumentSnapshot } from "@tstaff/contracts";
+import type {
+  StudyDocumentSnapshot,
+  StudyExamPayload,
+  StudyExamSubmission,
+} from "@tstaff/contracts";
+import { SendStudyExamModal, ViewStudyExamResultModal } from "./StudyExamModals.js";
 import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -20,6 +25,8 @@ interface PendingEvaluationItem {
   notes?: string;
   feedback?: string;
   completedDocuments: StudyDocumentSnapshot[];
+  examPayload?: StudyExamPayload | null;
+  examSubmission?: StudyExamSubmission | null;
   createdAt: string;
   userFullName?: string;
   userPhone?: string;
@@ -34,6 +41,8 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
   const [evaluations, setEvaluations] = useState<PendingEvaluationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedEvaluation, setSelectedEvaluation] = useState<PendingEvaluationItem | null>(null);
+  const [examTarget, setExamTarget] = useState<PendingEvaluationItem | null>(null);
+  const [examResultTarget, setExamResultTarget] = useState<PendingEvaluationItem | null>(null);
   const [feedbackNotes, setFeedbackNotes] = useState("");
   const [score, setScore] = useState("");
   const [isDeciding, setIsDeciding] = useState(false);
@@ -52,7 +61,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
     }
   }, [onNotify]);
 
-  useAutoRefresh(() => fetchEvaluations(true), !loading && !isDeciding && !selectedEvaluation);
+  useAutoRefresh(() => fetchEvaluations(true), !loading && !isDeciding && !selectedEvaluation && !examTarget && !examResultTarget);
 
   useEffect(() => {
     void fetchEvaluations();
@@ -118,6 +127,13 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                       {ev.userPhone || ev.user?.phoneNumber || "-"}
                     </span>
                     <Badge variant="danger" size="sm">در انتظار ارزیابی علمی</Badge>
+                    {ev.examSubmission ? (
+                      <Badge variant="success" size="sm">
+                        آزمون تکمیل شد{ev.examSubmission.autoScore !== null ? ` (نمره تستی: ${ev.examSubmission.autoScore})` : ""}
+                      </Badge>
+                    ) : ev.examPayload ? (
+                      <Badge variant="info" size="sm">آزمون ارسال شده · منتظر پاسخ کارآموز</Badge>
+                    ) : null}
                   </div>
 
                   <p className="rounded-xl border border-[#087674]/10 bg-[#EAF3FA]/55 p-2.5 text-xs leading-relaxed text-[#162F48]">
@@ -145,18 +161,37 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                   )}
                 </div>
 
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon={<Sparkles className="h-4 w-4" />}
-                  onClick={() => {
-                    setSelectedEvaluation(ev);
-                    setFeedbackNotes("");
-                    setScore("");
-                  }}
-                >
-                  بررسی و تصمیم‌گیری
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {ev.examSubmission ? (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setExamResultTarget(ev)}
+                    >
+                      مشاهده نتیجه آزمون
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setExamTarget(ev)}
+                    >
+                      {ev.examPayload ? "ارسال مجدد آزمون" : "ارسال آزمون"}
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon={<Sparkles className="h-4 w-4" />}
+                    onClick={() => {
+                      setSelectedEvaluation(ev);
+                      setFeedbackNotes("");
+                      setScore(ev.examSubmission?.autoScore !== null && ev.examSubmission?.autoScore !== undefined ? String(ev.examSubmission.autoScore) : "");
+                    }}
+                  >
+                    بررسی و تصمیم‌گیری
+                  </Button>
+                </div>
               </div>
             </Card>
           ))}
@@ -229,6 +264,22 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
           </div>
         </Modal>
       )}
+
+      <SendStudyExamModal
+        evaluationId={examTarget?.id ?? null}
+        apprenticeName={examTarget?.userFullName || examTarget?.user?.fullName || "کارآموز"}
+        onClose={() => setExamTarget(null)}
+        onSent={() => fetchEvaluations(true)}
+        onNotify={onNotify}
+      />
+
+      <ViewStudyExamResultModal
+        open={!!examResultTarget}
+        apprenticeName={examResultTarget?.userFullName || examResultTarget?.user?.fullName || "کارآموز"}
+        examPayload={examResultTarget?.examPayload}
+        examSubmission={examResultTarget?.examSubmission}
+        onClose={() => setExamResultTarget(null)}
+      />
     </div>
   );
 };

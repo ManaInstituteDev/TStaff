@@ -2,6 +2,8 @@ import { User } from "../../domain/user.entity.js";
 import type {
   DirectoryUserDto,
   StudyDocumentSnapshot,
+  StudyExamPayload,
+  StudyExamSubmission,
 } from "@tstaff/contracts";
 
 export interface UserApplicantDetailsRecord {
@@ -24,6 +26,8 @@ export interface StudyEvaluationRecord {
   feedback?: string | null | undefined;
   score?: number | null;
   completedDocuments: StudyDocumentSnapshot[];
+  examPayload?: StudyExamPayload | null;
+  examSubmission?: StudyExamSubmission | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -82,6 +86,18 @@ export interface UserRepositoryPort {
   getStudyEvaluationByUserId(
     userId: string,
   ): Promise<StudyEvaluationRecord | null>;
+  getStudyEvaluationById?(
+    id: string,
+  ): Promise<StudyEvaluationRecord | null>;
+  assignStudyExam?(
+    id: string,
+    supervisorId: string,
+    examPayload: StudyExamPayload,
+  ): Promise<StudyEvaluationRecord>;
+  submitStudyExam?(
+    id: string,
+    examSubmission: StudyExamSubmission,
+  ): Promise<StudyEvaluationRecord>;
   decideStudyEvaluation(
     id: string,
     supervisorId: string,

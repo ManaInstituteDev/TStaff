@@ -3,6 +3,10 @@ import {
   isAccountProfileComplete,
   canViewUserCredentials,
   type ChangePasswordDto,
+  type SendStudyExamDto,
+  type StudyExamPayload,
+  type StudyExamSubmission,
+  type SubmitStudyExamDto,
   type UserCredentialsDto,
 } from "@tstaff/contracts";
 import {
@@ -580,7 +584,120 @@ export class IdentityService {
   }
 
   async getStudyEvaluationForUser(userId: string) {
-    return this.userRepo.getStudyEvaluationByUserId(userId);
+    const record = await this.userRepo.getStudyEvaluationByUserId(userId);
+    if (!record || !record.examPayload || record.examSubmission) return record;
+    return {
+      ...record,
+      examPayload: {
+        ...record.examPayload,
+        questions: record.examPayload.questions.map(({ correctOptionIndex: _hidden, ...rest }) => rest),
+      },
+    };
+  }
+
+  async sendStudyExam(
+    evaluationId: string,
+    supervisorId: string,
+    dto: SendStudyExamDto,
+    roles: string[] = [],
+  ) {
+    const evaluation = this.userRepo.getStudyEvaluationById
+      ? await this.userRepo.getStudyEvaluationById(evaluationId)
+      : (await this.userRepo.getPendingStudyEvaluations()).find((item) => item.id === evaluationId) ?? null;
+    if (!evaluation) throw new BadRequestException("درخواست ارزیابی یافت نشد");
+    if (evaluation.status !== "PENDING") {
+      throw new BadRequestException("فقط برای درخواست‌های در انتظار ارزیابی می‌توان آزمون ارسال کرد");
+    }
+    if (
+      !hasEffectiveRole(roles, "TRACKING_DIRECTOR") &&
+      (!this.assignmentsService ||
+        !(await this.assignmentsService.isSupervisorAssignedToUser(evaluation.userId, supervisorId)))
+    ) {
+      throw new ForbiddenException("این کارآموز به شما منتسب نشده است");
+    }
+    if (!this.userRepo.assignStudyExam) {
+      throw new BadRequestException("قابلیت ارسال آزمون در این محیط فعال نیست");
+    }
+    const payload: StudyExamPayload = {
+      title: dto.title,
+      ...(dto.instructions ? { instructions: dto.instructions } : {}),
+      questions: dto.questions,
+      sentAt: new Date().toISOString(),
+      sentById: supervisorId,
+    };
+    const updated = await this.userRepo.assignStudyExam(evaluationId, supervisorId, payload);
+    if (this.notificationsService) {
+      await this.notificationsService.createNotification({
+        userId: evaluation.userId,
+        type: "STUDY_EXAM_ASSIGNED",
+        title: "آزمون ارزیابی ارسال شد",
+        body: `مدیر علمی آزمون «${dto.title}» را برای شما ارسال کرده است. برای شرکت در آزمون به بخش منابع آموزشی مراجعه کنید.`,
+        isCritical: false,
+      });
+    }
+    return updated;
+  }
+
+  async submitStudyExam(
+    evaluationId: string,
+    userId: string,
+    dto: SubmitStudyExamDto,
+  ) {
+    const evaluation = this.userRepo.getStudyEvaluationById
+      ? await this.userRepo.getStudyEvaluationById(evaluationId)
+      : await this.userRepo.getStudyEvaluationByUserId(userId);
+    if (!evaluation || evaluation.id !== evaluationId || evaluation.userId !== userId) {
+      throw new ForbiddenException("دسترسی به این آزمون مجاز نیست");
+    }
+    if (evaluation.status !== "PENDING") {
+      throw new BadRequestException("این درخواست ارزیابی بسته شده است");
+    }
+    if (!evaluation.examPayload) {
+      throw new BadRequestException("هنوز آزمونی برای این درخواست ارسال نشده است");
+    }
+    if (evaluation.examSubmission) {
+      throw new BadRequestException("پاسخ این آزمون قبلاً ثبت شده است");
+    }
+    if (!this.userRepo.submitStudyExam) {
+      throw new BadRequestException("قابلیت ثبت آزمون در این محیط فعال نیست");
+    }
+    const answerByQuestionId = new Map(dto.answers.map((a) => [a.questionId, a]));
+    let gradedQuestionsCount = 0;
+    let correctCount = 0;
+    for (const question of evaluation.examPayload.questions) {
+      const answer = answerByQuestionId.get(question.id);
+      if (question.type === "MULTIPLE_CHOICE" && question.correctOptionIndex !== undefined) {
+        gradedQuestionsCount += 1;
+        if (answer?.selectedOptionIndex === question.correctOptionIndex) {
+          correctCount += 1;
+        }
+      }
+    }
+    const autoScore =
+      gradedQuestionsCount > 0 ? Math.round((correctCount / gradedQuestionsCount) * 100) : null;
+    const submission: StudyExamSubmission = {
+      answers: dto.answers,
+      autoScore,
+      correctCount,
+      gradedQuestionsCount,
+      submittedAt: new Date().toISOString(),
+    };
+    const updated = await this.userRepo.submitStudyExam(evaluationId, submission);
+    if (this.notificationsService) {
+      const targetSupervisorId =
+        evaluation.supervisorId ||
+        (await this.assignmentsService?.getSupervisorsForUser(userId))?.find(({ revokedAt }) => !revokedAt)?.supervisorId;
+      if (targetSupervisorId) {
+        await this.notificationsService.createNotification({
+          userId: targetSupervisorId,
+          type: "STUDY_EXAM_SUBMITTED",
+          title: "پاسخ آزمون کارآموز ثبت شد",
+          body: `کارآموز آزمون «${evaluation.examPayload.title}» را تکمیل کرد و نتیجه در کارتابل ارزیابی قابل مشاهده است.`,
+          isCritical: false,
+        });
+      }
+    }
+    return updated;
   }
 
   async getAssignedStudyDocuments(userId: string) {

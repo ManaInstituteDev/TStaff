@@ -20,6 +20,8 @@ import {
   CreateManagerDtoSchema,
   UpdateManagerDtoSchema,
   RequestStudyEvaluationDtoSchema,
+  SendStudyExamDtoSchema,
+  SubmitStudyExamDtoSchema,
   EvaluateStudyDtoSchema,
   CreateSupportTicketDtoSchema,
   ResolveSupportTicketDtoSchema,
@@ -164,6 +166,42 @@ export class UsersController {
   })
   async getPendingStudyEvaluations(@Req() request: any) {
     return this.identityService.getPendingStudyEvaluations(request.user.id, request.user.roles ?? [request.user.role]);
+  }
+
+  @Post("study-evaluations/:id/exam")
+  @RequireStage("INTERN")
+  @RequireRoles("SCIENTIFIC_SUPERVISOR")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "کارتابل مدیر علمی: ارسال آزمون ارزیابی برای کارآموز",
+  })
+  async sendStudyExam(
+    @Param("id") id: string,
+    @Req() request: any,
+    @Body() body: unknown,
+  ) {
+    const validated = SendStudyExamDtoSchema.parse(body);
+    return this.identityService.sendStudyExam(
+      id,
+      request.user.id,
+      validated,
+      request.user.roles ?? [request.user.role],
+    );
+  }
+
+  @Post("study-evaluations/:id/exam/submit")
+  @RequireStage("APPRENTICE")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "ثبت پاسخ آزمون ارزیابی توسط کارآموز",
+  })
+  async submitStudyExam(
+    @Param("id") id: string,
+    @Req() request: any,
+    @Body() body: unknown,
+  ) {
+    const validated = SubmitStudyExamDtoSchema.parse(body);
+    return this.identityService.submitStudyExam(id, request.user.id, validated);
   }
 
   @Post("study-evaluations/:id/decide")

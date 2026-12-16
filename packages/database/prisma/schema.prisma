@@ -158,6 +158,8 @@ model ApprenticeEvaluation {
   feedback     String?  @db.Text
   score        Float?
   completedDocuments Json? @map("completed_documents")
+  examPayload  Json?    @map("exam_payload")
+  examSubmission Json?  @map("exam_submission")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
