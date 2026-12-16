@@ -138,7 +138,7 @@ export const SupervisorUserProfileView: React.FC<{
   const casePageData = paginateItems(
     orderedCases,
     Number(searchParams.get("casesPage") ?? 1),
-    3,
+    4,
   );
   const orderedHistory = [...(profile?.history ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),

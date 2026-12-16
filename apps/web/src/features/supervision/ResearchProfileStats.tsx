@@ -5,8 +5,8 @@ import { Card } from "../../shared/ui/Card.js";
 const number = new Intl.NumberFormat("fa-IR");
 
 export function ResearchProfileStats({ cases }: { cases: ResearchCaseSnapshot[] }) {
-  const stages = cases.flatMap((item) => item.stages);
-  const archived = cases.filter(({ status }) => status === "ARCHIVED").length;
+  const currentCases = cases.filter(({ status }) => status !== "ARCHIVED");
+  const stages = currentCases.flatMap((item) => item.stages);
   const approved = stages.filter(({ status }) => status === "APPROVED").length;
   const submitted = stages.filter(({ status }) => status === "SUBMITTED").length;
   const approvedEnd = stages.length ? (approved / stages.length) * 100 : 0;
@@ -24,8 +24,8 @@ export function ResearchProfileStats({ cases }: { cases: ResearchCaseSnapshot[] 
         <h2 className="mb-3 font-bold">وضعیت پرونده‌ها</h2>
         <dl className="grid grid-cols-2 gap-2">
           {[
-            { label: "جاری", count: cases.length - archived, Icon: FolderOpen },
-            { label: "آرشیوشده", count: archived, Icon: Archive },
+            { label: "جاری", count: currentCases.length, Icon: FolderOpen },
+            { label: "آرشیوشده", count: cases.length - currentCases.length, Icon: Archive },
           ].map(({ label, count, Icon }) => (
             <div key={label} className="grid content-start gap-2 rounded-xl bg-[var(--surface-muted)] p-3">
               <Icon size={18} aria-hidden="true" className="text-[var(--forest)]" />
