@@ -26,6 +26,26 @@ const backgroundFields = [
   ["education", "تحصیلات", 500], ["experience", "سوابق اجرایی", 3000], ["skills", "توانمندی‌ها", 2000],
 ] as const;
 
+type ProfileFieldErrors = Partial<Record<keyof AccountProfileDetails, string>>;
+
+function verifyAccountProfileFields(details: AccountProfileDetails): {
+  data?: AccountProfileDetails;
+  errors: ProfileFieldErrors;
+} {
+  const parsed = AccountProfileDetailsSchema.safeParse(details);
+  if (parsed.success) {
+    return { data: parsed.data, errors: {} };
+  }
+  const errors: ProfileFieldErrors = {};
+  for (const issue of parsed.error.issues) {
+    const field = issue.path[0] as keyof AccountProfileDetails | undefined;
+    if (field && !errors[field]) {
+      errors[field] = issue.message;
+    }
+  }
+  return { errors };
+}
+
 export function MyAccount() {
   const { currentUser, setUser } = useAuth();
   const id = currentUser?.id;
@@ -33,6 +53,7 @@ export function MyAccount() {
   const [profile, setProfile] = useState<AccountProfile>();
   const [stats, setStats] = useState<{ label: string; value: number }[]>([]);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -87,22 +108,36 @@ export function MyAccount() {
   if (!currentUser) return null;
   const change = <K extends keyof AccountProfileDetails>(key: K, value: AccountProfileDetails[K]) => {
     setSaved(false);
-    setProfile((previous) => previous ? { ...previous, [key]: value } : previous);
+    setProfile((previous) => {
+      if (!previous) return previous;
+      const next = { ...previous, [key]: value };
+      const { nationalId: _nationalId, ...details } = next;
+      const { errors } = verifyAccountProfileFields(details);
+      setFieldErrors((prevErrors) => ({ ...prevErrors, [key]: errors[key] }));
+      return next;
+    });
   };
+  const fieldError = (key: keyof AccountProfileDetails) =>
+    fieldErrors[key] ? (
+      <span role="alert" className="mt-1 block text-xs text-red-700">
+        {fieldErrors[key]}
+      </span>
+    ) : null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!profile || busy) return;
     setError("");
     setSaved(false);
     const { nationalId: _nationalId, ...details } = profile;
-    const parsed = AccountProfileDetailsSchema.safeParse(details);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || "مقادیر فرم را بررسی کنید.");
+    const verification = verifyAccountProfileFields(details);
+    setFieldErrors(verification.errors);
+    if (!verification.data) {
+      setError("لطفاً خطاهای مشخص‌شده در فرم را برطرف کنید.");
       return;
     }
     setBusy(true);
     try {
-      const updated = await apiClient.patch<AccountProfile>("/auth/profile", parsed.data);
+      const updated = await apiClient.patch<AccountProfile>("/auth/profile", verification.data);
       const normalized = {
         ...updated,
         reportedNationalId: updated.reportedNationalId || updated.nationalId || "",
@@ -154,7 +189,7 @@ export function MyAccount() {
             {personalFields.map(([key, label, max]) => (
               <label key={key}>{label}<input className={control} value={profile[key] ?? ""} maxLength={max}
                 required={key === "firstName" || key === "lastName"} type={key === "landline" ? "tel" : "text"}
-                onChange={(event) => change(key, event.target.value)} /></label>
+                onChange={(event) => change(key, event.target.value)} />{fieldError(key)}</label>
             ))}
             <label>شهر محل سکونت
               <select
@@ -195,29 +230,41 @@ export function MyAccount() {
                   );
                 })()}
               </select>
+              {fieldError("city")}
             </label>
-            <JalaliDateInput label="تاریخ تولد" className={control} value={profile.birthDate}
-              onChange={(isoDate) => change("birthDate", isoDate)} />
+            <div>
+              <JalaliDateInput label="تاریخ تولد" className={control} value={profile.birthDate}
+                onChange={(isoDate) => change("birthDate", isoDate)} />
+              {fieldError("birthDate")}
+            </div>
             <label>وضعیت تأهل<select className={control} value={profile.maritalStatus}
-              onChange={(event) => change("maritalStatus", event.target.value as AccountProfile["maritalStatus"])}>
+              onChange={(event) => {
+                const nextStatus = event.target.value as AccountProfile["maritalStatus"];
+                change("maritalStatus", nextStatus);
+                if (nextStatus !== "MARRIED") {
+                  change("childrenCount", null);
+                }
+              }}>
               <option value="">انتخاب نشده</option><option value="SINGLE">مجرد</option><option value="MARRIED">متأهل</option><option value="OTHER">سایر</option>
-            </select></label>
+            </select>{fieldError("maritalStatus")}</label>
             <label>جنسیت<select className={control} value={profile.gender}
               onChange={(event) => change("gender", event.target.value as AccountProfile["gender"])}>
               <option value="">انتخاب نشده</option><option value="FEMALE">زن</option><option value="MALE">مرد</option><option value="OTHER">سایر</option>
-            </select></label>
-            <label>تعداد فرزند<input type="number" min={0} max={99} step={1} className={control}
-              value={profile.childrenCount ?? ""} onChange={(event) => change("childrenCount", event.target.value === "" ? null : event.target.valueAsNumber)} /></label>
+            </select>{fieldError("gender")}</label>
+            {profile.maritalStatus === "MARRIED" && (
+              <label>تعداد فرزند<input type="number" min={0} max={99} step={1} className={control}
+                value={profile.childrenCount ?? ""} onChange={(event) => change("childrenCount", event.target.value === "" ? null : event.target.valueAsNumber)} />{fieldError("childrenCount")}</label>
+            )}
             <label>کد ملی<input className={control} inputMode="numeric" dir="ltr" maxLength={10} pattern="[0-9]{10}"
-              value={profile.reportedNationalId} onChange={(event) => change("reportedNationalId", event.target.value)} /></label>
+              value={profile.reportedNationalId} onChange={(event) => change("reportedNationalId", event.target.value)} />{fieldError("reportedNationalId")}</label>
             <label className="sm:col-span-2">آدرس<textarea className={control} rows={2} maxLength={500}
-              value={profile.address} onChange={(event) => change("address", event.target.value)} /></label>
+              value={profile.address} onChange={(event) => change("address", event.target.value)} />{fieldError("address")}</label>
           </fieldset>
           <fieldset disabled={busy} className="space-y-3 text-sm">
             <legend className="mb-2 font-bold">اطلاعات تحصیلی و اجرایی</legend>
             {backgroundFields.map(([key, label, max]) => (
               <label key={key} className="block">{label}<textarea className={control} rows={2} maxLength={max}
-                value={profile[key]} onChange={(event) => change(key, event.target.value)} /></label>
+                value={profile[key]} onChange={(event) => change(key, event.target.value)} />{fieldError(key)}</label>
             ))}
           </fieldset>
           <div className="flex items-center gap-3">
