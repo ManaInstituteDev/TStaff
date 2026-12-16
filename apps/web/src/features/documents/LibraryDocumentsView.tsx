@@ -319,10 +319,20 @@ export const LibraryDocumentsView: React.FC<LibraryDocumentsViewProps> = ({ isAp
             </p>
           )}
           {pending && evaluation?.examSubmission && (
-            <p className="mt-3 rounded-xl border border-[#087674]/20 bg-[#EBF7F2] px-3 py-2 text-xs text-[#0B5D4B]">
-              پاسخ آزمون شما ثبت شد و برای بررسی به مدیر علمی ارسال گردید.
+            <p
+              className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
+                evaluation.examSubmission.passed === false
+                  ? "border-[#B43A31]/30 bg-red-50 text-[#B43A31]"
+                  : "border-[#087674]/20 bg-[#EBF7F2] text-[#0B5D4B]"
+              }`}
+            >
+              {evaluation.examSubmission.passed === true
+                ? "شما در آزمون ارزیابی قبول شدید؛ درخواست ارتقا به کارورز برای تصمیم نهایی مدیر علمی ارسال شد."
+                : evaluation.examSubmission.passed === false
+                  ? "حد نصاب قبولی در این آزمون کسب نشد؛ منتظر ارسال آزمون مجدد یا راهنمایی مدیر علمی باشید."
+                  : "پاسخ آزمون شما ثبت شد و در انتظار تصحیح مدیر علمی است."}
               {evaluation.examSubmission.autoScore !== null && (
-                <> نمره بخش تستی: <strong>{evaluation.examSubmission.autoScore} از ۱۰۰</strong></>
+                <> (نمره: <strong>{evaluation.examSubmission.autoScore} از ۱۰۰</strong>)</>
               )}
             </p>
           )}

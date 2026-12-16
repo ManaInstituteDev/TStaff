@@ -28,6 +28,7 @@ interface PendingEvaluationItem {
   examPayload?: StudyExamPayload | null;
   examSubmission?: StudyExamSubmission | null;
   createdAt: string;
+  updatedAt?: string;
   userFullName?: string;
   userPhone?: string;
   user?: {
@@ -39,6 +40,8 @@ interface PendingEvaluationItem {
 
 export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const [evaluations, setEvaluations] = useState<PendingEvaluationItem[]>([]);
+  const [examArchive, setExamArchive] = useState<PendingEvaluationItem[]>([]);
+  const [activeTab, setActiveTab] = useState<"pending" | "archive">("pending");
   const [loading, setLoading] = useState(true);
   const [selectedEvaluation, setSelectedEvaluation] = useState<PendingEvaluationItem | null>(null);
   const [examTarget, setExamTarget] = useState<PendingEvaluationItem | null>(null);
@@ -50,8 +53,12 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
   const fetchEvaluations = useCallback(async (background = false) => {
     if (!background) setLoading(true);
     try {
-      const res = await apiClient.get<PendingEvaluationItem[]>("/users/study-evaluations/pending");
-      setEvaluations(res);
+      const [pendingRes, archiveRes] = await Promise.all([
+        apiClient.get<PendingEvaluationItem[]>("/users/study-evaluations/pending"),
+        apiClient.get<PendingEvaluationItem[]>("/users/study-evaluations/exams/archive").catch(() => []),
+      ]);
+      setEvaluations(pendingRes);
+      setExamArchive(archiveRes);
     } catch {
       if (background) return;
       setEvaluations([]);
@@ -100,12 +107,84 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="ارزیابی مطالعه کارآموزان و ارتقا به کارورز"
-        subtitle="کارآموزانی که منابع آموزشی الزامی را مطالعه کرده‌اند و منتظر ارزیابی علمی هستند."
+        title="فرایند ارزیابی و آزمون کارآموزان"
+        subtitle="ارسال آزمون، تصحیح پاسخ‌ها و ارتقای کارآموزان قبول‌شده در آزمون به سطح کارورز."
       />
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "pending" ? "primary" : "secondary"}
+          onClick={() => setActiveTab("pending")}
+        >
+          صف ارزیابی ({evaluations.length})
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "archive" ? "primary" : "secondary"}
+          onClick={() => setActiveTab("archive")}
+        >
+          آرشیو آزمون‌های ساخته‌شده ({examArchive.length})
+        </Button>
+      </div>
 
       {loading ? (
         <LoadingState message="در حال دریافت درخواست‌های ارزیابی..." />
+      ) : activeTab === "archive" ? (
+        examArchive.length === 0 ? (
+          <EmptyState
+            title="هنوز آزمونی در آرشیو ثبت نشده است"
+            description="هر آزمونی که مدیران علمی برای کارآموزان ارسال کنند، به‌صورت خودکار در این آرشیو نگهداری می‌شود."
+            icon={<CheckCircle2 className="h-8 w-8 text-[#087674]" />}
+          />
+        ) : (
+          <div className="space-y-3">
+            {examArchive.map((item) => (
+              <Card key={item.id} variant="elevated">
+                <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[#162F48]">
+                        {item.examPayload?.title || "آزمون ارزیابی"}
+                      </span>
+                      <Badge variant="info" size="sm">
+                        {item.examPayload?.questions.length ?? 0} سوال
+                      </Badge>
+                      {item.examSubmission ? (
+                        <Badge variant="success" size="sm">
+                          پاسخ داده شده
+                          {item.examSubmission.autoScore !== null ? ` · نمره تستی: ${item.examSubmission.autoScore}` : ""}
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning" size="sm">در انتظار پاسخ کارآموز</Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#496479]">
+                      <span>کارآموز: {item.userFullName || item.user?.fullName || "-"}</span>
+                      <span>·</span>
+                      <span>
+                        تاریخ ارسال:{" "}
+                        {item.examPayload?.sentAt
+                          ? new Date(item.examPayload.sentAt).toLocaleDateString("fa-IR")
+                          : new Date(item.updatedAt ?? item.createdAt).toLocaleDateString("fa-IR")}
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setExamResultTarget(item)}
+                  >
+                    {item.examSubmission ? "مشاهده سوالات و نتیجه" : "مشاهده سوالات"}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
       ) : evaluations.length === 0 ? (
         <EmptyState
           title="درخواست ارزیابی جدیدی در صف نیست"
@@ -126,14 +205,21 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                     <span className="font-mono text-xs text-[#496479]">
                       {ev.userPhone || ev.user?.phoneNumber || "-"}
                     </span>
-                    <Badge variant="danger" size="sm">در انتظار ارزیابی علمی</Badge>
-                    {ev.examSubmission ? (
+                    {ev.examSubmission?.passed === true ? (
                       <Badge variant="success" size="sm">
-                        آزمون تکمیل شد{ev.examSubmission.autoScore !== null ? ` (نمره تستی: ${ev.examSubmission.autoScore})` : ""}
+                        آزمون پاس شد{ev.examSubmission.autoScore !== null ? ` (نمره: ${ev.examSubmission.autoScore})` : ""} · آماده ارتقا
                       </Badge>
+                    ) : ev.examSubmission?.passed === false ? (
+                      <Badge variant="danger" size="sm">
+                        عدم قبولی در آزمون{ev.examSubmission.autoScore !== null ? ` (نمره: ${ev.examSubmission.autoScore})` : ""}
+                      </Badge>
+                    ) : ev.examSubmission ? (
+                      <Badge variant="warning" size="sm">پاسخ ثبت شد · در انتظار تصحیح آزمون</Badge>
                     ) : ev.examPayload ? (
-                      <Badge variant="info" size="sm">آزمون ارسال شده · منتظر پاسخ کارآموز</Badge>
-                    ) : null}
+                      <Badge variant="info" size="sm">گام ۲ از ۴: آزمون ارسال شده · منتظر پاسخ کارآموز</Badge>
+                    ) : (
+                      <Badge variant="warning" size="sm">گام ۱ از ۴: در انتظار ارسال آزمون</Badge>
+                    )}
                   </div>
 
                   <p className="rounded-xl border border-[#087674]/10 bg-[#EAF3FA]/55 p-2.5 text-xs leading-relaxed text-[#162F48]">
@@ -162,35 +248,46 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {ev.examSubmission ? (
+                  {ev.examPayload && (
                     <Button
                       variant="secondary"
                       size="md"
                       onClick={() => setExamResultTarget(ev)}
                     >
-                      مشاهده نتیجه آزمون
+                      {ev.examSubmission
+                        ? ev.examSubmission.passed === true
+                          ? "مشاهده برگه آزمون"
+                          : "مشاهده و تصحیح آزمون"
+                        : "مشاهده سوالات"}
                     </Button>
-                  ) : (
+                  )}
+                  {ev.examSubmission?.passed !== true && (
                     <Button
-                      variant="secondary"
+                      variant={!ev.examPayload || ev.examSubmission?.passed === false ? "primary" : "secondary"}
                       size="md"
                       onClick={() => setExamTarget(ev)}
                     >
                       {ev.examPayload ? "ارسال مجدد آزمون" : "ارسال آزمون"}
                     </Button>
                   )}
-                  <Button
-                    variant="primary"
-                    size="md"
-                    icon={<Sparkles className="h-4 w-4" />}
-                    onClick={() => {
-                      setSelectedEvaluation(ev);
-                      setFeedbackNotes("");
-                      setScore(ev.examSubmission?.autoScore !== null && ev.examSubmission?.autoScore !== undefined ? String(ev.examSubmission.autoScore) : "");
-                    }}
-                  >
-                    بررسی و تصمیم‌گیری
-                  </Button>
+                  {ev.examSubmission?.passed === true && (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      icon={<Sparkles className="h-4 w-4" />}
+                      onClick={() => {
+                        setSelectedEvaluation(ev);
+                        setFeedbackNotes("");
+                        setScore(
+                          ev.examSubmission?.autoScore !== null && ev.examSubmission?.autoScore !== undefined
+                            ? String(ev.examSubmission.autoScore)
+                            : "",
+                        );
+                      }}
+                    >
+                      درخواست ارزیابی و ارتقا به کارورز
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>
@@ -268,6 +365,7 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
       <SendStudyExamModal
         evaluationId={examTarget?.id ?? null}
         apprenticeName={examTarget?.userFullName || examTarget?.user?.fullName || "کارآموز"}
+        archivedExams={examArchive.map((item) => item.examPayload).filter((x): x is StudyExamPayload => Boolean(x))}
         onClose={() => setExamTarget(null)}
         onSent={() => fetchEvaluations(true)}
         onNotify={onNotify}
@@ -275,10 +373,14 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
 
       <ViewStudyExamResultModal
         open={!!examResultTarget}
+        evaluationId={examResultTarget?.id}
+        canReview={examResultTarget?.status === "PENDING" && Boolean(examResultTarget?.examSubmission)}
         apprenticeName={examResultTarget?.userFullName || examResultTarget?.user?.fullName || "کارآموز"}
         examPayload={examResultTarget?.examPayload}
         examSubmission={examResultTarget?.examSubmission}
         onClose={() => setExamResultTarget(null)}
+        onReviewed={() => fetchEvaluations(true)}
+        onNotify={onNotify}
       />
     </div>
   );

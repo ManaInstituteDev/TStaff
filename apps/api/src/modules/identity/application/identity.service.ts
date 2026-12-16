@@ -3,6 +3,7 @@ import {
   isAccountProfileComplete,
   canViewUserCredentials,
   type ChangePasswordDto,
+  type ReviewStudyExamDto,
   type SendStudyExamDto,
   type StudyExamPayload,
   type StudyExamSubmission,
@@ -583,6 +584,15 @@ export class IdentityService {
     );
   }
 
+  async getStudyExamArchive() {
+    if (!this.userRepo.getStudyExamArchive) return [];
+    return this.userRepo.getStudyExamArchive();
+  }
+
+  async getStudyEvaluationForSupervisor(userId: string) {
+    return this.userRepo.getStudyEvaluationByUserId(userId);
+  }
+
   async getStudyEvaluationForUser(userId: string) {
     const record = await this.userRepo.getStudyEvaluationByUserId(userId);
     if (!record || !record.examPayload || record.examSubmission) return record;
@@ -621,6 +631,7 @@ export class IdentityService {
     const payload: StudyExamPayload = {
       title: dto.title,
       ...(dto.instructions ? { instructions: dto.instructions } : {}),
+      passingScore: dto.passingScore ?? 60,
       questions: dto.questions,
       sentAt: new Date().toISOString(),
       sentById: supervisorId,
@@ -675,11 +686,19 @@ export class IdentityService {
     }
     const autoScore =
       gradedQuestionsCount > 0 ? Math.round((correctCount / gradedQuestionsCount) * 100) : null;
+    const hasDescriptive = evaluation.examPayload.questions.some((q) => q.type === "DESCRIPTIVE");
+    const passingScore = evaluation.examPayload.passingScore ?? 60;
+    const passed = hasDescriptive
+      ? null
+      : autoScore !== null
+        ? autoScore >= passingScore
+        : null;
     const submission: StudyExamSubmission = {
       answers: dto.answers,
       autoScore,
       correctCount,
       gradedQuestionsCount,
+      passed,
       submittedAt: new Date().toISOString(),
     };
     const updated = await this.userRepo.submitStudyExam(evaluationId, submission);
@@ -700,6 +719,37 @@ export class IdentityService {
     return updated;
   }
 
+  async reviewStudyExam(
+    evaluationId: string,
+    supervisorId: string,
+    dto: ReviewStudyExamDto,
+    roles: string[] = [],
+  ) {
+    const evaluation = this.userRepo.getStudyEvaluationById
+      ? await this.userRepo.getStudyEvaluationById(evaluationId)
+      : (await this.userRepo.getPendingStudyEvaluations()).find((item) => item.id === evaluationId) ?? null;
+    if (!evaluation) throw new BadRequestException("درخواست ارزیابی یافت نشد");
+    if (evaluation.status !== "PENDING") {
+      throw new BadRequestException("این درخواست ارزیابی بسته شده است");
+    }
+    if (
+      !hasEffectiveRole(roles, "TRACKING_DIRECTOR") &&
+      (!this.assignmentsService ||
+        !(await this.assignmentsService.isSupervisorAssignedToUser(evaluation.userId, supervisorId)))
+    ) {
+      throw new ForbiddenException("این کارآموز به شما منتسب نشده است");
+    }
+    if (!evaluation.examSubmission || !this.userRepo.submitStudyExam) {
+      throw new BadRequestException("هنوز پاسخی برای این آزمون ثبت نشده است");
+    }
+    const updatedSubmission: StudyExamSubmission = {
+      ...evaluation.examSubmission,
+      ...(dto.score !== undefined ? { autoScore: dto.score } : {}),
+      passed: dto.passed,
+    };
+    return this.userRepo.submitStudyExam(evaluationId, updatedSubmission);
+  }
+
   async getAssignedStudyDocuments(userId: string) {
     const user = await this.getById(userId);
     if (!this.documentsService) throw new Error("DocumentsService is required for study assignments");
@@ -717,16 +767,25 @@ export class IdentityService {
     roles: string[] = [],
     score?: number,
   ) {
+    const pendingList = await this.userRepo.getPendingStudyEvaluations();
+    const targetEvaluation = pendingList.find((item) => item.id === evaluationId);
     if (!hasEffectiveRole(roles, "TRACKING_DIRECTOR") && (
       !this.assignmentsService ||
       !(await this.assignmentsService.isSupervisorAssignedToUser(
-        (await this.userRepo.getPendingStudyEvaluations()).find(
-          (item) => item.id === evaluationId,
-        )?.userId ?? "",
+        targetEvaluation?.userId ?? "",
         supervisorId,
       ))
     ))
       throw new ForbiddenException("این کارآموز به شما منتسب نشده است");
+    if (
+      decision === "APPROVED" &&
+      this.userRepo.submitStudyExam &&
+      targetEvaluation?.examSubmission?.passed !== true
+    ) {
+      throw new BadRequestException(
+        "تا پیش از قبولی کارآموز در آزمون، امکان تأیید و ارتقا به کارورز وجود ندارد",
+      );
+    }
     const save = async () => {
       const updatedRecord = await this.userRepo.decideStudyEvaluation(
         evaluationId,

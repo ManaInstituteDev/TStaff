@@ -83,6 +83,7 @@ export interface UserRepositoryPort {
     completedDocuments: StudyDocumentSnapshot[],
   ): Promise<StudyEvaluationRecord>;
   getPendingStudyEvaluations(): Promise<StudyEvaluationRecord[]>;
+  getStudyExamArchive?(): Promise<StudyEvaluationRecord[]>;
   getStudyEvaluationByUserId(
     userId: string,
   ): Promise<StudyEvaluationRecord | null>;

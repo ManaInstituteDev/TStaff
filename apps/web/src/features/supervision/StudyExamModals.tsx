@@ -23,12 +23,14 @@ const createEmptyQuestion = (index: number): StudyExamQuestion => ({
 export const SendStudyExamModal: React.FC<{
   evaluationId: string | null;
   apprenticeName: string;
+  archivedExams?: StudyExamPayload[];
   onClose: () => void;
   onSent: () => Promise<void>;
   onNotify: Notice;
-}> = ({ evaluationId, apprenticeName, onClose, onSent, onNotify }) => {
+}> = ({ evaluationId, apprenticeName, archivedExams = [], onClose, onSent, onNotify }) => {
   const [title, setTitle] = useState("آزمون ارزیابی مطالعه شیوه‌نامه‌ها");
   const [instructions, setInstructions] = useState("");
+  const [passingScore, setPassingScore] = useState("60");
   const [questions, setQuestions] = useState<StudyExamQuestion[]>([createEmptyQuestion(1)]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -64,6 +66,7 @@ export const SendStudyExamModal: React.FC<{
     const parsed = SendStudyExamDtoSchema.safeParse({
       title,
       instructions: instructions.trim() || undefined,
+      passingScore: passingScore.trim() ? Number(passingScore) : 60,
       questions: cleanedQuestions,
     });
     if (!parsed.success) {
@@ -86,15 +89,59 @@ export const SendStudyExamModal: React.FC<{
   return (
     <Modal isOpen={!!evaluationId} onClose={onClose} title={`ارسال آزمون برای ${apprenticeName}`} maxWidth="lg">
       <div className="space-y-4">
+        {archivedExams.length > 0 && (
+          <label className="block text-xs font-bold text-[#162F48]">
+            انتخاب از آرشیو آزمون‌های قبلی (اختیاری)
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const idx = Number(e.target.value);
+                const chosen = Number.isInteger(idx) ? archivedExams[idx] : undefined;
+                if (!chosen) return;
+                setTitle(chosen.title);
+                setInstructions(chosen.instructions ?? "");
+                setPassingScore(String(chosen.passingScore ?? 60));
+                setQuestions(
+                  chosen.questions.map((q, i) => ({
+                    ...q,
+                    id: `q-${Date.now()}-${i + 1}`,
+                    ...(q.options ? { options: [...q.options] } : {}),
+                  })),
+                );
+              }}
+              className="mt-1 w-full rounded-xl border border-[#087674]/20 bg-[#F8FBFD] px-3 py-2 text-xs font-normal"
+            >
+              <option value="">-- طراحی آزمون جدید یا انتخاب از آرشیو --</option>
+              {archivedExams.map((ex, idx) => (
+                <option key={`${ex.sentAt}-${idx}`} value={idx}>
+                  {ex.title} ({ex.questions.length} سوال · {new Date(ex.sentAt).toLocaleDateString("fa-IR")})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">{error}</p>}
-        <label className="block text-xs font-bold text-[#162F48]">
-          عنوان آزمون
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[#087674]/20 bg-white px-3 py-2 text-sm font-normal"
-          />
-        </label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-xs font-bold text-[#162F48] sm:col-span-2">
+            عنوان آزمون
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#087674]/20 bg-white px-3 py-2 text-sm font-normal"
+            />
+          </label>
+          <label className="block text-xs font-bold text-[#162F48]">
+            حد نصاب قبولی (از ۱۰۰)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={passingScore}
+              onChange={(e) => setPassingScore(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#087674]/20 bg-white px-3 py-2 text-sm font-normal"
+            />
+          </label>
+        </div>
         <label className="block text-xs font-bold text-[#162F48]">
           توضیحات یا راهنمای آزمون (اختیاری)
           <textarea
@@ -228,29 +275,91 @@ export const SendStudyExamModal: React.FC<{
 
 export const ViewStudyExamResultModal: React.FC<{
   open: boolean;
+  evaluationId?: string;
+  canReview?: boolean;
   apprenticeName: string;
   examPayload: StudyExamPayload | null | undefined;
   examSubmission: StudyExamSubmission | null | undefined;
   onClose: () => void;
-}> = ({ open, apprenticeName, examPayload, examSubmission, onClose }) => {
-  if (!examPayload || !examSubmission) return null;
-  const answerMap = new Map(examSubmission.answers.map((a) => [a.questionId, a]));
+  onReviewed?: () => Promise<void>;
+  onNotify?: Notice;
+}> = ({
+  open,
+  evaluationId,
+  canReview = false,
+  apprenticeName,
+  examPayload,
+  examSubmission,
+  onClose,
+  onReviewed,
+  onNotify,
+}) => {
+  const [reviewScore, setReviewScore] = useState("");
+  const [reviewing, setReviewing] = useState(false);
+
+  if (!examPayload) return null;
+  const answerMap = new Map((examSubmission?.answers ?? []).map((a) => [a.questionId, a]));
+  const threshold = examPayload.passingScore ?? 60;
+
+  const submitReview = async (passed: boolean) => {
+    if (!evaluationId || reviewing) return;
+    setReviewing(true);
+    try {
+      await apiClient.post(`/users/study-evaluations/${evaluationId}/exam/review`, {
+        passed,
+        ...(reviewScore.trim() ? { score: Number(reviewScore) } : {}),
+      });
+      onNotify?.(
+        passed ? "success" : "warning",
+        passed ? "قبولی کارآموز در آزمون ثبت شد" : "عدم قبولی در آزمون ثبت شد",
+        passed ? "اکنون بخش درخواست ارزیابی و ارتقا به کارورز فعال شده است." : "می‌توانید آزمون مجدد ارسال کنید.",
+      );
+      onClose();
+      await onReviewed?.();
+    } catch (err: unknown) {
+      onNotify?.("error", "خطا در ثبت نتیجه آزمون", err instanceof Error ? err.message : undefined);
+    } finally {
+      setReviewing(false);
+    }
+  };
 
   return (
-    <Modal isOpen={open} onClose={onClose} title={`نتیجه آزمون ${apprenticeName}`} maxWidth="lg">
+    <Modal isOpen={open} onClose={onClose} title={examSubmission ? `نتیجه آزمون ${apprenticeName}` : `سوالات آزمون: ${examPayload.title}`} maxWidth="lg">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#087674]/15 bg-[#EAF3FA]/60 p-3 text-xs">
           <div>
             <p className="font-bold text-[#162F48]">{examPayload.title}</p>
             <p className="mt-1 text-[#496479]">
-              زمان ثبت پاسخ: {new Date(examSubmission.submittedAt).toLocaleString("fa-IR")}
+              {examSubmission
+                ? `زمان ثبت پاسخ: ${new Date(examSubmission.submittedAt).toLocaleString("fa-IR")} · حد نصاب قبولی: ${threshold}`
+                : `زمان ارسال آزمون: ${new Date(examPayload.sentAt).toLocaleString("fa-IR")} · حد نصاب قبولی: ${threshold}`}
             </p>
           </div>
-          {examSubmission.autoScore !== null && (
-            <Badge variant={examSubmission.autoScore >= 60 ? "success" : "warning"} size="md">
-              نمره تستی: {examSubmission.autoScore} از ۱۰۰ ({examSubmission.correctCount} از {examSubmission.gradedQuestionsCount} صحیح)
-            </Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {examSubmission && examSubmission.autoScore !== null && (
+              <Badge variant={examSubmission.autoScore >= threshold ? "success" : "warning"} size="md">
+                نمره: {examSubmission.autoScore} از ۱۰۰
+              </Badge>
+            )}
+            {examSubmission && (
+              <Badge
+                variant={
+                  examSubmission.passed === true
+                    ? "success"
+                    : examSubmission.passed === false
+                      ? "danger"
+                      : "warning"
+                }
+                size="md"
+              >
+                {examSubmission.passed === true
+                  ? "قبول شده"
+                  : examSubmission.passed === false
+                    ? "مردود"
+                    : "در انتظار تصحیح مدیر علمی"}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -301,8 +410,45 @@ export const ViewStudyExamResultModal: React.FC<{
           })}
         </div>
 
+        {canReview && evaluationId && examSubmission && (
+          <div className="space-y-2.5 rounded-xl border border-[#087674]/20 bg-[#F8FBFD] p-3 text-xs">
+            <label className="block font-bold text-[#162F48]">
+              نمره نهایی آزمون از ۱۰۰ (اختیاری)
+              <input
+                type="number"
+                min={0}
+                max={100}
+                placeholder={examSubmission.autoScore !== null ? String(examSubmission.autoScore) : "مثلاً 85"}
+                value={reviewScore}
+                onChange={(e) => setReviewScore(e.target.value)}
+                className="mt-1 block w-40 rounded-lg border border-[#087674]/20 bg-white px-2.5 py-1.5 font-normal"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                loading={reviewing}
+                onClick={() => void submitReview(true)}
+              >
+                تأیید قبولی در آزمون
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={reviewing}
+                onClick={() => void submitReview(false)}
+              >
+                عدم قبولی در آزمون
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="flex justify-end border-t border-[#087674]/10 pt-3">
-          <Button type="button" variant="primary" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             بستن
           </Button>
         </div>

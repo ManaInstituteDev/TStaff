@@ -6,13 +6,11 @@ import {
 } from "../../shared/labels-fa.js";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  CheckCircle2,
   Clock,
   FolderGit2,
   History,
   Lock,
   Plus,
-  RotateCcw,
   UserRound,
 } from "../../shared/icons/index.js";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -29,6 +27,7 @@ import { orderSupervisorCases } from "./supervisor-user-profile.utils";
 import { ApiError, apiClient } from "../../shared/api-client.js";
 import { resolveWorkspaceProfileId } from "./profile-address.js";
 import { ResearchProfileStats } from "./ResearchProfileStats.js";
+import { ApprenticeEvaluationProcessCard } from "./ApprenticeEvaluationProcessCard.js";
 import { ResearchStageProgress } from "../research/ResearchStageProgress.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
@@ -500,53 +499,23 @@ export const SupervisorUserProfileView: React.FC<{
           aria-label="درخواست‌ها و موارد نیازمند رسیدگی"
         >
           {profile.pendingStudyEvaluationId && (
-            <Card variant="elevated" className="border-[#B43A31]/40 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[#162F48]">
-                    درخواست ارزیابی مطالعه و ارتقا به کارورز
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[#496479]">
-                    کارآموز مطالعه شیوه‌نامه‌ها را به پایان رسانده و منتظر
-                    ارزیابی علمی است.
-                  </p>
-                </div>
-                <Badge variant="danger" size="sm">
-                  نیازمند تصمیم
-                </Badge>
-              </div>
-              <label className="block text-sm">نمره کارآموزی (اختیاری)
-                <input type="number" min={0} step="any" value={evalScore} onChange={(event) => setEvalScore(event.target.value)}
-                  className="mt-1 block rounded-xl border border-[#087674]/20 bg-white p-2" />
-              </label>
-              <textarea
-                rows={2}
-                value={evalFeedback}
-                onChange={(e) => setEvalFeedback(e.target.value)}
-                placeholder="بازخورد علمی به کارآموز (اختیاری)..."
-                className="w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-2.5 text-sm text-[#162F48]"
-              />
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<RotateCcw className="h-3.5 w-3.5" />}
-                  loading={busyKey === "evaluation"}
-                  onClick={() => void decideEvaluation("REVISION_REQUIRED")}
-                >
-                  نیازمند مطالعه مجدد
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                  loading={busyKey === "evaluation"}
-                  onClick={() => void decideEvaluation("APPROVED")}
-                >
-                  تأیید و ارتقا به کارورز
-                </Button>
-              </div>
-            </Card>
+            <ApprenticeEvaluationProcessCard
+              evaluation={
+                profile.pendingStudyEvaluation ?? {
+                  id: profile.pendingStudyEvaluationId,
+                  createdAt: new Date().toISOString(),
+                }
+              }
+              apprenticeName={profile.fullName}
+              busy={busyKey === "evaluation"}
+              evalScore={evalScore}
+              evalFeedback={evalFeedback}
+              onEvalScoreChange={setEvalScore}
+              onEvalFeedbackChange={setEvalFeedback}
+              onDecide={decideEvaluation}
+              onRefresh={load}
+              onNotify={onNotify}
+            />
           )}
 
           {profile.changeRequests.map((req) => {

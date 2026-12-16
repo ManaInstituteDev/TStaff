@@ -23,6 +23,7 @@ type Notice = (
 const tabs = [
   { id: "admissions", label: "پذیرش علمی" },
   { id: "apprentices", label: "کارآموز" },
+  { id: "evaluations", label: "ارزیابی و آزمون" },
   { id: "researchers", label: "پژوهشگران" },
 ] as const;
 
@@ -67,7 +68,9 @@ export function SupervisorPeopleView({
       ? (requestedProvince ?? "")
       : "";
   const visibleTabs = tabs.filter(
-    ({ id }) => id !== "admissions" || provincial || tracking,
+    ({ id }) =>
+      (id !== "admissions" || provincial || tracking) &&
+      (id !== "evaluations" || (!byProvince && !provincial)),
   );
   const requestedTab = params.get("tab");
   const tab =
@@ -106,7 +109,9 @@ export function SupervisorPeopleView({
   const loadPeople = provincial ? loadProvincialPeople : undefined;
   const profilePath = provincial ? provincialProfilePath : undefined;
   const content =
-    tab === "apprentices" ? (
+    tab === "evaluations" ? (
+      <StudyEvaluationsView onNotify={onNotify} />
+    ) : tab === "apprentices" ? (
       !byProvince && !provincial && params.get("view") === "evaluations" ? (
         <StudyEvaluationsView onNotify={onNotify} />
       ) : (

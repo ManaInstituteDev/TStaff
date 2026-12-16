@@ -371,6 +371,7 @@ export type StudyExamQuestion = z.infer<typeof StudyExamQuestionSchema>;
 export const SendStudyExamDtoSchema = z.object({
   title: z.string().trim().min(3, "عنوان آزمون باید حداقل ۳ کاراکتر باشد").max(200),
   instructions: z.string().trim().max(2000).optional(),
+  passingScore: z.number().int().min(0).max(100).default(60),
   questions: z.array(StudyExamQuestionSchema).min(1, "حداقل یک سوال برای آزمون الزامی است").max(50),
 });
 export type SendStudyExamDto = z.infer<typeof SendStudyExamDtoSchema>;
@@ -393,11 +394,18 @@ export const SubmitStudyExamDtoSchema = z.object({
 });
 export type SubmitStudyExamDto = z.infer<typeof SubmitStudyExamDtoSchema>;
 
+export const ReviewStudyExamDtoSchema = z.object({
+  passed: z.boolean(),
+  score: z.number().finite().min(0).max(100).optional(),
+});
+export type ReviewStudyExamDto = z.infer<typeof ReviewStudyExamDtoSchema>;
+
 export const StudyExamSubmissionSchema = z.object({
   answers: z.array(StudyExamAnswerSchema),
   autoScore: z.number().finite().min(0).max(100).nullable(),
   correctCount: z.number().int().min(0),
   gradedQuestionsCount: z.number().int().min(0),
+  passed: z.boolean().nullable().optional(),
   submittedAt: z.string().datetime(),
 });
 export type StudyExamSubmission = z.infer<typeof StudyExamSubmissionSchema>;
@@ -1429,6 +1437,13 @@ export interface AccountProfile extends AccountProfileDetails {
 
 export type SupervisorTraineeProfile = import("./workflow.js").SupervisorWorkspaceUser & {
   accountDetails?: AccountProfileDetails | null;
+  pendingStudyEvaluation?: {
+    id: string;
+    notes?: string | null;
+    createdAt: string;
+    examPayload?: StudyExamPayload | null;
+    examSubmission?: StudyExamSubmission | null;
+  } | null;
 };
 
 export const DirectoryUserDtoSchema = z.object({

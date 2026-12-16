@@ -20,6 +20,7 @@ import {
   CreateManagerDtoSchema,
   UpdateManagerDtoSchema,
   RequestStudyEvaluationDtoSchema,
+  ReviewStudyExamDtoSchema,
   SendStudyExamDtoSchema,
   SubmitStudyExamDtoSchema,
   EvaluateStudyDtoSchema,
@@ -168,6 +169,16 @@ export class UsersController {
     return this.identityService.getPendingStudyEvaluations(request.user.id, request.user.roles ?? [request.user.role]);
   }
 
+  @Get("study-evaluations/exams/archive")
+  @RequireStage("INTERN")
+  @RequireRoles("SCIENTIFIC_SUPERVISOR")
+  @ApiOperation({
+    summary: "آرشیو آزمون‌های ساخته‌شده توسط مدیران علمی",
+  })
+  async getStudyExamArchive() {
+    return this.identityService.getStudyExamArchive();
+  }
+
   @Post("study-evaluations/:id/exam")
   @RequireStage("INTERN")
   @RequireRoles("SCIENTIFIC_SUPERVISOR")
@@ -202,6 +213,27 @@ export class UsersController {
   ) {
     const validated = SubmitStudyExamDtoSchema.parse(body);
     return this.identityService.submitStudyExam(id, request.user.id, validated);
+  }
+
+  @Post("study-evaluations/:id/exam/review")
+  @RequireStage("INTERN")
+  @RequireRoles("SCIENTIFIC_SUPERVISOR")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "کارتابل مدیر علمی: ثبت نتیجه تصحیح آزمون کارآموز (قبولی / عدم قبولی)",
+  })
+  async reviewStudyExam(
+    @Param("id") id: string,
+    @Req() request: any,
+    @Body() body: unknown,
+  ) {
+    const validated = ReviewStudyExamDtoSchema.parse(body);
+    return this.identityService.reviewStudyExam(
+      id,
+      request.user.id,
+      validated,
+      request.user.roles ?? [request.user.role],
+    );
   }
 
   @Post("study-evaluations/:id/decide")

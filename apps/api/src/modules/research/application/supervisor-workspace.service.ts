@@ -42,7 +42,7 @@ export class SupervisorWorkspaceService {
       ? scores ? scores.get(userId) ?? null : await this.researcherScores?.findByUserId(userId) ?? null
       : null;
     const cases = await this.research.listAccessibleCases(supervisorId, roles, userId);
-    const evaluation = await this.identity.getStudyEvaluationForUser(userId);
+    const evaluation = await this.identity.getStudyEvaluationForSupervisor(userId);
     const assignments = await this.assignments.getSupervisorsForUser(userId);
     const canCreateResearch = delegated
       ? assignments.some((item) => !item.revokedAt)
@@ -85,6 +85,15 @@ export class SupervisorWorkspaceService {
       pendingCount: dates.length,
       oldestPendingAt: dates.sort()[0] ?? null,
       pendingStudyEvaluationId: pendingEvaluation?.id ?? null,
+      pendingStudyEvaluation: pendingEvaluation
+        ? {
+            id: pendingEvaluation.id,
+            notes: pendingEvaluation.notes ?? null,
+            createdAt: pendingEvaluation.createdAt.toISOString(),
+            examPayload: pendingEvaluation.examPayload ?? null,
+            examSubmission: pendingEvaluation.examSubmission ?? null,
+          }
+        : null,
       changeRequests,
       canCreateResearch,
       ...(history ? { history } : {}),

@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { PrismaService } from "@tstaff/database";
-import type { Prisma } from "@tstaff/database";
+import { Prisma, PrismaService } from "@tstaff/database";
 import {
   provinceNameFromId,
   AccountProfileDetailsSchema,
@@ -536,6 +535,24 @@ export class PrismaUserRepository implements UserRepositoryPort {
     });
 
     return list.map(mapStudyEvaluation);
+  }
+
+  async getStudyExamArchive(): Promise<StudyEvaluationRecord[]> {
+    const list = await this.prisma.apprenticeEvaluation.findMany({
+      where: {
+        NOT: {
+          examPayload: { equals: Prisma.DbNull },
+        },
+      },
+      include: {
+        user: {
+          include: { profile: true },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    return list.map(mapStudyEvaluation).filter((item) => Boolean(item.examPayload));
   }
 
   async getStudyEvaluationByUserId(
