@@ -22,14 +22,16 @@ describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
   it.each([
     ["/admissions", { provincial: true }],
     ["/tracking/users", { tracking: true }],
-  ] as const)("shows admission, apprentice and researcher tabs in order on %s", (path, panel) => {
+  ] as const)("shows the role's people tabs in order on %s", (path, panel) => {
     const markup = renderToStaticMarkup(
       <StaticRouter location={path}>
         <SupervisorPeopleView {...panel} onNotify={vi.fn()} />
       </StaticRouter>,
     );
     expect(groupTabs(markup)).toEqual([
-      "پذیرش علمی", "کارآموز", "پژوهشگران",
+      "پذیرش علمی", "کارآموز",
+      ...("tracking" in panel ? ["ارزیابی و آزمون"] : []),
+      "پژوهشگران",
     ]);
     expect(markup).toContain(">کارآموز</button>");
     expect(markup).not.toContain("href=");
@@ -42,7 +44,7 @@ describe("People groups (FR-001, FR-027, AT-01, AT-24)", () => {
       </StaticRouter>,
     );
     expect(groupTabs(markup)).toEqual([
-      "کارآموز", "پژوهشگران",
+      "کارآموز", "ارزیابی و آزمون", "پژوهشگران",
     ]);
     expect(markup).toContain('data-panel="INTERN"');
     expect(markup).not.toContain('data-panel="admissions"');
