@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type {
   ScenarioBankForActivistItem,
   ScenarioExecutionDto,
@@ -34,6 +35,8 @@ const STATUS_BADGE: Record<
 };
 
 export const ActivistScenariosPage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedExecutionId = searchParams.get("executionId");
   const [tab, setTab] = useState<"bank" | "my">("bank");
   const [search, setSearch] = useState("");
   const [bankItems, setBankItems] = useState<ScenarioBankForActivistItem[]>([]);
@@ -67,6 +70,15 @@ export const ActivistScenariosPage: React.FC<{ onNotify: Notice }> = ({ onNotify
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!requestedExecutionId || myExecutions.length === 0) return;
+    const found = myExecutions.find((e) => e.id === requestedExecutionId);
+    if (found) {
+      setSelectedExecution(found);
+      setTab("my");
+    }
+  }, [requestedExecutionId, myExecutions]);
+
   const submitRequest = async () => {
     if (!requestTarget || busy) return;
     setBusy(true);
@@ -99,7 +111,14 @@ export const ActivistScenariosPage: React.FC<{ onNotify: Notice }> = ({ onNotify
     return (
       <ScenarioExecutionStepper
         execution={selectedExecution}
-        onBack={() => setSelectedExecution(null)}
+        onBack={() => {
+          setSelectedExecution(null);
+          if (requestedExecutionId) {
+            const next = new URLSearchParams(searchParams);
+            next.delete("executionId");
+            setSearchParams(next, { replace: true });
+          }
+        }}
         onUpdated={(next) => {
           setSelectedExecution(next);
           setMyExecutions((prev) => prev.map((item) => (item.id === next.id ? next : item)));

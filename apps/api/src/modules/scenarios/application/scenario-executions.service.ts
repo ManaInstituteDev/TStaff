@@ -472,10 +472,9 @@ export class ScenarioExecutionsService {
           stageType === "EXPERIENCE_RECORD"
             ? (dto.visualReportFileId ?? stage.visualReportFileId ?? null)
             : null,
-        questionAnswers:
-          stageType === "EXPERIENCE_RECORD" && dto.questionAnswers
-            ? (dto.questionAnswers as Prisma.InputJsonValue)
-            : undefined,
+        ...(stageType === "EXPERIENCE_RECORD" && dto.questionAnswers
+          ? { questionAnswers: dto.questionAnswers as Prisma.InputJsonValue }
+          : {}),
         executiveApproved: false,
         scientificApproved: false,
         submittedAt: new Date(),
