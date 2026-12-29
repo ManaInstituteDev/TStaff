@@ -24,6 +24,7 @@ import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
 import { DirectChatView } from "../features/messaging/DirectChatView.js";
+import { ScenarioExecutionsManagerView } from "../features/activist/ScenarioExecutionsManagerView.js";
 import { ScientificDashboardProvider } from "../features/supervision/ScientificDashboardContext.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
@@ -96,6 +97,8 @@ function RouteContent() {
     );
   }
 
+  if (pathname.startsWith("/scenario-executions"))
+    return <ScenarioExecutionsManagerView onNotify={notify} />;
   if (pathname.startsWith("/messages"))
     return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
@@ -308,6 +311,7 @@ const paths = [
   "/resource-bank/:resourceId",
   "/apprentice/dashboard",
   "/activist/:section",
+  "/scenario-executions",
   "/library",
   "/library/:documentId",
   "/messages",

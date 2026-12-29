@@ -19,6 +19,7 @@ export const ActivistOverviewPage: React.FC = () => {
   const { currentUser, chooseRole } = useAuth();
   const navigate = useNavigate();
   const [researchCount, setResearchCount] = useState<number | null>(null);
+  const [executionCount, setExecutionCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!currentUser?.id) return;
@@ -32,6 +33,14 @@ export const ActivistOverviewPage: React.FC = () => {
       })
       .catch(() => {
         if (active) setResearchCount(null);
+      });
+    void apiClient
+      .get<Array<{ id: string }>>("/scenario-executions/my")
+      .then((items) => {
+        if (active && Array.isArray(items)) setExecutionCount(items.length);
+      })
+      .catch(() => {
+        if (active) setExecutionCount(null);
       });
     return () => {
       active = false;
@@ -114,10 +123,12 @@ export const ActivistOverviewPage: React.FC = () => {
         <Card variant="default" className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-[#526e70]">
             <ClipboardCheck className="h-4 w-4 text-[#355657]" />
-            <span>وضعیت بخش‌های فاز دوم</span>
+            <span>سناریوهای اجرایی من</span>
           </div>
           <p className="text-base font-bold text-[#294749]">
-            نمای کلی فعال
+            {executionCount === null
+              ? "—"
+              : `${executionCount.toLocaleString("fa-IR")} سناریو`}
           </p>
         </Card>
       </section>
@@ -135,8 +146,8 @@ export const ActivistOverviewPage: React.FC = () => {
                   بانک سناریوها
                 </h3>
               </div>
-              <Badge variant="neutral" size="sm">
-                در حال آماده‌سازی
+              <Badge variant="success" size="sm">
+                فعال
               </Badge>
             </div>
             <p className="text-sm leading-6 text-[#526e70]">

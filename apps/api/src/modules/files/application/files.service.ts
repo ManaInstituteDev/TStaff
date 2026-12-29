@@ -50,7 +50,13 @@ export class FilesService {
     const extension = extname(safeOriginalName).toLowerCase();
     const type = fileType(extension, purpose);
     if (!type || (type.mime !== file.mimetype && !type.aliases?.includes(file.mimetype))) {
-      throw new InvalidFileError(purpose === "message" ? "نوع فایل پیوست مجاز نیست" : "فقط فایل PDF یا DOCX پذیرفته می‌شود");
+      throw new InvalidFileError(
+        purpose === "message"
+          ? "نوع فایل پیوست مجاز نیست"
+          : purpose === "visual_report"
+            ? "فقط فایل تصویری (PNG/JPG/WEBP) یا PDF/DOCX مجاز است"
+            : "فقط فایل PDF یا DOCX پذیرفته می‌شود",
+      );
     }
     if (!type.matches(file.buffer)) {
       throw new InvalidFileError("محتوای فایل با پسوند آن سازگار نیست");

@@ -23,6 +23,12 @@ export class FilesController {
     return this.files.upload(file, request.user.id);
   }
 
+  @Post("visual-report")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: maxFileSize, files: 1 } }))
+  async uploadVisualReport(@UploadedFile() file: { originalname: string; mimetype: string; size: number; buffer: Buffer }, @Req() request: any) {
+    return this.files.upload(file, request.user.id, "visual_report");
+  }
+
   @Post(":id/rescan")
   async rescan(@Param("id") id: string, @Req() request: any) {
     const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);

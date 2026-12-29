@@ -43,6 +43,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "کارنما", icon: "dashboard" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
+    { to: "/scenario-executions", label: "تخصیص سناریو", icon: "scenarios" },
     {
       to: "/supervision/people",
       label: "کاربران",
@@ -65,6 +66,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
   EXECUTIVE_DIRECTOR: [
     { to: "/tracking/pipeline", label: "کارنما", icon: "dashboard" },
     { to: "/executive/scenarios", label: "بانک سناریو", icon: "scenarios" },
+    { to: "/scenario-executions", label: "تخصیص سناریو", icon: "research" },
     { to: "/tracking/managers", label: "مدیران", icon: "managers" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
     { to: "/tracking/users", label: "کاربران", icon: "users" },
@@ -78,6 +80,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/tracking/managers", label: "مدیران", icon: "managers" },
     { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
+    { to: "/scenario-executions", label: "تخصیص سناریو", icon: "scenarios" },
     { to: "/library", label: "کتابخانه", icon: "library" },
     chatItem,
   ],
@@ -118,6 +121,10 @@ const researchers: SystemRole[] = [
 ];
 const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
   { pattern: /^\/executive\/scenarios\/?$/, roles: ["EXECUTIVE_DIRECTOR"] },
+  {
+    pattern: /^\/scenario-executions\/?$/,
+    roles: ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR"],
+  },
   {
     pattern: /^\/projects\/new\/?$/,
     roles: ["SCIENTIFIC_SUPERVISOR", "SYSTEM_ADMIN"],

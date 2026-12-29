@@ -39,7 +39,7 @@ export const AppPortalDispatcher: React.FC<AppPortalDispatcherProps> = ({ onNoti
     case "INTERN":
       return <InternPortal onNotify={onNotify} />;
     case "ACTIVIST":
-      return <ActivistPortal />;
+      return <ActivistPortal onNotify={onNotify} />;
     case "SCIENTIFIC_SUPERVISOR":
       return <ScientificSupervisorPortal onNotify={onNotify} />;
     case "PROVINCIAL_DIRECTOR":
