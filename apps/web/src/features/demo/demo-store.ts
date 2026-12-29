@@ -1,5 +1,5 @@
 import { hasEffectiveRole, isAccountProfileComplete } from "@tstaff/contracts";
-import type { AccountProfileDetails } from "@tstaff/contracts";
+import type { AccountProfileDetails, SystemRole } from "@tstaff/contracts";
 import { CreateResearchCaseDtoSchema, CreateStageSubmissionDtoSchema, RollbackStageDtoSchema, SubmitReviewDecisionDtoSchema } from "@tstaff/contracts";
 import {
   IRAN_PROVINCES,
@@ -530,6 +530,7 @@ function buildWorkspaceUsers(state: DemoState): SupervisorWorkspaceUser[] {
       pendingStudyEvaluationId: evalRow?.id ?? null,
       changeRequests: pendingReqs,
       canCreateResearch: Boolean(assignedDemoSupervisor(state, u)),
+      isActivist: u.roles?.includes("ACTIVIST") ?? false,
       history: [
         ...DEMO_SUPERVISOR_HISTORY.filter(({ aggregateId }) => cases.some(({ id }) => id === aggregateId)),
         ...(applicantMatch && DEMO_SCIENTIFIC_EVALUATIONS.some(({ userId }) => userId === u.id)
@@ -554,6 +555,36 @@ export function getDemoSupervisorTraineeProfile(userId: string) {
   const user = buildWorkspaceUsers(state).find((u) => u.id === userId);
   if (!user) throw new Error("پروفایل کاربر در محدوده دسترسی یافت نشد.");
   return { ...user, accountDetails: user.canCreateResearch ? state.accountProfiles?.[userId] ?? null : null };
+}
+
+export function promoteDemoUserToActivist(userId: string): CurrentUser {
+  return updateDemoState((state) => {
+    const actor = requireDemoSession(state);
+    if (!hasEffectiveRole([actor.role], "SCIENTIFIC_SUPERVISOR")) {
+      throw new Error("دسترسی به ارتقای کاربر مجاز نیست.");
+    }
+    const user = state.users.find((item) => item.id === userId);
+    if (!user || (!hasEffectiveRole([actor.role], "TRACKING_DIRECTOR") &&
+      assignedDemoSupervisor(state, user)?.id !== actor.id)) {
+      throw new Error("کاربر در محدودهٔ دسترسی یافت نشد.");
+    }
+    if (user.isSuspended || user.stage !== "INTERN" || user.roles?.includes("ACTIVIST")) {
+      throw new Error("این حساب شرایط ارتقا به کنشگر را ندارد.");
+    }
+    const promoted: CurrentUser = {
+      ...user,
+      roles: [...new Set<SystemRole>([...(user.roles ?? [user.role]), "INTERN", "ACTIVIST"])],
+    };
+    const next = {
+      ...state,
+      users: state.users.map((item) => item.id === userId ? promoted : item),
+    };
+    return {
+      state: addDemoNotification(next, userId, "USER_PROMOTED_ACTIVIST",
+        "ارتقا به نقش کنشگر", "اکنون می‌توانید بین پنل پژوهشگر و کنشگر جابه‌جا شوید."),
+      result: promoted,
+    };
+  });
 }
 
 export function getDemoTrainees() {
