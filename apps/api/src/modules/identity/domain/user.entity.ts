@@ -1,4 +1,9 @@
-import { UserAlreadyPromotedError, UserSuspendedError } from "./user-errors.js";
+import {
+  UserAlreadyActivistError,
+  UserAlreadyPromotedError,
+  UserNotResearcherForActivistError,
+  UserSuspendedError,
+} from "./user-errors.js";
 
 export type UserStageType = "APPRENTICE" | "INTERN";
 
@@ -112,6 +117,14 @@ export class User {
     return this.props.role;
   }
 
+  public get roles(): readonly string[] {
+    return this.props.roles?.length
+      ? this.props.roles
+      : this.props.role
+        ? [this.props.role]
+        : [];
+  }
+
   public get isMfaEnabled(): boolean {
     return this.props.isMfaEnabled;
   }
@@ -135,6 +148,25 @@ export class User {
       ...this.props,
       stage: "INTERN",
       role: "INTERN",
+      updatedAt: new Date(),
+    });
+  }
+
+  public promoteToActivist(): User {
+    if (!this.props.isActive) {
+      throw new UserSuspendedError(this.props.id);
+    }
+    if (this.props.stage !== "INTERN") {
+      throw new UserNotResearcherForActivistError(this.props.id);
+    }
+    if (this.roles.includes("ACTIVIST")) {
+      throw new UserAlreadyActivistError(this.props.id);
+    }
+    const nextRoles = [...new Set([...this.roles, "INTERN", "ACTIVIST"])];
+    return new User({
+      ...this.props,
+      role: this.props.role ?? "INTERN",
+      roles: nextRoles,
       updatedAt: new Date(),
     });
   }

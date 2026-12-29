@@ -8,6 +8,7 @@ const roles = [
   ["SUPPORT_DIRECTOR", "مدیر پشتیبانی"],
   ["SYSTEM_ADMIN", "مدیر سامانه"],
   ["INTERN", "کارورز"],
+  ["ACTIVIST", "کنشگر"],
   ["APPRENTICE", "کارآموز"],
 ];
 

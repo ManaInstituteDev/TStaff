@@ -759,6 +759,55 @@ export class IdentityService {
       .map((document) => ({ ...document, currentVersion: { ...document.currentVersion, isRequired: true } }));
   }
 
+  async promoteToActivist(
+    userId: string,
+    actorId: string,
+    actorRoles: string[] = [],
+    notes?: string,
+  ) {
+    if (
+      !hasEffectiveRole(actorRoles, "TRACKING_DIRECTOR") &&
+      (!this.assignmentsService ||
+        !(await this.assignmentsService.isSupervisorAssignedToUser(userId, actorId)))
+    ) {
+      throw new ForbiddenException("این کاربر به شما منتسب نشده است");
+    }
+
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new UserNotFoundError(userId);
+    }
+    const promoted = user.promoteToActivist();
+
+    if (!this.userRepo.grantRole) {
+      throw new BadRequestException("قابلیت ارتقا به کنشگر در این محیط فعال نیست");
+    }
+
+    const run = async () => {
+      await this.userRepo.grantRole!(userId, "ACTIVIST");
+      await this.auditService?.recordEvent({
+        aggregateType: "User",
+        aggregateId: userId,
+        actorId,
+        action: "USER_PROMOTED_ACTIVIST",
+        payload: {
+          stage: user.stage,
+          ...(notes?.trim() ? { notes: notes.trim() } : {}),
+        },
+      });
+      await this.notificationsService?.createNotification({
+        userId,
+        type: "USER_PROMOTED_ACTIVIST",
+        title: "ارتقا به نقش کنشگر",
+        body: "حساب شما به نقش کنشگر ارتقا یافت. اکنون می‌توانید از دکمهٔ تغییر فضا در نوار بالا بین پنل پژوهشگر و کنشگر جابه‌جا شوید.",
+        isCritical: false,
+      });
+      return promoted;
+    };
+
+    return this.transactions ? this.transactions.run(run) : run();
+  }
+
   async decideStudyEvaluation(
     evaluationId: string,
     supervisorId: string,

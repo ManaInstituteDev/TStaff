@@ -28,7 +28,7 @@ import {
 } from "../domain/user-errors.js";
 
 const roleDigits: Record<string, string> = {
-  APPRENTICE: "1", INTERN: "2", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
+  APPRENTICE: "1", INTERN: "2", ACTIVIST: "3", SCIENTIFIC_SUPERVISOR: "4", PROVINCIAL_DIRECTOR: "5",
   SUPPORT_DIRECTOR: "6", SYSTEM_ADMIN: "7", TRACKING_DIRECTOR: "8", EXECUTIVE_DIRECTOR: "9",
 };
 const codeCalendar = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
@@ -316,6 +316,19 @@ export class PrismaUserRepository implements UserRepositoryPort {
       orderBy: { createdAt: "desc" },
     });
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async grantRole(userId: string, roleName: string): Promise<void> {
+    const roleRecord = await this.prisma.role.upsert({
+      where: { name: roleName },
+      create: { name: roleName },
+      update: {},
+    });
+    await this.prisma.userRole.upsert({
+      where: { userId_roleId: { userId, roleId: roleRecord.id } },
+      create: { userId, roleId: roleRecord.id },
+      update: {},
+    });
   }
 
   async replaceRole(userId: string, roleName: string): Promise<void> {

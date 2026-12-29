@@ -52,6 +52,13 @@ function resolveSessionUser(user: CurrentUser, allowStoredRole: boolean): { user
   if (stored && roles.includes(stored)) {
     return { user: { ...user, role: stored, roles }, requiresSelection: false };
   }
+  // Researchers who are also activists switch smoothly via the in-app toggle
+  const isResearcherActivistPair =
+    roles.length === 2 && roles.includes("INTERN") && roles.includes("ACTIVIST");
+  if (isResearcherActivistPair) {
+    writeStoredRole("INTERN");
+    return { user: { ...user, role: "INTERN", roles }, requiresSelection: false };
+  }
   return { user: { ...user, role: roles[0]!, roles }, requiresSelection: true };
 }
 

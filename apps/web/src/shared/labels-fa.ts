@@ -10,7 +10,7 @@ export const statusLabelFa = (status: string) => ({
   RUNNING: "در حال اجرا", FAILED: "ناموفق", SUCCEEDED: "موفق", RESOLVED: "رسیدگی‌شده",
   CLOSED: "بسته", SOURCES_STAGE: "مرحله منابع", EXPLANATION_STAGE: "مرحله تبیین",
   PRESCRIPTION_STAGE: "مرحله تجویز", SCENARIO_STAGE: "مرحله سناریونویسی",
-  APPRENTICE: "کارآموز", INTERN: "کارورز", QUEUED: "در صف",
+  APPRENTICE: "کارآموز", INTERN: "کارورز", ACTIVIST: "کنشگر", QUEUED: "در صف",
 }[status] ?? "نامشخص");
 
 export const stageLabelFa = (stage: string) => ({
@@ -44,5 +44,6 @@ export const auditActionLabelFa = (action: string) => ({
   STAGE_REVIEWED: "بررسی مرحله", STAGE_ROLLED_BACK: "بازگشت مرحله",
   SOURCES_SUBMITTED: "ارسال منابع برای بررسی",
   USER_PROFILE_AVATAR_UPDATED: "تغییر تصویر حساب", USER_REACTIVATED: "فعال‌سازی حساب",
+  USER_PROMOTED_ACTIVIST: "ارتقای پژوهشگر به کنشگر",
   USER_SUSPENDED: "تعلیق حساب",
 }[action] ?? "رویداد سامانه");

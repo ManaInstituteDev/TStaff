@@ -38,6 +38,24 @@ export class UserAlreadyPromotedError extends DomainError {
   }
 }
 
+export class UserNotResearcherForActivistError extends DomainError {
+  constructor(userId: string) {
+    super(
+      `کاربر ${userId} پیش از ارتقا به کنشگر باید به پژوهشگر (کارورز) ارتقا یافته باشد`,
+      "USER_NOT_RESEARCHER",
+    );
+  }
+}
+
+export class UserAlreadyActivistError extends DomainError {
+  constructor(userId: string) {
+    super(
+      `کاربر ${userId} قبلاً به نقش کنشگر ارتقا یافته است`,
+      "USER_ALREADY_ACTIVIST",
+    );
+  }
+}
+
 export class InvalidApprovedApplicantSupervisorError extends DomainError {
   constructor() {
     super(

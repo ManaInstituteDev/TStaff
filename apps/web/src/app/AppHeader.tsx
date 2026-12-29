@@ -117,6 +117,11 @@ export function AppHeader() {
   const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
   const isScientificHome =
     scientific && pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
+  const canToggleActivist = Boolean(
+    currentUser.roles?.includes("INTERN") &&
+      currentUser.roles?.includes("ACTIVIST") &&
+      (currentUser.role === "INTERN" || currentUser.role === "ACTIVIST"),
+  );
 
   function openProfile() {
     setMenuOpen(false);
@@ -178,6 +183,30 @@ export function AppHeader() {
         </nav>
 
         <div className="workspace-sidebar__account">
+          {canToggleActivist && !mobile && (
+            <div
+              className="workspace-role-toggle"
+              role="group"
+              aria-label="تغییر فضای کاری پژوهشگر و کنشگر"
+            >
+              <button
+                type="button"
+                className="workspace-role-toggle__option"
+                aria-pressed={currentUser.role === "INTERN"}
+                onClick={() => switchRole("INTERN")}
+              >
+                پژوهشگر
+              </button>
+              <button
+                type="button"
+                className="workspace-role-toggle__option"
+                aria-pressed={currentUser.role === "ACTIVIST"}
+                onClick={() => switchRole("ACTIVIST")}
+              >
+                کنشگر
+              </button>
+            </div>
+          )}
           <NotificationBell key={currentUser.id} />
           <WorkspaceAccount
             onOpenProfile={openProfile}
@@ -233,6 +262,30 @@ export function AppHeader() {
             aria-label={mobile ? "منوی اصلی" : "بخش‌های بیشتر"}
             className="workspace-sidebar__navigation"
           >
+            {mobile && canToggleActivist && (
+              <div
+                className="workspace-role-toggle workspace-role-toggle--mobile"
+                role="group"
+                aria-label="تغییر فضای کاری پژوهشگر و کنشگر"
+              >
+                <button
+                  type="button"
+                  className="workspace-role-toggle__option"
+                  aria-pressed={currentUser.role === "INTERN"}
+                  onClick={() => switchRole("INTERN")}
+                >
+                  پژوهشگر
+                </button>
+                <button
+                  type="button"
+                  className="workspace-role-toggle__option"
+                  aria-pressed={currentUser.role === "ACTIVIST"}
+                  onClick={() => switchRole("ACTIVIST")}
+                >
+                  کنشگر
+                </button>
+              </div>
+            )}
             {(mobile ? items : items.slice(visibleCount)).map((item) =>
               renderLink(item, true),
             )}

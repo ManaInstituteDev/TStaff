@@ -64,6 +64,7 @@ const ACTION_LABELS: Record<string, string> = {
   SUPERVISOR_ASSIGNED: "انتساب مدیر علمی به کاربر/پژوهش",
   SUPERVISOR_REVOKED: "لغو انتساب مدیر علمی",
   USER_PROMOTED_INTERN: "ارتقای کارآموز به کارورز",
+  USER_PROMOTED_ACTIVIST: "ارتقای پژوهشگر به کنشگر",
   USER_SUSPENDED: "تعلیق حساب کاربری",
   USER_REACTIVATED: "فعال‌سازی مجدد حساب کاربری",
   RESEARCHER_SCORE_RECORDED: "ثبت یا ویرایش نمره پژوهشگر",
@@ -203,6 +204,28 @@ export const SupervisorUserProfileView: React.FC<{
     } catch (error) {
       onNotify("error", "ثبت نمره انجام نشد", error instanceof Error ? error.message : undefined);
     } finally { setBusyKey(null); }
+  };
+
+  const promoteToActivist = async () => {
+    if (!profile || profile.stage !== "INTERN" || profile.isActivist || provincial || !profile.canCreateResearch) return;
+    setBusyKey("promote-activist");
+    try {
+      await apiClient.post(`/users/${encodeURIComponent(profile.id)}/promote-activist`, {});
+      onNotify(
+        "success",
+        "ارتقا به کنشگر انجام شد",
+        `حساب «${profile.fullName}» اکنون علاوه بر پژوهشگر، دسترسی پنل کنشگر را نیز دارد.`,
+      );
+      await load();
+    } catch (error) {
+      onNotify(
+        "error",
+        "ارتقا به کنشگر انجام نشد",
+        error instanceof Error ? error.message : undefined,
+      );
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const decideEvaluation = async (
@@ -353,13 +376,33 @@ export const SupervisorUserProfileView: React.FC<{
                 <UserRound className="h-5 w-5 text-[#087674]" />
                 اطلاعات کاربری
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant={profile.stage === "INTERN" ? "info" : "neutral"}
                   size="sm"
                 >
                   {profile.stage === "INTERN" ? "کارورز" : "کارآموز"}
                 </Badge>
+                {profile.isActivist && (
+                  <Badge variant="success" size="sm">
+                    کنشگر
+                  </Badge>
+                )}
+                {!provincial &&
+                  profile.stage === "INTERN" &&
+                  profile.canCreateResearch &&
+                  !profile.isActivist && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      loading={busyKey === "promote-activist"}
+                      disabled={busyKey !== null}
+                      onClick={() => void promoteToActivist()}
+                    >
+                      ارتقا به کنشگر
+                    </Button>
+                  )}
                 {profile.pendingCount > 0 && (
                   <Badge variant="danger" dot size="sm">
                     {profile.pendingCount} مورد نیازمند اقدام

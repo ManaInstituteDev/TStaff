@@ -138,6 +138,50 @@
   flex: none;
 }
 
+.workspace-role-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.2rem;
+  border: 1px solid #cfe0df;
+  border-radius: 999px;
+  background: #edf6f6;
+}
+
+.workspace-role-toggle--mobile {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  margin-block-end: 0.5rem;
+  border-color: #ffffff30;
+  background: #ffffff19;
+}
+
+.workspace-role-toggle__option {
+  min-block-size: 2.125rem;
+  padding-inline: 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.workspace-role-toggle--mobile .workspace-role-toggle__option {
+  color: #e2f3f3;
+}
+
+.workspace-role-toggle__option[aria-pressed="true"] {
+  background: var(--forest);
+  color: #fff;
+}
+
+.workspace-role-toggle--mobile .workspace-role-toggle__option[aria-pressed="true"] {
+  background: var(--page);
+  color: var(--ink);
+}
+
 .workspace-sidebar__icon-button > .animated-icon {
   width: 1.5rem;
   height: 1.5rem;

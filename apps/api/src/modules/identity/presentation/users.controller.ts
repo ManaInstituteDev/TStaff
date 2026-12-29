@@ -19,6 +19,7 @@ import {
   ReactivateUserDtoSchema,
   CreateManagerDtoSchema,
   UpdateManagerDtoSchema,
+  PromoteToActivistDtoSchema,
   RequestStudyEvaluationDtoSchema,
   ReviewStudyExamDtoSchema,
   SendStudyExamDtoSchema,
@@ -234,6 +235,29 @@ export class UsersController {
       validated,
       request.user.roles ?? [request.user.role],
     );
+  }
+
+  @Post(":id/promote-activist")
+  @RequireStage("INTERN")
+  @RequireRoles("SCIENTIFIC_SUPERVISOR")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "ارتقای پژوهشگر (کارورز) به نقش کنشگر با حفظ نقش پژوهشگر",
+  })
+  async promoteToActivist(
+    @Param("id") id: string,
+    @Req() request: any,
+    @Body() body: unknown,
+  ) {
+    const validated = PromoteToActivistDtoSchema.parse(body ?? {});
+    const roles: string[] = request.user.roles ?? [request.user.role];
+    const promoted = await this.identityService.promoteToActivist(
+      id,
+      request.user.id,
+      roles,
+      validated.notes,
+    );
+    return promoted.toJSON();
   }
 
   @Post("study-evaluations/:id/decide")

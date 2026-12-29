@@ -9,6 +9,7 @@ import "./workspace-account.css";
 const roleInitials: Record<SystemRole, string | undefined> = {
   APPRENTICE: "کر",
   INTERN: "کا",
+  ACTIVIST: "کن",
   SCIENTIFIC_SUPERVISOR: undefined,
   PROVINCIAL_DIRECTOR: "اس",
   TRACKING_DIRECTOR: "پی",

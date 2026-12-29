@@ -307,6 +307,7 @@ const paths = [
   "/resource-bank",
   "/resource-bank/:resourceId",
   "/apprentice/dashboard",
+  "/activist/:section",
   "/library",
   "/library/:documentId",
   "/messages",

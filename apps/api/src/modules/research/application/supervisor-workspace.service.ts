@@ -27,7 +27,14 @@ export class SupervisorWorkspaceService {
 
   async list(supervisorId: string, roles: string[] = ["SCIENTIFIC_SUPERVISOR"]): Promise<{ users: SupervisorWorkspaceUser[]; total: number }> {
     const userIds = hasEffectiveRole(roles, "TRACKING_DIRECTOR")
-      ? (await this.identity.getDirectoryUsers()).filter((user) => user.role === "APPRENTICE" || user.role === "INTERN").map(({ id }) => id)
+      ? (await this.identity.getDirectoryUsers())
+          .filter((user) =>
+            user.role === "APPRENTICE" ||
+            user.role === "INTERN" ||
+            user.roles?.includes("INTERN") ||
+            user.roles?.includes("APPRENTICE"),
+          )
+          .map(({ id }) => id)
       : await this.research.getAssignedUserIds(supervisorId);
     const scores = new Map((await this.researcherScores?.findByUserIds(userIds) ?? []).map((score) => [score.userId, score]));
     const users = prioritizeWorkspaceUsers(await Promise.all(userIds.map((userId) => this.detail(supervisorId, userId, false, roles, scores))));
@@ -96,6 +103,7 @@ export class SupervisorWorkspaceService {
         : null,
       changeRequests,
       canCreateResearch,
+      isActivist: user.roles.includes("ACTIVIST"),
       ...(history ? { history } : {}),
       ...(includeHistory && accountDetails ? { accountDetails } : {}),
     };

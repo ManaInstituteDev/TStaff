@@ -4,6 +4,7 @@ import { ExecutiveScenarioQueue } from "./executive-director/ExecutiveScenarioQu
 import { useAuth } from "../features/auth/AuthContext.js";
 import { ApprenticePortal } from "./apprentice/ApprenticePortal.js";
 import { InternPortal } from "./intern/InternPortal.js";
+import { ActivistPortal } from "./activist/ActivistPortal.js";
 import { ScientificSupervisorPortal } from "./scientific-supervisor/ScientificSupervisorPortal.js";
 import { ProvincialDirectorPortal } from "./provincial-director/ProvincialDirectorPortal.js";
 import { SupportDirectorPortal } from "./support-director/SupportDirectorPortal.js";
@@ -37,6 +38,8 @@ export const AppPortalDispatcher: React.FC<AppPortalDispatcherProps> = ({ onNoti
       return <ApprenticePortal onNotify={onNotify} />;
     case "INTERN":
       return <InternPortal onNotify={onNotify} />;
+    case "ACTIVIST":
+      return <ActivistPortal />;
     case "SCIENTIFIC_SUPERVISOR":
       return <ScientificSupervisorPortal onNotify={onNotify} />;
     case "PROVINCIAL_DIRECTOR":

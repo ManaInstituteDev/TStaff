@@ -188,6 +188,7 @@ export type PromoteToInternDto = z.infer<typeof PromoteToInternDtoSchema>;
 export const SystemRoleSchema = z.enum([
   "APPRENTICE",
   "INTERN",
+  "ACTIVIST",
   "SCIENTIFIC_SUPERVISOR",
   "PROVINCIAL_DIRECTOR",
   "SUPPORT_DIRECTOR",
@@ -196,6 +197,11 @@ export const SystemRoleSchema = z.enum([
   "SYSTEM_ADMIN",
 ]);
 export type SystemRole = z.infer<typeof SystemRoleSchema>;
+
+export const PromoteToActivistDtoSchema = z.object({
+  notes: z.string().trim().max(2000).optional(),
+});
+export type PromoteToActivistDto = z.infer<typeof PromoteToActivistDtoSchema>;
 
 const trackingCapabilities = new Set(["SCIENTIFIC_SUPERVISOR", "PROVINCIAL_DIRECTOR"]);
 const executiveCapabilities = new Set([
@@ -1496,16 +1502,18 @@ export const UserCredentialsDtoSchema = z.object({
 });
 export type UserCredentialsDto = z.infer<typeof UserCredentialsDtoSchema>;
 
-const REGULAR_USER_ROLES = new Set(["APPRENTICE", "INTERN"]);
+const REGULAR_USER_ROLES = new Set(["APPRENTICE", "INTERN", "ACTIVIST"]);
 const TRACKING_CREDENTIAL_TARGETS = new Set([
   "APPRENTICE",
   "INTERN",
+  "ACTIVIST",
   "SCIENTIFIC_SUPERVISOR",
   "PROVINCIAL_DIRECTOR",
 ]);
 const EXECUTIVE_CREDENTIAL_TARGETS = new Set([
   "APPRENTICE",
   "INTERN",
+  "ACTIVIST",
   "SCIENTIFIC_SUPERVISOR",
   "PROVINCIAL_DIRECTOR",
   "SUPPORT_DIRECTOR",

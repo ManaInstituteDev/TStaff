@@ -85,6 +85,7 @@ export const SupervisorWorkspaceUserSchema = z.object({
   pendingCount: z.number().int().nonnegative(), oldestPendingAt: z.string().nullable(),
   pendingStudyEvaluationId: z.string().nullable(), changeRequests: z.array(ResearchChangeRequestDtoSchema),
   canCreateResearch: z.boolean().default(false),
+  isActivist: z.boolean().optional(),
   history: z.array(SupervisorHistoryEventSchema).optional(),
 });
 export type SupervisorWorkspaceUser = z.infer<typeof SupervisorWorkspaceUserSchema>;

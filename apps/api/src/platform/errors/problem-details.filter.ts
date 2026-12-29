@@ -139,6 +139,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
       case "INVALID_APPLICANT_STATUS_TRANSITION":
       case "USER_ALREADY_PROMOTED":
+      case "USER_ALREADY_ACTIVIST":
       case "APPLICANT_ALREADY_EXISTS":
       case "MAIN_SUPERVISOR_ALREADY_ASSIGNED":
       case "COLLABORATOR_SUPERVISOR_ALREADY_ASSIGNED":
@@ -156,6 +157,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         return { status: HttpStatus.CONFLICT, title: "تعارض در وضعیت داده" };
 
       case "INVALID_AGE":
+      case "USER_NOT_RESEARCHER":
       case "INCOMPLETE_SOURCES_STAGE":
       case "DOCUMENT_FILE_NOT_READY":
       case "INVALID_CONVERSATION_PARTICIPANTS":

@@ -11,6 +11,7 @@ export interface NavigationItem {
 export const ROLE_LABELS: Record<SystemRole, string> = {
   APPRENTICE: "کارآموز",
   INTERN: "پژوهشگر (کارورز)",
+  ACTIVIST: "کنشگر",
   SCIENTIFIC_SUPERVISOR: "مدیر علمی",
   PROVINCIAL_DIRECTOR: "مدیر استانی",
   TRACKING_DIRECTOR: "مدیر پیگیری",
@@ -34,6 +35,11 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     chatItem,
   ],
   INTERN: [{ to: "/projects", label: "کارنما", icon: "dashboard" }, ...userItems],
+  ACTIVIST: [
+    { to: "/activist/overview", label: "نمای کلی", icon: "dashboard" },
+    { to: "/activist/scenarios", label: "بانک سناریوها", icon: "scenarios" },
+    { to: "/activist/forum", label: "تالار گفت‌وگو", icon: "messages" },
+  ],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "کارنما", icon: "dashboard" },
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
@@ -144,6 +150,10 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR"],
   },
   { pattern: /^\/apprentice\/dashboard\/?$/, roles: ["APPRENTICE"] },
+  {
+    pattern: /^\/activist\/(?:overview|scenarios|forum)\/?$/,
+    roles: ["ACTIVIST"],
+  },
   {
     pattern: /^\/library(?:\/[^/]+)?\/?$/,
     roles: ["INTERN", "SCIENTIFIC_SUPERVISOR"],
