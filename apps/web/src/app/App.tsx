@@ -25,6 +25,7 @@ import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
 import { DirectChatView } from "../features/messaging/DirectChatView.js";
 import { ScenarioExecutionsManagerView } from "../features/activist/ScenarioExecutionsManagerView.js";
+import { MagazinePage } from "../features/magazine/MagazinePage.js";
 import { ScientificDashboardProvider } from "../features/supervision/ScientificDashboardContext.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
@@ -97,6 +98,8 @@ function RouteContent() {
     );
   }
 
+  if (pathname.startsWith("/magazine"))
+    return <MagazinePage onNotify={notify} />;
   if (pathname.startsWith("/scenario-executions"))
     return <ScenarioExecutionsManagerView onNotify={notify} />;
   if (pathname.startsWith("/messages"))
@@ -312,6 +315,7 @@ const paths = [
   "/apprentice/dashboard",
   "/activist/:section",
   "/scenario-executions",
+  "/magazine",
   "/library",
   "/library/:documentId",
   "/messages",

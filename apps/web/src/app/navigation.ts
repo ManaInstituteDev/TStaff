@@ -25,13 +25,16 @@ export function getRoleLabel(role: string): string {
 }
 
 const chatItem: NavigationItem = { to: "/messages", label: "گپ", icon: "messages" };
+const magazineItem: NavigationItem = { to: "/magazine", label: "مجله", icon: "magazine" };
 const userItems: NavigationItem[] = [
   { to: "/library", label: "کتابخانه", icon: "library" },
+  magazineItem,
   chatItem,
 ];
 const menus: Record<SystemRole, NavigationItem[]> = {
   APPRENTICE: [
     { to: "/apprentice/dashboard", label: "کارنما", icon: "dashboard" },
+    magazineItem,
     chatItem,
   ],
   INTERN: [{ to: "/projects", label: "کارنما", icon: "dashboard" }, ...userItems],
@@ -39,6 +42,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/activist/overview", label: "نمای کلی", icon: "dashboard" },
     { to: "/activist/scenarios", label: "بانک سناریوها", icon: "scenarios" },
     { to: "/activist/forum", label: "تالار گفت‌وگو", icon: "messages" },
+    magazineItem,
   ],
   SCIENTIFIC_SUPERVISOR: [
     { to: "/supervision/dashboard", label: "کارنما", icon: "dashboard" },
@@ -55,11 +59,13 @@ const menus: Record<SystemRole, NavigationItem[]> = {
       ],
     },
     { to: "/library", label: "کتابخانه", icon: "library" },
+    magazineItem,
     chatItem,
   ],
   PROVINCIAL_DIRECTOR: [
     { to: "/province/metrics", label: "کارنما", icon: "dashboard" },
     { to: "/admissions", label: "کاربران", icon: "users" },
+    magazineItem,
     chatItem,
     { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
   ],
@@ -72,6 +78,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/tracking/users", label: "کاربران", icon: "users" },
     { to: "/library", label: "کتابخانه", icon: "library" },
     { to: "/resource-bank", label: "بانک منابع", icon: "resources" },
+    magazineItem,
     chatItem,
   ],
   TRACKING_DIRECTOR: [
@@ -82,11 +89,13 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/supervision/research", label: "مسئله‌پژوهی‌ها", icon: "research" },
     { to: "/scenario-executions", label: "تخصیص سناریو", icon: "scenarios" },
     { to: "/library", label: "کتابخانه", icon: "library" },
+    magazineItem,
     chatItem,
   ],
   SUPPORT_DIRECTOR: [
     { to: "/support/tickets", label: "درخواست‌های پشتیبانی", icon: "dashboard" },
     { to: "/support/users", label: "کاربران", icon: "users" },
+    magazineItem,
     chatItem,
   ],
   SYSTEM_ADMIN: [
@@ -96,6 +105,7 @@ const menus: Record<SystemRole, NavigationItem[]> = {
     { to: "/management/managers", label: "مدیران", icon: "managers" },
     { to: "/management/users", label: "کاربران", icon: "users" },
     { to: "/management/health", label: "سلامت سامانه", icon: "health" },
+    magazineItem,
   ],
 };
 export function getNavigation(role: SystemRole): NavigationItem[] {
@@ -157,6 +167,20 @@ const routeRules: Array<{ pattern: RegExp; roles: SystemRole[] }> = [
     roles: ["PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR"],
   },
   { pattern: /^\/apprentice\/dashboard\/?$/, roles: ["APPRENTICE"] },
+  {
+    pattern: /^\/magazine\/?$/,
+    roles: [
+      "APPRENTICE",
+      "INTERN",
+      "ACTIVIST",
+      "SCIENTIFIC_SUPERVISOR",
+      "PROVINCIAL_DIRECTOR",
+      "TRACKING_DIRECTOR",
+      "EXECUTIVE_DIRECTOR",
+      "SUPPORT_DIRECTOR",
+      "SYSTEM_ADMIN",
+    ],
+  },
   {
     pattern: /^\/activist\/(?:overview|scenarios|forum)\/?$/,
     roles: ["ACTIVIST"],

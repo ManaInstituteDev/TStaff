@@ -182,6 +182,12 @@
   color: var(--ink);
 }
 
+.magazine-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #7c9294;
+  pointer-events: none;
+}
+
 .workspace-sidebar__icon-button > .animated-icon {
   width: 1.5rem;
   height: 1.5rem;

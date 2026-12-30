@@ -23,6 +23,7 @@ export const auditEntityLabelFa = (entity: string) => ({
   ProvincialScope: "قلمرو استانی", ResourceReferral: "ارجاع منبع",
   UserManagerGrant: "دسترسی مدیر به کاربر", Scenario: "سناریو",
   ScenarioExecution: "اجرای سناریو",
+  MagazineArticle: "مقاله مجله",
 }[entity] ?? "رکورد سامانه");
 
 export const auditActionLabelFa = (action: string) => ({
@@ -52,5 +53,10 @@ export const auditActionLabelFa = (action: string) => ({
   SCENARIO_EXECUTION_REJECTED: "رد انتخاب سناریو توسط مدیر پیگیری",
   SCENARIO_EXECUTION_STAGE_SUBMITTED: "ارسال مرحله اجرای سناریو",
   SCENARIO_EXECUTION_STAGE_REVIEWED: "بررسی مرحله اجرای سناریو",
+  MAGAZINE_ARTICLE_CREATED: "ایجاد پیش‌نویس مقاله مجله",
+  MAGAZINE_ARTICLE_SUBMITTED: "ارسال مقاله مجله برای تأیید علمی",
+  MAGAZINE_ARTICLE_SCIENTIFIC_APPROVED: "تأیید علمی مقاله مجله",
+  MAGAZINE_ARTICLE_REVISION_REQUIRED: "درخواست اصلاح مقاله مجله",
+  MAGAZINE_ARTICLE_PUBLISHED: "تأیید و انتشار مقاله مجله",
   USER_SUSPENDED: "تعلیق حساب",
 }[action] ?? "رویداد سامانه");

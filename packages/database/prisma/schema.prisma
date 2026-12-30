@@ -116,6 +116,7 @@ model User {
   uploadedLibraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentUploader")
   documentReadProgress DocumentReadProgress[] @relation("DocumentReadUser")
   scenarioExecutions    ScenarioExecution[] @relation("ScenarioExecutionActivist")
+  magazineArticles      MagazineArticle[]   @relation("MagazineAuthor")
 
   @@map("users")
 }
@@ -581,6 +582,7 @@ model StoredObject {
   applicantResume Applicant? @relation("ApplicantResume")
   scenarioExecutionFiles ScenarioExecutionStage[] @relation("ScenarioExecutionFile")
   scenarioExecutionVisualReports ScenarioExecutionStage[] @relation("ScenarioExecutionVisualReport")
+  magazineBanners MagazineArticle[] @relation("MagazineBanner")
 
   @@map("stored_objects")
 }
@@ -979,4 +981,45 @@ model ScenarioExecutionReview {
   @@unique([stageId, submissionVersion, reviewerRole])
   @@index([stageId])
   @@map("scenario_execution_reviews")
+}
+
+// ----------------------------------------------------------------------------
+// 9. Magazine Articles (Researcher write -> Scientific -> Tracking -> Publish)
+// ----------------------------------------------------------------------------
+
+enum MagazineArticleStatus {
+  DRAFT
+  PENDING_SCIENTIFIC
+  PENDING_TRACKING
+  REVISION_REQUIRED
+  PUBLISHED
+}
+
+model MagazineArticle {
+  id                   String                @id @default(uuid())
+  authorId             String                @map("author_id")
+  supervisorId         String?               @map("supervisor_id")
+  title                String
+  topic                String
+  contentHtml          String                @map("content_html") @db.Text
+  bannerFileId         String?               @map("banner_file_id")
+  status               MagazineArticleStatus @default(DRAFT)
+  scientificReviewerId String?               @map("scientific_reviewer_id")
+  scientificNote       String?               @map("scientific_note") @db.Text
+  scientificReviewedAt DateTime?             @map("scientific_reviewed_at")
+  trackingReviewerId   String?               @map("tracking_reviewer_id")
+  trackingNote         String?               @map("tracking_note") @db.Text
+  trackingReviewedAt   DateTime?             @map("tracking_reviewed_at")
+  publishedAt          DateTime?             @map("published_at")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+
+  author     User          @relation("MagazineAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  bannerFile StoredObject? @relation("MagazineBanner", fields: [bannerFileId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+  @@index([supervisorId])
+  @@index([topic])
+  @@map("magazine_articles")
 }

@@ -5,6 +5,7 @@ import { ResourcesService } from "../../resources/application/resources.service.
 import { ReviewsService } from "../../reviews/application/reviews.service.js";
 import { ScenariosService } from "../../scenarios/application/scenarios.service.js";
 import { ScenarioExecutionsService } from "../../scenarios/application/scenario-executions.service.js";
+import { MagazineService } from "../../magazine/application/magazine.service.js";
 import type { FileAccessPort } from "../application/ports/files.ports.js";
 
 /** Resolve public feature services lazily because those features also use FilesService. */
@@ -18,13 +19,15 @@ export class AttachedFileAccessPolicy implements FileAccessPort {
     const research = this.modules.get(ResearchService, { strict: false });
     const scenarios = this.modules.get(ScenariosService, { strict: false });
     const executions = this.modules.get(ScenarioExecutionsService, { strict: false });
-    const [resourceCases, submissionCases, scenarioCases, executionAllowed] = await Promise.all([
+    const magazine = this.modules.get(MagazineService, { strict: false });
+    const [resourceCases, submissionCases, scenarioCases, executionAllowed, bannerAllowed] = await Promise.all([
       resources.getFileCaseIds(fileId),
       reviews.getFileCaseIds(fileId),
       scenarios.getFileCaseIds(fileId),
       executions.canUserDownloadFile(fileId, userId, roles),
+      magazine.canUserDownloadBanner(fileId, userId, roles),
     ]);
-    if (executionAllowed) return true;
+    if (executionAllowed || bannerAllowed) return true;
     for (const caseId of new Set([...resourceCases, ...submissionCases, ...scenarioCases])) {
       if (await research.canUserAccessCase(caseId, userId, roles)) return true;
     }
