@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  hasEffectiveRole,
   MAGAZINE_STATUS_LABELS,
   type MagazineArticleDto,
   type MagazineArticleStatus,
@@ -11,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Trash2,
 } from "../../shared/icons/index.js";
 import { useAuth } from "../auth/AuthContext.js";
 import { apiClient } from "../../shared/api-client.js";
@@ -67,6 +69,9 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
     roles.includes("EXECUTIVE_DIRECTOR");
   const isTrackingReviewer =
     roles.includes("TRACKING_DIRECTOR") || roles.includes("EXECUTIVE_DIRECTOR");
+  const canDelete =
+    hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
+    hasEffectiveRole(roles, "SYSTEM_ADMIN");
 
   const [tab, setTab] = useState<"published" | "mine" | "reviews">("published");
   const [search, setSearch] = useState("");
@@ -292,6 +297,26 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
     }
   };
 
+  const handleDelete = async (article: MagazineArticleDto) => {
+    const confirmed = await confirm({
+      title: "حذف مقاله از مجله",
+      message: `آیا از حذف کامل مقاله «${article.title}» از سامانه مطمئن هستید؟ این عملیات قابل بازگشت نیست.`,
+      variant: "danger",
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      await apiClient.delete(`/magazine/${encodeURIComponent(article.id)}`);
+      onNotify("success", "مقاله از مجله حذف شد");
+      if (readingArticle?.id === article.id) setReadingArticle(null);
+      await loadData();
+    } catch (err) {
+      onNotify("error", "حذف مقاله انجام نشد", err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (readingArticle) {
     const safeHtml = sanitizeRichHtml(readingArticle.contentHtml);
     return (
@@ -305,9 +330,23 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
           >
             بازگشت به مجله
           </Button>
-          <Badge variant={STATUS_BADGE[readingArticle.status]} size="sm">
-            {MAGAZINE_STATUS_LABELS[readingArticle.status]}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={STATUS_BADGE[readingArticle.status]} size="sm">
+              {MAGAZINE_STATUS_LABELS[readingArticle.status]}
+            </Badge>
+            {canDelete && (
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+                loading={busy}
+                onClick={() => void handleDelete(readingArticle)}
+              >
+                حذف مقاله
+              </Button>
+            )}
+          </div>
         </div>
 
         <Card variant="elevated" className="overflow-hidden p-0">
@@ -579,6 +618,20 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
                     </p>
                   </div>
                 </button>
+                {canDelete && (
+                  <div className="flex justify-end border-t border-[var(--line)] bg-[var(--surface-muted)] px-3 py-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      loading={busy}
+                      onClick={() => void handleDelete(article)}
+                    >
+                      حذف مقاله
+                    </Button>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
@@ -633,6 +686,18 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
                   >
                     مشاهده مقاله
                   </Button>
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      loading={busy}
+                      onClick={() => void handleDelete(article)}
+                    >
+                      حذف مقاله
+                    </Button>
+                  )}
                   {(article.status === "DRAFT" ||
                     article.status === "REVISION_REQUIRED") && (
                     <>
@@ -697,6 +762,18 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
                   >
                     مطالعه متن کامل و بنر
                   </Button>
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      loading={busy}
+                      onClick={() => void handleDelete(article)}
+                    >
+                      حذف مقاله
+                    </Button>
+                  )}
                 </div>
 
                 {(canScientific || canTracking) && (
