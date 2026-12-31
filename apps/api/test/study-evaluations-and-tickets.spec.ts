@@ -4,6 +4,8 @@ import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import { AppModule } from "../src/app.module.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
 import { DOCUMENTS_REPOSITORY } from "../src/modules/documents/application/ports/documents.ports.js";
 import { FilesService } from "../src/modules/files/application/files.service.js";
@@ -120,6 +122,8 @@ describe("Study Evaluations & Support Tickets E2E Integration", () => {
       })
       .overrideProvider(FilesService)
       .useValue({ isAvailable: async () => true, assertReadyForUse: async () => {} })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
 
     app = moduleRef.createNestApplication();

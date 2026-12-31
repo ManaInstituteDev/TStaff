@@ -171,6 +171,10 @@ export class PrismaUserRepository implements UserRepositoryPort {
     await this.prisma.userSession.deleteMany({ where: { tokenHash } });
   }
 
+  async revokeAllSessionsForUser(userId: string): Promise<void> {
+    await this.prisma.userSession.deleteMany({ where: { userId } });
+  }
+
   async getAccountProfile(userId: string): Promise<AccountProfile> {
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

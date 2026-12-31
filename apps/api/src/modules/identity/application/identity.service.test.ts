@@ -403,7 +403,7 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
     expect(result.user.isActive).toBe(true);
   });
 
-  it("keeps showing the user's current password in credentials after password change", async () => {
+  it("clears reversible onboarding credentials and stops exposing password after change (C-2)", async () => {
     const user = await identityService.createUserFromApprovedApplicant({
       initialSupervisorId: SUPERVISOR_ID,
       id: "app-cred-1",
@@ -429,26 +429,27 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
       newPassword: "NewSecurePassword123",
     });
     expect(updated.mustChangePassword).toBe(false);
-    expect(updated.initialPasswordEncrypted).toBeTruthy();
+    expect(updated.initialPasswordEncrypted).toBeNull();
 
-    // Login with new password works
+    // Login with new password works and does NOT re-encrypt chosen password
     const loggedIn = await identityService.login({
       phoneNumber: "09127778899",
       password: "NewSecurePassword123",
     });
     expect(loggedIn.user.mustChangePassword).toBe(false);
+    expect(loggedIn.user.initialPasswordEncrypted).toBeNull();
 
-    // Credentials now show the updated current password
+    // Credentials no longer expose the user's personal password
     const credsAfter = await identityService.getUserCredentials(
       user.id,
       "admin-1",
       ["SYSTEM_ADMIN"],
     );
-    expect(credsAfter.initialPassword).toBe("NewSecurePassword123");
+    expect(credsAfter.initialPassword).toBeNull();
     expect(credsAfter.mustChangePassword).toBe(false);
   });
 
-  it("exposes plaintext passwordHash directly when initialPasswordEncrypted is absent", async () => {
+  it("never falls back to exposing raw passwordHash when initialPasswordEncrypted is absent (C-2)", async () => {
     const legacyPlainUser = User.reconstitute({
       id: "user-plain-1",
       phoneNumber: "09128889900",
@@ -470,7 +471,7 @@ describe("IdentityService (FR-001, FR-003, FR-004, AT-01, AT-03)", () => {
       "admin-1",
       ["SYSTEM_ADMIN"],
     );
-    expect(creds.initialPassword).toBe("VisiblePass123");
+    expect(creds.initialPassword).toBeNull();
   });
 
   it("enforces role hierarchy for viewing manager and user credentials", async () => {

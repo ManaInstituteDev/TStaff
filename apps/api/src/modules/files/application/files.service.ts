@@ -107,11 +107,12 @@ export class FilesService {
 
   async rescan(id: string, requesterId: string, requesterRoles: readonly string[] = []) {
     const stored = await this.getStoredObject(id);
-    const canManageScan = requesterRoles.some((role) =>
-      ["SCIENTIFIC_SUPERVISOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"].includes(role),
-    );
-    if (stored.uploadedById !== requesterId && !canManageScan) {
-      throw new FileAccessDeniedError("فقط بارگذار فایل می‌تواند اسکن را دوباره اجرا کند");
+    // H-8: Enforce scoped access via AttachedFileAccessPolicy instead of role-only bypass
+    const allowed =
+      stored.uploadedById === requesterId ||
+      (await this.access.canDownload(id, requesterId, [...requesterRoles]));
+    if (!allowed) {
+      throw new FileAccessDeniedError("دسترسی به بازاسکن این فایل مجاز نیست");
     }
     if (stored.scanStatus !== "QUARANTINED") return this.toUploadResult(stored);
     let scan: VirusScanResult = "UNAVAILABLE";

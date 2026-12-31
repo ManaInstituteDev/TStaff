@@ -81,6 +81,7 @@ export const SubmitScenarioExecutionStageDtoSchema = z.object({
   fileId: z.string().uuid("بارگذاری فایل الزامی است"),
   visualReportFileId: z.string().uuid("شناسه فایل گزارش تصویری نامعتبر است").optional(),
   questionAnswers: z.record(z.string(), z.string()).optional(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 export type SubmitScenarioExecutionStageDto = z.infer<
   typeof SubmitScenarioExecutionStageDtoSchema
@@ -90,6 +91,7 @@ export const ReviewScenarioExecutionStageDtoSchema = z.object({
   decision: ScenarioExecutionReviewDecisionTypeSchema,
   reviewerRole: ScenarioExecutionReviewerRoleSchema.optional(),
   reason: z.string().trim().max(2000).optional(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 export type ReviewScenarioExecutionStageDto = z.infer<
   typeof ReviewScenarioExecutionStageDtoSchema

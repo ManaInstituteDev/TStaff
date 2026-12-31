@@ -20,6 +20,25 @@ function contextFor(
   };
 }
 
+function guardWithSession(user?: { id: string; stage: string; role?: string; isActive?: boolean }) {
+  const prisma = user
+    ? {
+        userSession: {
+          findUnique: vi.fn(async () => ({
+            expiresAt: new Date(Date.now() + 60_000),
+            user: {
+              id: user.id,
+              stage: user.stage,
+              isActive: user.isActive ?? true,
+              userRoles: user.role ? [{ role: { name: user.role } }] : [],
+            },
+          })),
+        },
+      }
+    : undefined;
+  return new StageGuard(new Reflector(), prisma as any);
+}
+
 describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38)", () => {
   const documents = {
     listPublished: vi.fn(async () => []),
@@ -34,7 +53,6 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
     markRead: vi.fn(async () => ({ readAt: new Date() })),
   };
   const controller = new DocumentsController(documents as unknown as DocumentsService);
-  const reflector = new Reflector();
 
   beforeEach(() => vi.stubEnv("NODE_ENV", "test"));
   afterEach(() => {
@@ -43,13 +61,13 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
   });
 
   it("requires an authenticated session for the library catalog (AT-35)", async () => {
-    const guard = new StageGuard(reflector);
+    const unauthGuard = guardWithSession();
     const unauthenticated = contextFor(DocumentsController.prototype.listDocuments, {});
-    await expect(guard.canActivate(unauthenticated.context)).rejects.toThrow(UnauthorizedException);
+    await expect(unauthGuard.canActivate(unauthenticated.context)).rejects.toThrow(UnauthorizedException);
 
+    const guard = guardWithSession({ id: "reader-1", stage: "APPRENTICE" });
     const authenticated = contextFor(DocumentsController.prototype.listDocuments, {
-      "x-user-id": "reader-1",
-      "x-user-stage": "APPRENTICE",
+      authorization: "Bearer session-token",
     });
     await expect(guard.canActivate(authenticated.context)).resolves.toBe(true);
     await controller.listDocuments(authenticated.request as never);
@@ -57,16 +75,14 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
   });
 
   it("blocks non-scientific roles from publishing and archiving (AT-35)", async () => {
-    const guard = new StageGuard(reflector);
+    const guard = guardWithSession({ id: "admin-1", stage: "INTERN", role: "SYSTEM_ADMIN" });
     for (const handler of [
       DocumentsController.prototype.publishVersion,
       DocumentsController.prototype.archiveDocument,
       DocumentsController.prototype.downloadVersion,
     ]) {
       const context = contextFor(handler, {
-        "x-user-id": "admin-1",
-        "x-user-stage": "INTERN",
-        "x-user-role": "SYSTEM_ADMIN",
+        authorization: "Bearer session-token",
       });
       await expect(guard.canActivate(context.context)).rejects.toThrow(ForbiddenException);
     }
@@ -75,11 +91,9 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
   });
 
   it("allows a scientific supervisor to publish and archive (AT-35)", async () => {
-    const guard = new StageGuard(reflector);
+    const guard = guardWithSession({ id: "supervisor-1", stage: "INTERN", role: "SCIENTIFIC_SUPERVISOR" });
     const headers = {
-      "x-user-id": "supervisor-1",
-      "x-user-stage": "INTERN",
-      "x-user-role": "SCIENTIFIC_SUPERVISOR",
+      authorization: "Bearer session-token",
     };
     const publishContext = contextFor(DocumentsController.prototype.publishVersion, headers);
     await expect(guard.canActivate(publishContext.context)).resolves.toBe(true);
@@ -92,17 +106,16 @@ describe("DocumentsController authorization (FR-006, FR-007, AT-35, AT-36, AT-38
   });
 
   it("lets only apprentices mark study progress (AT-36)", async () => {
-    const guard = new StageGuard(reflector);
+    const internGuard = guardWithSession({ id: "intern-1", stage: "INTERN" });
     const intern = contextFor(DocumentsController.prototype.markRead, {
-      "x-user-id": "intern-1",
-      "x-user-stage": "INTERN",
+      authorization: "Bearer session-token",
     });
-    await expect(guard.canActivate(intern.context)).rejects.toThrow(ForbiddenException);
+    await expect(internGuard.canActivate(intern.context)).rejects.toThrow(ForbiddenException);
+    const apprenticeGuard = guardWithSession({ id: "apprentice-1", stage: "APPRENTICE" });
     const apprentice = contextFor(DocumentsController.prototype.markRead, {
-      "x-user-id": "apprentice-1",
-      "x-user-stage": "APPRENTICE",
+      authorization: "Bearer session-token",
     });
-    await expect(guard.canActivate(apprentice.context)).resolves.toBe(true);
+    await expect(apprenticeGuard.canActivate(apprentice.context)).resolves.toBe(true);
     await controller.markRead("document-1", "version-1", apprentice.request as never);
     expect(documents.markRead).toHaveBeenCalledWith("apprentice-1", "document-1", "version-1");
   });

@@ -139,7 +139,7 @@ export class ApplicantsController {
   @Post(":id/resume")
   @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
   async attachResume(@Param("id") id: string, @Body() body: unknown, @Req() request: any) {
-    await this.assertProvincialScope(id, request);
+    await this.assertProvincialWriteScope(id, request);
     const { fileId } = AttachApplicantResumeSchema.parse(body);
     return (await this.applicantsService.attachResume(id, fileId, request.user.id)).toJSON();
   }
@@ -147,7 +147,7 @@ export class ApplicantsController {
   @Get(":id/resume/download")
   @RequireRoles("PROVINCIAL_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN")
   async downloadResume(@Param("id") id: string, @Req() request: any, @Res() response: any) {
-    await this.assertProvincialScope(id, request);
+    await this.assertProvincialWriteScope(id, request);
     const applicant = await this.applicantsService.getById(id);
     const fileId = applicant.toJSON().resumeFileId;
     if (!fileId || !this.filesService) throw new BadRequestException("رزومه‌ای برای این پرونده ثبت نشده است");
@@ -234,7 +234,7 @@ export class ApplicantsController {
     @Req() request: any,
     @Body() body: unknown,
   ) {
-    await this.assertProvincialScope(id, request);
+    await this.assertProvincialWriteScope(id, request);
     const validated = ApplicantReopenRequestDtoSchema.parse(body);
     const applicant = await this.applicantsService.requestReopen(
       id,
@@ -253,7 +253,7 @@ export class ApplicantsController {
   )
   @ApiOperation({ summary: "مشاهده مشخصات پرونده متقاضی" })
   async getApplicant(@Param("id") id: string, @Req() request: any) {
-    await this.assertProvincialScope(id, request);
+    await this.assertProvincialReadScope(id, request);
     return (await this.applicantsService.getById(id)).toJSON();
   }
 
@@ -299,7 +299,7 @@ export class ApplicantsController {
     return request.user.roles ?? (request.user.role ? [request.user.role] : []);
   }
 
-  private async assertProvincialScope(applicantId: string, request: any) {
+  private async assertProvincialReadScope(applicantId: string, request: any) {
     const roles = this.roles(request);
     if (this.hasGlobalAdmissionAccess(roles)) return;
     const applicant = await this.applicantsService.getById(applicantId);
@@ -312,6 +312,19 @@ export class ApplicantsController {
       applicant.id,
     );
     if (!hasProvince && !hasReferral) {
+      throw new ForbiddenException("این متقاضی در قلمرو استانی شما نیست");
+    }
+  }
+
+  private async assertProvincialWriteScope(applicantId: string, request: any) {
+    const roles = this.roles(request);
+    if (this.hasGlobalAdmissionAccess(roles)) return;
+    const applicant = await this.applicantsService.getById(applicantId);
+    const hasProvince = await this.organizationService?.canAccessProvince(
+      request.user.id,
+      applicant.provinceId ?? null,
+    );
+    if (!hasProvince) {
       throw new ForbiddenException("این متقاضی در قلمرو استانی شما نیست");
     }
   }

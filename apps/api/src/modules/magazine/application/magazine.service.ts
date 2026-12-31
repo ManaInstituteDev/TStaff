@@ -67,7 +67,8 @@ export class MagazineService {
       return true;
     }
     for (const article of articles) {
-      if (article.authorId === userId || article.supervisorId === userId) return true;
+      if (article.authorId === userId) return true;
+      // H-10: Check active supervisor assignment & role instead of stale supervisorId
       if (
         roles.includes("SCIENTIFIC_SUPERVISOR") &&
         (await this.assignments.isSupervisorAssignedToUser(article.authorId, userId))
@@ -124,13 +125,11 @@ export class MagazineService {
     }
     const assigned = await this.assignments.getUsersForSupervisor(actorId);
     const assignedIds = assigned.map((u) => u.id);
+    if (assignedIds.length === 0) return [];
     const rows = await this.prisma.magazineArticle.findMany({
       where: {
         status: "PENDING_SCIENTIFIC",
-        OR: [
-          { supervisorId: actorId },
-          ...(assignedIds.length > 0 ? [{ authorId: { in: assignedIds } }] : []),
-        ],
+        authorId: { in: assignedIds },
       },
       include: articleInclude,
       orderBy: { updatedAt: "desc" },
@@ -147,7 +146,6 @@ export class MagazineService {
     if (row.status !== "PUBLISHED") {
       const allowed =
         row.authorId === actorId ||
-        row.supervisorId === actorId ||
         hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
         roles.includes("EXECUTIVE_DIRECTOR") ||
         roles.includes("SYSTEM_ADMIN") ||
@@ -282,8 +280,8 @@ export class MagazineService {
     }
     const authorized =
       hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
-      existing.supervisorId === reviewerId ||
-      (await this.assignments.isSupervisorAssignedToUser(existing.authorId, reviewerId));
+      (roles.includes("SCIENTIFIC_SUPERVISOR") &&
+        (await this.assignments.isSupervisorAssignedToUser(existing.authorId, reviewerId)));
     if (!authorized) {
       throw new ForbiddenException("شما مدیر علمی این نویسنده نیستید");
     }

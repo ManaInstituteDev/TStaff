@@ -8,6 +8,8 @@ import { PrismaService } from "@tstaff/database";
 import { TRANSACTION_RUNNER } from "../src/platform/transactions/transaction-runner.js";
 import { ORGANIZATION_REPOSITORY } from "../src/modules/organization/application/ports/organization.repository.port.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 import { ASSIGNMENT_REPOSITORY } from "../src/modules/assignments/application/assignments.service.js";
 import { RESOURCE_REPOSITORY } from "../src/modules/resources/application/resources.service.js";
 import { RESEARCH_REPOSITORY } from "../src/modules/research/application/research.service.js";
@@ -471,6 +473,8 @@ describe("Scientific review and scenario workflow (D-02, D-03, D-05, FR-016, FR-
         assertReadyForUse: async () => {},
         isAvailable: async () => true,
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalFilters(new ProblemDetailsFilter());

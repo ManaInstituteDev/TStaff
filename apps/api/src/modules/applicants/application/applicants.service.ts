@@ -234,9 +234,18 @@ export class ApplicantsService {
   async attachResume(id: string, fileId: string, actorId: string): Promise<Applicant> {
     if (!this.files) throw new Error("Resume file storage is unavailable");
     const applicant = await this.getById(id);
+    if (["APPROVED", "REJECTED", "ARCHIVED"].includes(applicant.status)) {
+      throw new StaleApplicantReviewError();
+    }
     const file = await this.files.assertReadyForUse(fileId, actorId, "document");
     const updated = applicant.attachResume(file.id, file.originalName);
-    await this.applicantRepo.save(updated);
+    if (this.applicantRepo.saveTransition) {
+      if (!(await this.applicantRepo.saveTransition(updated, applicant))) {
+        throw new StaleApplicantReviewError();
+      }
+    } else {
+      await this.applicantRepo.save(updated);
+    }
     await this.auditService?.recordEvent({ aggregateType: "Applicant", aggregateId: id, action: "APPLICANT_RESUME_ATTACHED", actorId, payload: { fileId } });
     return updated;
   }

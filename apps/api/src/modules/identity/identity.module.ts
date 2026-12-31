@@ -8,6 +8,7 @@ import {
 } from "./application/identity.service.js";
 import { PrismaUserRepository } from "./infrastructure/prisma-user.repository.js";
 import { CryptoPasswordHasher } from "./infrastructure/crypto-password-hasher.js";
+import { LoginRateLimiter } from "./infrastructure/login-rate-limiter.js";
 import { AssignmentsModule } from "../assignments/assignments.module.js";
 import { DocumentsModule } from "../documents/documents.module.js";
 import { AuditModule } from "../audit/audit.module.js";
@@ -18,6 +19,7 @@ import { NotificationsModule } from "../notifications/notifications.module.js";
   controllers: [AuthController, UsersController],
   providers: [
     IdentityService,
+    LoginRateLimiter,
     {
       provide: USER_REPOSITORY,
       useClass: PrismaUserRepository,

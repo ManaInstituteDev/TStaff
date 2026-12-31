@@ -31,9 +31,26 @@ function contextFor(
   };
 }
 
-describe("MagazineController delete authorization & audit (D-04)", () => {
-  const reflector = new Reflector();
+function guardWithSession(user?: { id: string; stage: string; role?: string }) {
+  const prisma = user
+    ? {
+        userSession: {
+          findUnique: vi.fn(async () => ({
+            expiresAt: new Date(Date.now() + 60_000),
+            user: {
+              id: user.id,
+              stage: user.stage,
+              isActive: true,
+              userRoles: user.role ? [{ role: { name: user.role } }] : [],
+            },
+          })),
+        },
+      }
+    : undefined;
+  return new StageGuard(new Reflector(), prisma as any);
+}
 
+describe("MagazineController delete authorization & audit (D-04)", () => {
   beforeEach(() => vi.stubEnv("NODE_ENV", "test"));
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -41,7 +58,7 @@ describe("MagazineController delete authorization & audit (D-04)", () => {
   });
 
   it("blocks unauthenticated requests from deleting an article", async () => {
-    const guard = new StageGuard(reflector);
+    const guard = guardWithSession();
     const { context } = contextFor(MagazineController.prototype.remove, {});
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
@@ -56,11 +73,9 @@ describe("MagazineController delete authorization & audit (D-04)", () => {
     "PROVINCIAL_DIRECTOR",
     "SUPPORT_DIRECTOR",
   ])("blocks %s from deleting a magazine article via StageGuard", async (role) => {
-    const guard = new StageGuard(reflector);
+    const guard = guardWithSession({ id: "user-1", stage: "INTERN", role });
     const { context } = contextFor(MagazineController.prototype.remove, {
-      "x-user-id": "user-1",
-      "x-user-stage": "INTERN",
-      "x-user-role": role,
+      authorization: "Bearer session-token",
     });
     await expect(guard.canActivate(context)).rejects.toThrow(
       ForbiddenException,
@@ -70,7 +85,7 @@ describe("MagazineController delete authorization & audit (D-04)", () => {
   it.each(["TRACKING_DIRECTOR", "SYSTEM_ADMIN", "EXECUTIVE_DIRECTOR"])(
     "allows %s to delete a magazine article and records an audit event",
     async (role) => {
-      const guard = new StageGuard(reflector);
+      const guard = guardWithSession({ id: "manager-1", stage: "INTERN", role });
       const prisma = {
         magazineArticle: {
           findUnique: vi.fn(async () => ({
@@ -96,9 +111,7 @@ describe("MagazineController delete authorization & audit (D-04)", () => {
       const { context, request } = contextFor(
         MagazineController.prototype.remove,
         {
-          "x-user-id": "manager-1",
-          "x-user-stage": "INTERN",
-          "x-user-role": role,
+          authorization: "Bearer session-token",
         },
       );
       await expect(guard.canActivate(context)).resolves.toBe(true);

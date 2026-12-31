@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Inject, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import {
   AssignScientificSupervisorToUserDtoSchema,
   AssignSupervisorDtoSchema,
   ReplaceMainSupervisorDtoSchema,
+  hasEffectiveRole,
 } from "@tstaff/contracts";
 import { AssignmentsService } from "../application/assignments.service.js";
 import { RequireRoles, StageGuard } from "../../../platform/security/stage.guard.js";
@@ -46,7 +47,17 @@ export class ScientificAssignmentsController {
 
   @Get("research-cases/:caseId/supervisors")
   @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN", "SCIENTIFIC_SUPERVISOR")
-  async listCaseSupervisors(@Param("caseId") caseId: string) {
+  async listCaseSupervisors(@Param("caseId") caseId: string, @Req() request: any) {
+    const roles: string[] = request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
+    const hasGlobalAccess =
+      hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
+      hasEffectiveRole(roles, "SYSTEM_ADMIN");
+    if (!hasGlobalAccess) {
+      const assigned = await this.assignments.isSupervisorAssignedToCase(caseId, request.user.id);
+      if (!assigned) {
+        throw new ForbiddenException("شما به این پرونده پژوهشی منتسب نشده‌اید");
+      }
+    }
     return (await this.assignments.getCaseSupervisors(caseId)).map((entry) => ({
       ...entry,
       assignedAt: entry.assignedAt.toISOString(),

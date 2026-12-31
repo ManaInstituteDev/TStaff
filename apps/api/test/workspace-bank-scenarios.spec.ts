@@ -11,6 +11,8 @@ import {
 } from "@tstaff/contracts";
 import { AppModule } from "../src/app.module.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 import { TRANSACTION_RUNNER } from "../src/platform/transactions/transaction-runner.js";
 import { APPLICANT_REPOSITORY } from "../src/modules/applicants/application/applicants.service.js";
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
@@ -778,6 +780,8 @@ describe("Workspace, Resource Bank, Change Requests & Directory (Phase B Accepta
         assertReadyForUse: async () => {},
         isAvailable: async () => true,
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
 
     app = moduleRef.createNestApplication();

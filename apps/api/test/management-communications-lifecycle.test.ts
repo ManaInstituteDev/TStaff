@@ -7,6 +7,8 @@ import request from "supertest";
 import { AppModule } from "../src/app.module.js";
 import { TRANSACTION_RUNNER, type TransactionRunner } from "../src/platform/transactions/transaction-runner.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
 import { NOTIFICATION_REPOSITORY } from "../src/modules/notifications/application/notifications.service.js";
@@ -415,6 +417,8 @@ describe("E2E: M5 Management, Communications & Dashboards Lifecycle", () => {
         findAll: async () => [],
         findStageInstanceById: async () => null,
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
 
     app = moduleRef.createNestApplication();

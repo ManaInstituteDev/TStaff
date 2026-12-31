@@ -26,6 +26,7 @@ import {
   type SubmitScenarioExecutionStageDto,
 } from "@tstaff/contracts";
 import { AssignmentsService } from "../../assignments/application/assignments.service.js";
+import { FilesService } from "../../files/application/files.service.js";
 import { NotificationsService } from "../../notifications/application/notifications.service.js";
 import { AuditService } from "../../audit/application/audit.service.js";
 
@@ -76,6 +77,7 @@ export class ScenarioExecutionsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AssignmentsService) private readonly assignments: AssignmentsService,
+    @Inject(FilesService) private readonly files: FilesService,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
     @Optional() @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
@@ -87,7 +89,7 @@ export class ScenarioExecutionsService {
       },
       select: {
         execution: {
-          select: { activistId: true, supervisorId: true },
+          select: { activistId: true },
         },
       },
     });
@@ -97,7 +99,7 @@ export class ScenarioExecutionsService {
     }
     for (const { execution } of stages) {
       if (execution.activistId === userId) return true;
-      if (execution.supervisorId === userId) return true;
+      // H-10: Check active supervisor assignment & role instead of stale supervisorId
       if (
         roles.includes("SCIENTIFIC_SUPERVISOR") &&
         (await this.assignments.isSupervisorAssignedToUser(execution.activistId, userId))
@@ -207,12 +209,10 @@ export class ScenarioExecutionsService {
     }
     const assigned = await this.assignments.getUsersForSupervisor(actorId);
     const assignedIds = assigned.map((u) => u.id);
+    if (assignedIds.length === 0) return [];
     const rows = await this.prisma.scenarioExecution.findMany({
       where: {
-        OR: [
-          { supervisorId: actorId },
-          ...(assignedIds.length > 0 ? [{ activistId: { in: assignedIds } }] : []),
-        ],
+        activistId: { in: assignedIds },
       },
       include: executionInclude,
       orderBy: { createdAt: "desc" },
@@ -230,7 +230,6 @@ export class ScenarioExecutionsService {
       row.activistId === actorId ||
       hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
       roles.includes("EXECUTIVE_DIRECTOR") ||
-      row.supervisorId === actorId ||
       (roles.includes("SCIENTIFIC_SUPERVISOR") &&
         (await this.assignments.isSupervisorAssignedToUser(row.activistId, actorId)));
     if (!allowed) throw new ForbiddenException("دسترسی به این پرونده اجرای سناریو مجاز نیست");
@@ -240,26 +239,29 @@ export class ScenarioExecutionsService {
 
   async requestExecution(activistId: string, dto: RequestScenarioExecutionDto): Promise<ScenarioExecutionDto> {
     const scenario = await this.ensureBankScenario(dto.scenarioId);
-    await this.ensureNoActiveExecution(scenario.id, activistId);
     const supervisorId = await this.getActiveSupervisorId(activistId);
 
-    const created = await this.prisma.scenarioExecution.create({
-      data: {
-        code: generateExecutionCode(),
-        scenarioId: scenario.id,
-        activistId,
-        supervisorId,
-        origin: "ACTIVIST_REQUESTED",
-        status: "PENDING_APPROVAL",
-        requestNote: dto.note ?? null,
-        stages: {
-          create: SCENARIO_EXECUTION_STAGE_ORDER.map((stageType) => ({
-            stageType,
-            status: "LOCKED",
-          })),
+    const created = await this.prisma.runInTransaction(async () => {
+      await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext(${`${scenario.id}:${activistId}`}))`;
+      await this.ensureNoActiveExecution(scenario.id, activistId);
+      return this.prisma.scenarioExecution.create({
+        data: {
+          code: generateExecutionCode(),
+          scenarioId: scenario.id,
+          activistId,
+          supervisorId,
+          origin: "ACTIVIST_REQUESTED",
+          status: "PENDING_APPROVAL",
+          requestNote: dto.note ?? null,
+          stages: {
+            create: SCENARIO_EXECUTION_STAGE_ORDER.map((stageType) => ({
+              stageType,
+              status: "LOCKED",
+            })),
+          },
         },
-      },
-      include: executionInclude,
+        include: executionInclude,
+      });
     });
 
     await this.notifyRole("TRACKING_DIRECTOR", {
@@ -304,28 +306,31 @@ export class ScenarioExecutionsService {
     }
 
     const scenario = await this.ensureBankScenario(dto.scenarioId);
-    await this.ensureNoActiveExecution(scenario.id, dto.activistId);
     const supervisorId = await this.getActiveSupervisorId(dto.activistId);
 
-    const created = await this.prisma.scenarioExecution.create({
-      data: {
-        code: generateExecutionCode(),
-        scenarioId: scenario.id,
-        activistId: dto.activistId,
-        supervisorId,
-        origin: "MANAGER_ASSIGNED",
-        status: "ACTIVE",
-        assignedById: actorId,
-        decisionReason: dto.note ?? null,
-        decidedAt: new Date(),
-        stages: {
-          create: SCENARIO_EXECUTION_STAGE_ORDER.map((stageType, idx) => ({
-            stageType,
-            status: idx === 0 ? "OPEN" : "LOCKED",
-          })),
+    const created = await this.prisma.runInTransaction(async () => {
+      await this.prisma.$queryRaw`SELECT 1::integer FROM pg_advisory_xact_lock(hashtext(${`${scenario.id}:${dto.activistId}`}))`;
+      await this.ensureNoActiveExecution(scenario.id, dto.activistId);
+      return this.prisma.scenarioExecution.create({
+        data: {
+          code: generateExecutionCode(),
+          scenarioId: scenario.id,
+          activistId: dto.activistId,
+          supervisorId,
+          origin: "MANAGER_ASSIGNED",
+          status: "ACTIVE",
+          assignedById: actorId,
+          decisionReason: dto.note ?? null,
+          decidedAt: new Date(),
+          stages: {
+            create: SCENARIO_EXECUTION_STAGE_ORDER.map((stageType, idx) => ({
+              stageType,
+              status: idx === 0 ? "OPEN" : "LOCKED",
+            })),
+          },
         },
-      },
-      include: executionInclude,
+        include: executionInclude,
+      });
     });
 
     await this.notifications?.createNotification({
@@ -363,8 +368,8 @@ export class ScenarioExecutionsService {
 
     const updated = await this.prisma.runInTransaction(async () => {
       const nextStatus = dto.decision === "APPROVED" ? "ACTIVE" : "REJECTED";
-      await this.prisma.scenarioExecution.update({
-        where: { id: executionId },
+      const result = await this.prisma.scenarioExecution.updateMany({
+        where: { id: executionId, status: "PENDING_APPROVAL" },
         data: {
           status: nextStatus,
           approvedById: actorId,
@@ -372,6 +377,12 @@ export class ScenarioExecutionsService {
           decidedAt: new Date(),
         },
       });
+      if (result.count !== 1) {
+        throw new ConflictException({
+          code: "STALE_REVISION",
+          message: "این درخواست قبلاً تعیین تکلیف شده است",
+        });
+      }
       if (dto.decision === "APPROVED") {
         await this.prisma.scenarioExecutionStage.updateMany({
           where: { executionId, stageType: "EXECUTIVE_PLANNING" },
@@ -440,45 +451,49 @@ export class ScenarioExecutionsService {
     if (stage.status !== "OPEN" && stage.status !== "REVISION_REQUIRED") {
       throw new BadRequestException("این مرحله در وضعیت قابل ارسال نیست");
     }
-
-    const fileExists = await this.prisma.storedObject.findUnique({
-      where: { id: dto.fileId },
-      select: { id: true, uploadedById: true },
-    });
-    if (!fileExists) throw new BadRequestException("فایل بارگذاری‌شده یافت نشد");
-    if (fileExists.uploadedById !== activistId) {
-      throw new ForbiddenException("فایل بارگذاری‌شده متعلق به این کاربر نیست");
+    if (dto.expectedVersion !== undefined && dto.expectedVersion !== stage.version) {
+      throw new ConflictException({
+        code: "STALE_REVISION",
+        message: "نسخه مرحله تغییر کرده است؛ صفحه را تازه‌سازی کنید",
+      });
     }
 
+    // H-9: Enforce scan status, isVirusScanned, owner, and MIME/purpose validation
+    await this.files.assertReadyForUse(dto.fileId, activistId, "document");
     if (stageType === "EXPERIENCE_RECORD" && dto.visualReportFileId) {
-      const visualExists = await this.prisma.storedObject.findUnique({
-        where: { id: dto.visualReportFileId },
-        select: { id: true, uploadedById: true },
-      });
-      if (!visualExists) throw new BadRequestException("فایل گزارش تصویری یافت نشد");
-      if (visualExists.uploadedById !== activistId) {
-        throw new ForbiddenException("فایل گزارش تصویری متعلق به این کاربر نیست");
-      }
+      await this.files.assertReadyForUse(dto.visualReportFileId, activistId, "visual_report");
     }
 
     const nextVersion = stage.status === "REVISION_REQUIRED" ? stage.version + 1 : stage.version;
-    await this.prisma.scenarioExecutionStage.update({
-      where: { id: stage.id },
-      data: {
-        status: "SUBMITTED",
-        version: nextVersion,
-        fileId: dto.fileId,
-        visualReportFileId:
-          stageType === "EXPERIENCE_RECORD"
-            ? (dto.visualReportFileId ?? stage.visualReportFileId ?? null)
-            : null,
-        ...(stageType === "EXPERIENCE_RECORD" && dto.questionAnswers
-          ? { questionAnswers: dto.questionAnswers as Prisma.InputJsonValue }
-          : {}),
-        executiveApproved: false,
-        scientificApproved: false,
-        submittedAt: new Date(),
-      },
+    await this.prisma.runInTransaction(async () => {
+      const result = await this.prisma.scenarioExecutionStage.updateMany({
+        where: {
+          id: stage.id,
+          status: stage.status,
+          version: stage.version,
+        },
+        data: {
+          status: "SUBMITTED",
+          version: nextVersion,
+          fileId: dto.fileId,
+          visualReportFileId:
+            stageType === "EXPERIENCE_RECORD"
+              ? (dto.visualReportFileId ?? stage.visualReportFileId ?? null)
+              : null,
+          ...(stageType === "EXPERIENCE_RECORD" && dto.questionAnswers
+            ? { questionAnswers: dto.questionAnswers as Prisma.InputJsonValue }
+            : {}),
+          executiveApproved: false,
+          scientificApproved: false,
+          submittedAt: new Date(),
+        },
+      });
+      if (result.count !== 1) {
+        throw new ConflictException({
+          code: "STALE_REVISION",
+          message: "وضعیت یا نسخه مرحله تغییر کرده است؛ صفحه را تازه‌سازی کنید",
+        });
+      }
     });
 
     const stageLabel = SCENARIO_EXECUTION_STAGE_LABELS[stageType];
@@ -534,9 +549,9 @@ export class ScenarioExecutionsService {
     }
 
     const isExecutive = roles.includes("EXECUTIVE_DIRECTOR");
+    // H-10: Do not trust stale execution.supervisorId; verify active assignment & role
     const isScientificEligible =
       hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
-      execution.supervisorId === reviewerId ||
       (roles.includes("SCIENTIFIC_SUPERVISOR") &&
         (await this.assignments.isSupervisorAssignedToUser(execution.activistId, reviewerId)));
 
@@ -565,17 +580,45 @@ export class ScenarioExecutionsService {
 
     const stageLabel = SCENARIO_EXECUTION_STAGE_LABELS[stageType];
     const updated = await this.prisma.runInTransaction(async () => {
+      // H-11: Lock stage row to eliminate concurrent lost-update / overwrite races (D-02)
+      await this.prisma.$queryRaw`SELECT id FROM "scenario_execution_stages" WHERE id = ${stage.id} FOR UPDATE`;
+      const freshStage = await this.prisma.scenarioExecutionStage.findUniqueOrThrow({
+        where: { id: stage.id },
+      });
+      if (freshStage.status !== "SUBMITTED") {
+        throw new ConflictException({
+          code: "STALE_REVISION",
+          message: "این مرحله دیگر در انتظار بررسی نیست",
+        });
+      }
+      if (dto.expectedVersion !== undefined && freshStage.version !== dto.expectedVersion) {
+        throw new ConflictException({
+          code: "STALE_REVISION",
+          message: "نسخه مرحله تغییر کرده است؛ صفحه را تازه‌سازی کنید",
+        });
+      }
+      if (
+        dto.decision === "APPROVED" &&
+        ((reviewerRole === "EXECUTIVE_DIRECTOR" && freshStage.executiveApproved) ||
+          (reviewerRole === "SCIENTIFIC_SUPERVISOR" && freshStage.scientificApproved))
+      ) {
+        throw new ConflictException({
+          code: "STALE_REVISION",
+          message: "تأیید این نقش برای نسخه فعلی قبلاً ثبت شده است",
+        });
+      }
+
       await this.prisma.scenarioExecutionReview.upsert({
         where: {
           stageId_submissionVersion_reviewerRole: {
-            stageId: stage.id,
-            submissionVersion: stage.version,
+            stageId: freshStage.id,
+            submissionVersion: freshStage.version,
             reviewerRole,
           },
         },
         create: {
-          stageId: stage.id,
-          submissionVersion: stage.version,
+          stageId: freshStage.id,
+          submissionVersion: freshStage.version,
           reviewerId,
           reviewerRole,
           decision: dto.decision,
@@ -590,7 +633,7 @@ export class ScenarioExecutionsService {
 
       if (dto.decision === "REVISION_REQUIRED") {
         await this.prisma.scenarioExecutionStage.update({
-          where: { id: stage.id },
+          where: { id: freshStage.id },
           data: {
             status: "REVISION_REQUIRED",
             executiveApproved: false,
@@ -598,12 +641,12 @@ export class ScenarioExecutionsService {
           },
         });
       } else {
-        const nextExec = reviewerRole === "EXECUTIVE_DIRECTOR" ? true : stage.executiveApproved;
-        const nextSci = reviewerRole === "SCIENTIFIC_SUPERVISOR" ? true : stage.scientificApproved;
+        const nextExec = reviewerRole === "EXECUTIVE_DIRECTOR" ? true : freshStage.executiveApproved;
+        const nextSci = reviewerRole === "SCIENTIFIC_SUPERVISOR" ? true : freshStage.scientificApproved;
         const bothApproved = nextExec && nextSci;
 
         await this.prisma.scenarioExecutionStage.update({
-          where: { id: stage.id },
+          where: { id: freshStage.id },
           data: {
             executiveApproved: nextExec,
             scientificApproved: nextSci,

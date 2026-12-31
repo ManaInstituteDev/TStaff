@@ -9,6 +9,7 @@ import {
   HttpStatus,
   UseGuards,
   Inject,
+  BadRequestException,
   ForbiddenException,
   Req,
 } from "@nestjs/common";
@@ -34,6 +35,15 @@ import {
   RequireStage,
   RequireRoles,
 } from "../../../platform/security/stage.guard.js";
+
+const MANAGER_ROLES = [
+  "TRACKING_DIRECTOR",
+  "EXECUTIVE_DIRECTOR",
+  "PROVINCIAL_DIRECTOR",
+  "SCIENTIFIC_SUPERVISOR",
+  "SUPPORT_DIRECTOR",
+  "SYSTEM_ADMIN",
+];
 
 @ApiTags("Users (کاربران و ارتقای عضویت)")
 @Controller("users")
@@ -86,17 +96,25 @@ export class UsersController {
     @Req() request: any,
   ) {
     const validated = UpdateManagerDtoSchema.parse(body);
-    const roles: string[] = request.user.roles ?? [request.user.role];
-    const restrictedRoles = ["SUPPORT_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"];
+    const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
     const target = await this.identityService.getById(id);
     const targetRoles = target.toJSON().roles ?? (target.role ? [target.role] : []);
+    if (!targetRoles.some((r) => MANAGER_ROLES.includes(r))) {
+      throw new BadRequestException("این حساب کاربری جزو حساب‌های مدیریتی نیست");
+    }
+    const isSysAdmin = roles.includes("SYSTEM_ADMIN");
+    const isExecutive = roles.includes("EXECUTIVE_DIRECTOR");
+    if (
+      (validated.role === "SYSTEM_ADMIN" || targetRoles.includes("SYSTEM_ADMIN")) &&
+      !isSysAdmin
+    ) {
+      throw new ForbiddenException("ویرایش نقش مدیر سامانه فقط برای مدیر سامانه مجاز است");
+    }
+    const restrictedRoles = ["SUPPORT_DIRECTOR", "TRACKING_DIRECTOR", "EXECUTIVE_DIRECTOR", "SYSTEM_ADMIN"];
     const touchesRestricted =
       restrictedRoles.includes(validated.role) ||
       targetRoles.some((r) => restrictedRoles.includes(r));
-    if (
-      touchesRestricted &&
-      !roles.some((role) => role === "SYSTEM_ADMIN" || role === "EXECUTIVE_DIRECTOR")
-    ) {
+    if (touchesRestricted && !isSysAdmin && !isExecutive) {
       throw new ForbiddenException("ویرایش این نقش به مجوز مدیریت سامانه نیاز دارد");
     }
     const updated = await this.identityService.updateManager(id, validated, request.user.id);
@@ -176,8 +194,9 @@ export class UsersController {
   @ApiOperation({
     summary: "آرشیو آزمون‌های ساخته‌شده توسط مدیران علمی",
   })
-  async getStudyExamArchive() {
-    return this.identityService.getStudyExamArchive();
+  async getStudyExamArchive(@Req() request: any) {
+    const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
+    return this.identityService.getStudyExamArchive(request.user.id, roles);
   }
 
   @Post("study-evaluations/:id/exam")
@@ -334,9 +353,22 @@ export class UsersController {
   @ApiOperation({ summary: "مشاهده مشخصات حساب کاربر" })
   async getUser(@Param("id") id: string, @Req() request: any) {
     const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
-    const privileged = roles.some((role) => ["SYSTEM_ADMIN", "TRACKING_DIRECTOR", "PROVINCIAL_DIRECTOR", "SUPPORT_DIRECTOR"].some((required) => hasEffectiveRole([role], required)));
-    const assignedSupervisor = roles.includes("SCIENTIFIC_SUPERVISOR") && await this.identityService.isScientificSupervisorAssignedToUser(id, request.user.id);
-    if (request.user.id !== id && !privileged && !assignedSupervisor) throw new ForbiddenException("مشاهده حساب کاربر دیگر مجاز نیست");
+    const globalPrivileged = roles.some((role) =>
+      ["SYSTEM_ADMIN", "TRACKING_DIRECTOR", "SUPPORT_DIRECTOR"].some((required) =>
+        hasEffectiveRole([role], required),
+      ),
+    );
+    const inProvincialScope =
+      !globalPrivileged &&
+      roles.some((role) => hasEffectiveRole([role], "PROVINCIAL_DIRECTOR")) &&
+      (await this.identityService.isUserInProvincialScope(id, request.user.id));
+    const assignedSupervisor =
+      !globalPrivileged &&
+      roles.includes("SCIENTIFIC_SUPERVISOR") &&
+      (await this.identityService.isScientificSupervisorAssignedToUser(id, request.user.id));
+    if (request.user.id !== id && !globalPrivileged && !inProvincialScope && !assignedSupervisor) {
+      throw new ForbiddenException("مشاهده حساب کاربر دیگر مجاز نیست");
+    }
     const user = await this.identityService.getById(id);
     return user.toJSON();
   }
@@ -354,6 +386,7 @@ export class UsersController {
   })
   async suspendUser(@Param("id") id: string, @Req() request: any, @Body() body: unknown) {
     const validated = SuspendUserDtoSchema.parse(body);
+    await this.assertCanManageAccountStatus(id, request);
     const user = await this.identityService.suspendUser(id, validated.reason, request.user?.id);
     return user.toJSON();
   }
@@ -371,11 +404,46 @@ export class UsersController {
   })
   async reactivateUser(@Param("id") id: string, @Req() request: any, @Body() body: unknown) {
     const validated = ReactivateUserDtoSchema.parse(body);
+    await this.assertCanManageAccountStatus(id, request);
     const user = await this.identityService.reactivateUser(
       id,
       validated.reason,
       request.user?.id,
     );
     return user.toJSON();
+  }
+
+  private async assertCanManageAccountStatus(targetId: string, request: any) {
+    if (targetId === request.user?.id) {
+      throw new ForbiddenException("تغییر وضعیت تعلیق حساب خود مجاز نیست");
+    }
+    const actorRoles: string[] = request.user?.roles ?? (request.user?.role ? [request.user.role] : []);
+    const target = await this.identityService.getById(targetId);
+    const targetRoles = target.toJSON().roles ?? (target.role ? [target.role] : []);
+    const isSysAdmin = actorRoles.includes("SYSTEM_ADMIN");
+    const isExecutive = actorRoles.includes("EXECUTIVE_DIRECTOR");
+    const isTracking = actorRoles.includes("TRACKING_DIRECTOR");
+
+    if (targetRoles.includes("SYSTEM_ADMIN") && !isSysAdmin) {
+      throw new ForbiddenException("تغییر وضعیت مدیر سامانه فقط برای مدیر سامانه مجاز است");
+    }
+    if (targetRoles.includes("EXECUTIVE_DIRECTOR") && !isSysAdmin && !isExecutive) {
+      throw new ForbiddenException("تغییر وضعیت مدیر اجرایی مجاز نیست");
+    }
+    if (
+      targetRoles.some((r) => r === "TRACKING_DIRECTOR" || r === "SUPPORT_DIRECTOR") &&
+      !isSysAdmin &&
+      !isExecutive
+    ) {
+      throw new ForbiddenException("تغییر وضعیت این نقش مدیریتی مجاز نیست");
+    }
+    if (
+      targetRoles.some((r) => r === "PROVINCIAL_DIRECTOR" || r === "SCIENTIFIC_SUPERVISOR") &&
+      !isSysAdmin &&
+      !isExecutive &&
+      !isTracking
+    ) {
+      throw new ForbiddenException("تغییر وضعیت این نقش مدیریتی مجاز نیست");
+    }
   }
 }
