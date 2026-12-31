@@ -5,6 +5,8 @@ import { ResourcesService } from "../../resources/application/resources.service.
 import { ReviewsService } from "../../reviews/application/reviews.service.js";
 import { AttachedFileAccessPolicy } from "./attached-file-access.policy.js";
 import { ScenariosService } from "../../scenarios/application/scenarios.service.js";
+import { ScenarioExecutionsService } from "../../scenarios/application/scenario-executions.service.js";
+import { MagazineService } from "../../magazine/application/magazine.service.js";
 
 vi.mock("../../scenarios/application/scenarios.service.js", () => ({
   ScenariosService: class ScenariosService {},
@@ -29,6 +31,8 @@ describe("CHG-FILES actual attached-parent permission (FR-014 / AT-18)", () => {
       [ResourcesService, { getFileCaseIds: vi.fn(async () => parents) }],
       [ReviewsService, { getFileCaseIds: vi.fn(async () => []) }],
       [ScenariosService, { getFileCaseIds: vi.fn(async () => scenarioCases) }],
+      [ScenarioExecutionsService, { canUserDownloadFile: vi.fn(async () => false) }],
+      [MagazineService, { canUserDownloadBanner: vi.fn(async () => false) }],
       [ResearchService, { canUserAccessCase }],
     ]);
     const policy = new AttachedFileAccessPolicy({
