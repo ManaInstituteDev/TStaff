@@ -15,6 +15,8 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { EmptyState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { useConfirm, isManagerRole } from "../../shared/ui/ConfirmDialog.js";
+import { useAuth } from "../auth/AuthContext.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 type WizardStep = 1 | 2 | 3 | 4;
@@ -124,10 +126,19 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const [interviewDuration, setInterviewDuration] = useState("60");
   const [interviewNotes, setInterviewNotes] = useState("");
   const [reportTitle, setReportTitle] = useState("");
+  const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null);
 
   const submitSources = async () => {
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: "اتمام و ارسال منابع",
+        message: "آیا از تکمیل و ارسال مرحله منابع برای بررسی مطمئن هستید؟",
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       await apiClient.post(`/research-cases/${caseId}/resources/complete`, { expectedVersion: caseVersion });
@@ -146,6 +157,15 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       onNotify("warning", "دلیل اصلاح را بنویسید", "برای درخواست اصلاح، دست‌کم ۵ نویسه لازم است.");
       return;
     }
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید مرحله منابع" : "درخواست اصلاح منابع",
+      message:
+        decision === "APPROVED"
+          ? "آیا از تأیید مرحله منابع و مصاحبه‌های این پژوهش مطمئن هستید؟"
+          : "آیا از ثبت درخواست اصلاح برای مرحله منابع مطمئن هستید؟",
+      variant: decision === "REVISION_REQUESTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(`/research-cases/${caseId}/stages/SOURCES/review`, {
@@ -263,6 +283,15 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
       onNotify("error", "سن نامعتبر است", "سن باید عدد صحیح مثبت باشد.");
       return;
     }
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: selectedResource ? "ذخیره ویرایش منبع" : "ثبت منبع جدید",
+        message: selectedResource
+          ? `آیا از ذخیره تغییرات منبع «${personName.trim()}» مطمئن هستید؟`
+          : `آیا از افزودن منبع «${personName.trim()}» به پژوهش مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       const resolvedProvinceName = provinceNameFromId(provinceId) ?? undefined;
@@ -297,6 +326,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const saveOrganization = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedResource) return;
+    if (isManagerRole(currentUser?.role) && organizationName.trim()) {
+      const confirmed = await confirm({
+        title: "ذخیره مجموعه وابسته",
+        message: `آیا از ثبت اطلاعات مجموعه «${organizationName.trim()}» مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       if (organizationName.trim()) {
@@ -322,6 +358,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const saveInterview = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedResource) return;
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: selectedResource.interview?.id ? "ذخیره ویرایش مصاحبه" : "ثبت مصاحبه منبع",
+        message: `آیا از ثبت اطلاعات مصاحبه برای «${personName.trim()}» مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       const interviewData = {
@@ -364,6 +407,13 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const uploadReport = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedResource?.interview?.id || !reportFile) return;
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: "ثبت گزارش مکتوب مصاحبه",
+        message: `آیا از بارگذاری گزارش «${reportTitle.trim() || reportFile.name}» مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       const demoFileId = isDemoMode() ? crypto.randomUUID() : null;
@@ -400,6 +450,14 @@ export const ResourcesManager: React.FC<ResourcesManagerProps> = ({
   const orderedHistory = [...history].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
   const withdrawReport = async () => {
     if (!selectedResource?.interview || !currentReport || busy) return;
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: "برداشتن فایل گزارش",
+        message: "آیا از برداشتن فایل از گزارش جاری این مصاحبه مطمئن هستید؟",
+        variant: "danger",
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       await apiClient.post(`/interviews/${encodeURIComponent(selectedResource.interview.id)}/reports/withdraw`, {

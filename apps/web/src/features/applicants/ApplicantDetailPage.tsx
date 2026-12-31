@@ -15,6 +15,7 @@ import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ApplicantActivity } from "./ApplicantActivity.js";
 import { SupervisorUserProfileView } from "../supervision/SupervisorUserProfileView.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -46,6 +47,7 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
   const params = useParams();
   const applicantId = embeddedApplicantId ?? params.applicantId;
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const canDecide = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
   const admissionsPath = canDecide ? "/tracking/users?tab=admissions" : "/admissions";
   const canProvinceAct = canDecide || currentUser?.role === "PROVINCIAL_DIRECTOR" || currentUser?.role === "SYSTEM_ADMIN";
@@ -98,6 +100,11 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
   const submitForReview = async () => {
     if (!applicant) return;
+    const confirmed = await confirm({
+      title: "ارسال به بررسی علمی",
+      message: `آیا از ارسال پرونده «${applicant.fullName}» به کارتابل بررسی علمی مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -122,6 +129,11 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
 
   const uploadResume = async (file?: File) => {
     if (!applicant || !file) return;
+    const confirmed = await confirm({
+      title: "بارگذاری رزومه متقاضی",
+      message: `آیا از ثبت فایل «${file.name}» به عنوان رزومه «${applicant.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const uploaded = await apiClient.upload<{ id: string; scanStatus: string }>("/files", file);
@@ -146,6 +158,15 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
       onNotify("warning", "ذکر دلیل رد الزامی است");
       return;
     }
+    const confirmed = await confirm({
+      title: decisionOpen === "APPROVED" ? "تأیید صلاحیت متقاضی" : "رد پرونده متقاضی",
+      message:
+        decisionOpen === "APPROVED"
+          ? `آیا از تأیید علمی پرونده «${applicant.fullName}» مطمئن هستید؟`
+          : `آیا از رد پرونده «${applicant.fullName}» مطمئن هستید؟ برای متقاضی ردشده حساب کاربری ساخته نمی‌شود.`,
+      variant: decisionOpen === "REJECTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -180,6 +201,11 @@ export const ApplicantDetailPage: React.FC<{ onNotify: Notice; provincialPerson?
       onNotify("warning", "دلیل درخواست بازگشایی باید حداقل ۱۰ کاراکتر باشد");
       return;
     }
+    const confirmed = await confirm({
+      title: "درخواست بازگشایی پرونده",
+      message: `آیا از ثبت درخواست بازگشایی پرونده «${applicant.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(

@@ -13,6 +13,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ProvincialScopeNotice } from "../supervision/ProvincialScopeNotice.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -42,6 +43,7 @@ const isActiveReferral = (status: string) => status === "PENDING" || status === 
 export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const { resourceId } = useParams();
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const demoMode = isDemoMode();
   const isTracking = currentUser?.role === "TRACKING_DIRECTOR" || currentUser?.role === "EXECUTIVE_DIRECTOR";
   const isProvincial = currentUser?.role === "PROVINCIAL_DIRECTOR";
@@ -137,6 +139,11 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   const referResource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail || !recipientId) return;
+    const confirmed = await confirm({
+      title: "ارجاع بین‌استانی منبع",
+      message: `آیا از ارجاع منبع «${detail.fullName}» به «${managerName(recipientId)}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(`/resource-bank/${encodeURIComponent(detail.id)}/referrals`, {
@@ -155,6 +162,12 @@ export const ResourceBankView: React.FC<{ onNotify: Notice }> = ({ onNotify }) =
   };
 
   const revokeReferral = async (refId: string) => {
+    const confirmed = await confirm({
+      title: "لغو ارجاع منبع",
+      message: "آیا از لغو این ارجاع بین‌استانی مطمئن هستید؟",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.delete(`/resource-bank/referrals/${encodeURIComponent(refId)}`);

@@ -18,6 +18,7 @@ import { RecordedAt } from "../../shared/ui/RecordedAt.js";
 import { Input } from "../../shared/ui/Input.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -97,6 +98,7 @@ export const ScenarioWorkspace: React.FC<{
   onNotify: Notice;
 }> = ({ caseId, caseVersion, canReview, canEdit, canSubmit, onWorkflowChanged, onNotify }) => {
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const [list, setList] = useState<ScenarioItem[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [editing, setEditing] = useState(false);
@@ -188,6 +190,15 @@ export const ScenarioWorkspace: React.FC<{
 
   async function review(decision: "APPROVED" | "CHANGES_REQUESTED") {
     if (!scenario || reviewReason.trim().length < 5) return;
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید علمی سناریو" : "درخواست اصلاح سناریو",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید علمی سناریوی «${scenario.title}» و ارسال به کارتابل اجرایی مطمئن هستید؟`
+          : `آیا از ثبت درخواست اصلاح برای سناریوی «${scenario.title}» مطمئن هستید؟`,
+      variant: decision === "CHANGES_REQUESTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       let feedbackFileId: string | undefined;

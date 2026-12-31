@@ -30,6 +30,7 @@ import {
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface SupportDirectorPortalProps {
   onNotify: (
@@ -180,6 +181,7 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
   const [ticketResolutionStatus, setTicketResolutionStatus] = useState<
     "RESOLVED" | "CLOSED"
   >("RESOLVED");
+  const confirm = useConfirm();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [statusModalUser, setStatusModalUser] =
@@ -263,6 +265,12 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
       onNotify("warning", "پاسخ کوتاه است", "پاسخ باید حداقل ۵ کاراکتر باشد.");
       return;
     }
+    const statusText = ticketResolutionStatus === "CLOSED" ? "بستن" : "پاسخ‌داده‌شدن";
+    const confirmed = await confirm({
+      title: "ثبت پاسخ تیکت پشتیبانی",
+      message: `آیا از ثبت پاسخ و ${statusText} این تیکت پشتیبانی مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setIsSubmitting(true);
     try {
       await apiClient.post(
@@ -297,6 +305,14 @@ export const SupportDirectorPortal: React.FC<SupportDirectorPortalProps> = ({
       );
       return;
     }
+    const confirmed = await confirm({
+      title: target.isActive ? "تعلیق حساب کاربر" : "رفع تعلیق حساب کاربر",
+      message: target.isActive
+        ? `آیا از تعلیق حساب «${target.fullName}» مطمئن هستید؟ دسترسی کاربر تا رفع تعلیق مسدود می‌شود.`
+        : `آیا از رفع تعلیق و فعال‌سازی مجدد حساب «${target.fullName}» مطمئن هستید؟`,
+      variant: target.isActive ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setIsSubmitting(true);
     try {
       if (target.isActive) {

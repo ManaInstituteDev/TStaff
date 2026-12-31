@@ -32,6 +32,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 const PEOPLE_PAGE_SIZE = 5;
 
@@ -72,6 +73,7 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   const [studyDocumentIds, setStudyDocumentIds] = useState<string[]>([]);
   useEffect(() => { setStudyDocumentIds([]); }, [decisionTarget?.decision]);
   const [decisionReason, setDecisionReason] = useState("");
+  const confirm = useConfirm();
   const [reopenTarget, setReopenTarget] = useState<ApplicantItem | null>(null);
   const [reopenReason, setReopenReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,6 +85,11 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
 
   const uploadResume = async (applicant: ApplicantItem, file?: File) => {
     if (!file) return;
+    const confirmed = await confirm({
+      title: "بارگذاری رزومه متقاضی",
+      message: `آیا از ثبت فایل «${file.name}» به عنوان رزومه «${applicant.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setResumeBusyId(applicant.id);
     try {
       const uploaded = await apiClient.upload<{ id: string; scanStatus: string }>("/files", file);
@@ -138,6 +145,12 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
   };
 
   const handleSubmitForReview = async (id: string) => {
+    const applicantName = applicants.find((item) => item.id === id)?.fullName ?? "متقاضی";
+    const confirmed = await confirm({
+      title: "ارسال به بررسی علمی",
+      message: `آیا از ارسال پرونده «${applicantName}» به کارتابل بررسی علمی مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(`/applicants/${encodeURIComponent(id)}/submit`);
@@ -170,6 +183,15 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       onNotify("warning", "دلیل رد متقاضی الزامی است");
       return;
     }
+    const confirmed = await confirm({
+      title: decisionTarget.decision === "APPROVED" ? "تأیید صلاحیت متقاضی" : "رد پرونده متقاضی",
+      message:
+        decisionTarget.decision === "APPROVED"
+          ? `آیا از تأیید علمی پرونده «${decisionTarget.item.fullName}» مطمئن هستید؟`
+          : `آیا از رد پرونده «${decisionTarget.item.fullName}» مطمئن هستید؟ برای متقاضی ردشده حساب کاربری ساخته نمی‌شود.`,
+      variant: decisionTarget.decision === "REJECTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -215,6 +237,11 @@ export const ApplicantsView: React.FC<ApplicantsViewProps> = ({ onNotify, compac
       onNotify("warning", "دلیل درخواست بازگشایی باید حداقل ۱۰ کاراکتر باشد");
       return;
     }
+    const confirmed = await confirm({
+      title: "درخواست بازگشایی پرونده",
+      message: `آیا از ثبت درخواست بازگشایی پرونده «${reopenTarget.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(

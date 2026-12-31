@@ -15,6 +15,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -39,6 +40,7 @@ interface PendingEvaluationItem {
 }
 
 export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
+  const confirm = useConfirm();
   const [evaluations, setEvaluations] = useState<PendingEvaluationItem[]>([]);
   const [examArchive, setExamArchive] = useState<PendingEvaluationItem[]>([]);
   const [activeTab, setActiveTab] = useState<"pending" | "archive">("pending");
@@ -76,6 +78,16 @@ export const StudyEvaluationsView: React.FC<{ onNotify: Notice }> = ({ onNotify 
 
   const handleDecide = async (decision: "APPROVED" | "REVISION_REQUIRED") => {
     if (!selectedEvaluation) return;
+    const apprenticeName = selectedEvaluation.userFullName || selectedEvaluation.user?.fullName || selectedEvaluation.userId;
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید ارزیابی و ارتقا به کارورز" : "درخواست بازبینی مطالعه",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید ارزیابی «${apprenticeName}» و ارتقای او به کارورز مطمئن هستید؟`
+          : `آیا از ارسال درخواست مطالعه و بازبینی مجدد برای «${apprenticeName}» مطمئن هستید؟`,
+      variant: decision === "REVISION_REQUIRED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setIsDeciding(true);
     try {
       await apiClient.post(`/users/study-evaluations/${selectedEvaluation.id}/decide`, {

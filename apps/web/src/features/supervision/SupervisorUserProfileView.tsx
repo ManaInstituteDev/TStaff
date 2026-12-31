@@ -39,6 +39,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -121,6 +122,7 @@ export const SupervisorUserProfileView: React.FC<{
       : navigationState.returnTo.startsWith("/supervision/dashboard"))
       ? navigationState.returnTo
       : null;
+  const confirm = useConfirm();
   const [loadedProfile, setProfile] = useState<SupervisorTraineeProfile | null>(null);
   const profile = provincial?.profile ?? loadedProfile;
   const peoplePath = tracking
@@ -196,6 +198,11 @@ export const SupervisorUserProfileView: React.FC<{
       onNotify("warning", "نمره نامعتبر است", "نمره باید بین ۰ تا ۲۰ باشد.");
       return;
     }
+    const confirmed = await confirm({
+      title: "ثبت نمره پژوهشگر",
+      message: `آیا از ثبت نمره ${score.toLocaleString("fa-IR")} برای «${profile.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyKey("researcher-score");
     try {
       await apiClient.post(`/scientific-supervisors/me/trainees/${encodeURIComponent(profile.id)}/score`, { score });
@@ -208,6 +215,11 @@ export const SupervisorUserProfileView: React.FC<{
 
   const promoteToActivist = async () => {
     if (!profile || profile.stage !== "INTERN" || profile.isActivist || provincial || !profile.canCreateResearch) return;
+    const confirmed = await confirm({
+      title: "ارتقا به کنشگر",
+      message: `آیا از ارتقای «${profile.fullName}» به کنشگر و فعال‌سازی پنل کنشگری او مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyKey("promote-activist");
     try {
       await apiClient.post(`/users/${encodeURIComponent(profile.id)}/promote-activist`, {});
@@ -232,6 +244,15 @@ export const SupervisorUserProfileView: React.FC<{
     decision: "APPROVED" | "REVISION_REQUIRED",
   ) => {
     if (provincial || !profile?.pendingStudyEvaluationId) return;
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید ارزیابی و ارتقا به کارورز" : "درخواست مطالعه مجدد",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید ارزیابی «${profile.fullName}» و ارتقای او به کارورز مطمئن هستید؟`
+          : `آیا از ثبت درخواست مطالعه مجدد برای «${profile.fullName}» مطمئن هستید؟`,
+      variant: decision === "REVISION_REQUIRED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusyKey("evaluation");
     try {
       await apiClient.post(
@@ -281,6 +302,15 @@ export const SupervisorUserProfileView: React.FC<{
       );
       return;
     }
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید درخواست بازگشایی مرحله" : "رد درخواست بازگشایی مرحله",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید بازگشایی مرحله برای پرونده «${targetCase.title}» مطمئن هستید؟ مراحل وابسته به وضعیت نیازمند بازبینی می‌روند.`
+          : `آیا از رد درخواست بازگشایی مرحله برای پرونده «${targetCase.title}» مطمئن هستید؟`,
+      variant: decision === "REJECTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusyKey(req.id);
     try {
       await apiClient.post(
