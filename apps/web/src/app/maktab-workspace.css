@@ -1,4 +1,4 @@
-.app-shell.atlas.figma-workspace.maktab-dashboard {
+.app-shell.atlas.figma-workspace.maktab-workspace {
   --page: var(--maktab-paper);
   --surface: var(--maktab-surface);
   --surface-muted: var(--maktab-soft);
@@ -11,12 +11,12 @@
   background: var(--page);
 }
 
-.maktab-dashboard > .app-main {
+.maktab-workspace > .app-main {
   inline-size: min(100%, 86rem);
   padding-block-start: clamp(1rem, 2.5vw, 2rem);
 }
 
-.maktab-dashboard .workspace-sidebar {
+.maktab-workspace .workspace-sidebar {
   inset-block-start: 0;
   margin: 0;
   border: 0;
@@ -28,58 +28,58 @@
   box-shadow: 0 0.2rem 0.9rem #1b3b2b08;
 }
 
-.maktab-dashboard .workspace-navbar__brand img {
+.maktab-workspace .workspace-navbar__brand img {
   inline-size: clamp(4.5rem, 9vw, 6.25rem);
 }
 
-.maktab-dashboard .workspace-sidebar :is(button, a, select):focus-visible {
+.maktab-workspace .workspace-sidebar :is(button, a, select):focus-visible {
   outline: 2px solid var(--maktab-dark);
   outline-offset: -2px;
 }
 
-.maktab-dashboard .workspace-sidebar__icon-button {
+.maktab-workspace .workspace-sidebar__icon-button {
   border: 1px solid transparent;
   border-radius: 999px;
   color: var(--maktab-dark);
   background: transparent;
 }
 
-.maktab-dashboard
+.maktab-workspace
   :is(.workspace-sidebar__link, .workspace-sidebar__icon-button):hover {
   background: var(--surface-muted);
 }
 
-.maktab-dashboard .workspace-sidebar__drawer,
-.maktab-dashboard .workspace-sidebar__drawer-heading {
+.maktab-workspace .workspace-sidebar__drawer,
+.maktab-workspace .workspace-sidebar__drawer-heading {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
 }
 
 @media (min-width: 900px) {
-  .maktab-dashboard .workspace-navbar__links {
+  .maktab-workspace .workspace-navbar__links {
     justify-content: flex-start;
     gap: clamp(0.125rem, 1.2vw, 1.2rem);
     margin-inline-start: clamp(0.5rem, 2vw, 2rem);
   }
 
-  .maktab-dashboard .workspace-navbar__links::before,
-  .maktab-dashboard .workspace-navbar__links .atlas-nav-icon {
+  .maktab-workspace .workspace-navbar__links::before,
+  .maktab-workspace .workspace-navbar__links .atlas-nav-icon {
     display: none;
   }
 
-  .maktab-dashboard .workspace-navbar__links > .workspace-sidebar__link {
+  .maktab-workspace .workspace-navbar__links > .workspace-sidebar__link {
     min-block-size: 3rem;
     border-radius: 0.5rem;
     font-weight: 650;
   }
 
-  .maktab-dashboard .workspace-navbar__links > [aria-current="page"] {
+  .maktab-workspace .workspace-navbar__links > [aria-current="page"] {
     color: var(--maktab-dark);
     font-weight: 800;
   }
 
-  .maktab-dashboard .workspace-navbar__links > [aria-current="page"]::after {
+  .maktab-workspace .workspace-navbar__links > [aria-current="page"]::after {
     position: absolute;
     inset-inline: 0.625rem;
     inset-block-end: 0;
@@ -89,7 +89,7 @@
     content: "";
   }
 
-  .maktab-dashboard .workspace-sidebar__menu[data-empty] {
+  .maktab-workspace .workspace-sidebar__menu[data-empty] {
     inline-size: 0;
     min-inline-size: 0;
     padding: 0;
@@ -102,39 +102,39 @@
     scroll-padding-block: 4rem calc(4.5rem + env(safe-area-inset-bottom));
   }
 
-  .app-shell.atlas.figma-workspace.maktab-dashboard {
+  .app-shell.atlas.figma-workspace.maktab-workspace {
     --maktab-nav-height: calc(4rem + env(safe-area-inset-bottom));
     padding-block-end: var(--maktab-nav-height);
   }
 
-  .maktab-dashboard .workspace-sidebar {
+  .maktab-workspace .workspace-sidebar {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-block: calc(0.375rem + env(safe-area-inset-top)) 0.375rem;
   }
 
-  .maktab-dashboard .workspace-navbar__brand {
+  .maktab-workspace .workspace-navbar__brand {
     grid-column: 1;
     justify-self: start;
     padding-inline: 0;
   }
 
-  .maktab-dashboard .workspace-sidebar__account {
+  .maktab-workspace .workspace-sidebar__account {
     grid-column: 2;
     flex-direction: row;
     gap: 0.25rem;
   }
 
-  .maktab-dashboard > .app-main {
+  .maktab-workspace > .app-main {
     padding-block-end: 0.75rem;
   }
 
-  .maktab-dashboard > .support-request-trigger {
+  .maktab-workspace > .support-request-trigger {
     position: static;
     margin: 0 var(--figma-content-padding) 1rem;
     margin-inline-start: auto;
   }
 
-  .maktab-dashboard > .support-request-trigger svg {
+  .maktab-workspace > .support-request-trigger svg {
     width: 1.45rem;
     height: 1.45rem;
   }

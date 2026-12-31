@@ -26,7 +26,7 @@ import "./maktab-workspace.css";
 
 const bottomNavSize = 4;
 
-export function AppHeader() {
+export function AppHeader({ maktabWorkspace = false }: { maktabWorkspace?: boolean }) {
   const { currentUser, chooseRole } = useAuth();
   const [mobile, setMobile] = useState(
     () => window.matchMedia("(max-width: 899px)").matches,
@@ -41,10 +41,15 @@ export function AppHeader() {
   const drawer = useRef<HTMLDivElement | null>(null);
   const role = currentUser?.role;
   const items = role ? getNavigation(role) : [];
-  const isScientificHome = role === "SCIENTIFIC_SUPERVISOR" &&
-    pathname.replace(/\/$/, "") === getHomePath(role);
-  const hasBottomNav = mobile && isScientificHome;
-  const hasMenu = hasBottomNav ? items.length > bottomNavSize : mobile || visibleCount < items.length;
+  const canToggleActivist = Boolean(
+    currentUser?.roles?.includes("INTERN") &&
+      currentUser.roles.includes("ACTIVIST") &&
+      (role === "INTERN" || role === "ACTIVIST"),
+  );
+  const hasBottomNav = mobile && maktabWorkspace;
+  const hasMenu = hasBottomNav
+    ? items.length > bottomNavSize || canToggleActivist
+    : mobile || visibleCount < items.length;
   const drawerOpen = menuOpen && hasMenu;
 
   useLayoutEffect(() => {
@@ -120,11 +125,6 @@ export function AppHeader() {
   }, [drawerOpen, mobile]);
 
   if (!currentUser) return null;
-  const canToggleActivist = Boolean(
-    currentUser.roles?.includes("INTERN") &&
-      currentUser.roles?.includes("ACTIVIST") &&
-      (currentUser.role === "INTERN" || currentUser.role === "ACTIVIST"),
-  );
 
   function openProfile() {
     setMenuOpen(false);

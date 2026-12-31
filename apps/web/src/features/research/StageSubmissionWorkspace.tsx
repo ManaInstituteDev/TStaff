@@ -4,12 +4,16 @@ import {
 } from "../demo/demo-store.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import React, { useCallback, useEffect, useState } from "react";
+import type { StageStatus } from "@tstaff/contracts";
+import { ChevronDown, MessageSquare } from "lucide-react";
 import { apiClient } from "../../shared/api-client.js";
 import { useUnsavedChanges } from "../../shared/useUnsavedChanges.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
-import { EmptyState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { ResearchStatus } from "./ResearchList.js";
+import { researchStageStatus } from "./research-presentation.js";
 
 interface StageSubmission {
   id: string;
@@ -41,7 +45,7 @@ type Notice = (
 ) => void;
 
 export const StageSubmissionWorkspace: React.FC<{
-  stageStatus: string;
+  stageStatus: StageStatus;
   caseVersion: number;
   stageId: string;
   stageType: "EXPLANATION" | "PRESCRIPTION";
@@ -64,6 +68,7 @@ export const StageSubmissionWorkspace: React.FC<{
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reviewReason, setReviewReason] = useState("");
   const [feedbackFile, setFeedbackFile] = useState<File | null>(null);
@@ -77,6 +82,7 @@ export const StageSubmissionWorkspace: React.FC<{
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       setItems(
         await apiClient.get<StageSubmission[]>(
@@ -85,15 +91,15 @@ export const StageSubmissionWorkspace: React.FC<{
       );
     } catch (error) {
       setItems([]);
-      onNotify(
-        "error",
-        "تاریخچه ارسال‌ها بارگذاری نشد",
-        error instanceof Error ? error.message : undefined,
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "تاریخچهٔ ارسال‌ها بارگذاری نشد.",
       );
     } finally {
       setLoading(false);
     }
-  }, [onNotify, stageId]);
+  }, [stageId]);
 
   useEffect(() => {
     void load();
@@ -226,15 +232,18 @@ export const StageSubmissionWorkspace: React.FC<{
   const latestDecisions = [...(latest?.decisions ?? [])].sort((a, b) =>
     b.decidedAt.localeCompare(a.decidedAt),
   );
+  const feedback = latestDecisions[0];
+  const isRevision =
+    stageStatus === "REVISION_REQUESTED" || stageStatus === "REVIEW_REQUIRED";
   const olderSubmissions = ordered.slice(1);
   const statuses: Record<string, string> = {
     APPROVED: "تأییدشده",
     SUBMITTED: "در انتظار بازبینی",
     UNDER_REVIEW: "در انتظار بررسی",
     REVISION_REQUIRED: "برگشت برای اصلاح",
-    REVISION_REQUESTED: "نیازمند بررسی",
+    REVISION_REQUESTED: "نیازمند اصلاح",
     CHANGES_REQUESTED: "برگشت برای اصلاح",
-    REVIEW_REQUIRED: "نیازمند بررسی",
+    REVIEW_REQUIRED: "نیازمند بازبینی",
     REJECTED: "ردشده",
     PENDING: "شروع‌نشده",
     IN_PROGRESS: "در حال تکمیل",
@@ -282,48 +291,118 @@ export const StageSubmissionWorkspace: React.FC<{
         )
       : null;
 
+  const editForm = (
+    <Card variant="default">
+      <form onSubmit={submit} className="space-y-3 text-right">
+        <label className="block text-xs font-medium text-[#162F48]">
+          ملاحظات کارورز
+          <textarea
+            required
+            minLength={5}
+            rows={4}
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
+            placeholder="ملاحظات مربوط به فایل و تغییرات این ارسال را بنویسید..."
+          />
+        </label>
+        <label className="block text-xs font-medium text-[#162F48]">
+          فایل سند (پی‌دی‌اف یا ورد)
+          <input
+            type="file"
+            required={!uploaded}
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setUploaded(null);
+            }}
+            className="mt-2 block w-full text-xs text-[#162F48] file:ml-3 file:rounded-xl file:border-0 file:bg-[#087674] file:px-3 file:py-2 file:text-[#FFFFFF]"
+          />
+        </label>
+        {uploaded?.scanStatus === "QUARANTINED" && (
+          <div className="flex items-center justify-between rounded-xl border border-[#B43A31]/30 bg-[#B43A31]/10 p-2.5 text-xs text-[#B83B2B]">
+            <span>فایل تا تکمیل اسکن امنیتی قرنطینه است.</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              loading={busy}
+              onClick={() => void retryScan()}
+            >
+              بررسی دوباره
+            </Button>
+          </div>
+        )}
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" loading={busy}>
+            {stageStatus === "APPROVED"
+              ? "ارسال فایل جدید برای بررسی"
+              : "ارسال برای بررسی"}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+
   return (
     <div className="space-y-3 sm:space-y-5">
       <UnsavedChangesDialog blocker={blocker} />
       {loading ? (
         <LoadingState message="در حال دریافت ارسال‌ها..." />
+      ) : loadError ? (
+        <ErrorState message={loadError} onRetry={() => void load()} />
       ) : latest ? (
-        <Card variant="default" className="space-y-3">
-          <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <h2 className="font-bold">تاریخچه ارسال و بررسی</h2>
-            <strong>{statuses[stageStatus] ?? "نامشخص"}</strong>
-          </div>
-          <p className="text-sm">
-            آخرین ارسال · {new Date(latest.submittedAt).toLocaleString("fa-IR")}
-          </p>
-          <div>
-            <h3 className="font-bold">ملاحظات کارورز</h3>
-            <p className="whitespace-pre-wrap">{latest.content}</p>
-          </div>
-          {submissionFile(latest)}
-          <div className="border-t pt-3">
-            <h3 className="font-bold">بازخورد مدیر علمی</h3>
-            {latestDecisions.length ? (
-              <div className="space-y-1 py-1 text-sm">
-                {latestDecisions.slice(0, 1).map((entry) => (
-                  <React.Fragment key={entry.id}>
-                    <p>
-                      {statuses[entry.decision] ?? "بررسی"} ·{" "}
-                      {new Date(entry.decidedAt).toLocaleString("fa-IR")}
-                    </p>
-                    <p className="whitespace-pre-wrap">{entry.reason}</p>
-                    {decisionFile(entry.feedbackFileId)}
-                  </React.Fragment>
-                ))}
-              </div>
+        <Card variant="default" className="maktab-stage-report">
+          <header className="maktab-stage-heading">
+            <h2>{label}</h2>
+            <span>نسخهٔ {latest.version.toLocaleString("fa-IR")}</span>
+            <ResearchStatus status={researchStageStatus[stageStatus]} />
+          </header>
+          <section
+            className="maktab-stage-report__feedback"
+            data-attention={isRevision || undefined}
+          >
+            <h3>
+              <MessageSquare size={18} aria-hidden="true" /> بازخورد مدیر علمی
+            </h3>
+            {feedback ? (
+              <>
+                <p className="whitespace-pre-wrap">{feedback.reason}</p>
+                <p className="maktab-stage-report__date">
+                  {statuses[feedback.decision] ?? "بررسی"} ·{" "}
+                  <time dateTime={feedback.decidedAt}>
+                    {new Date(feedback.decidedAt).toLocaleString("fa-IR")}
+                  </time>
+                </p>
+                {decisionFile(feedback.feedbackFileId)}
+              </>
             ) : (
-              <p className="text-sm">هنوز بازخوردی ثبت نشده است.</p>
+              <p>هنوز بازخوردی ثبت نشده است.</p>
             )}
-          </div>
+          </section>
+          <details
+            className="maktab-stage-report__disclosure"
+            open={!feedback || undefined}
+          >
+            <summary>
+              ملاحظات و فایل کارورز <ChevronDown size={17} aria-hidden="true" />
+            </summary>
+            <div className="space-y-2 pb-2">
+              <p className="maktab-stage-report__date">
+                آخرین ارسال ·{" "}
+                <time dateTime={latest.submittedAt}>
+                  {new Date(latest.submittedAt).toLocaleString("fa-IR")}
+                </time>
+              </p>
+              <p className="whitespace-pre-wrap">{latest.content}</p>
+              {submissionFile(latest)}
+            </div>
+          </details>
           {(latestDecisions.length > 1 || olderSubmissions.length > 0) && (
-            <details className="border-t pt-2">
-              <summary className="cursor-pointer text-xs font-semibold text-[#087674]">
-                نمایش بیشتر
+            <details className="maktab-stage-report__disclosure">
+              <summary>
+                نسخه‌ها و بازخوردهای پیشین{" "}
+                <ChevronDown size={17} aria-hidden="true" />
               </summary>
               <ol className="mt-2 space-y-3">
                 {latestDecisions.slice(1).map((entry) => (
@@ -342,7 +421,7 @@ export const StageSubmissionWorkspace: React.FC<{
                 {olderSubmissions.map((item) => (
                   <li key={item.id} className="space-y-2 border-t pt-3 text-sm">
                     <p>
-                      ارسال کارورز ·{" "}
+                      نسخهٔ {item.version.toLocaleString("fa-IR")} ·{" "}
                       {new Date(item.submittedAt).toLocaleString("fa-IR")}
                     </p>
                     <p className="whitespace-pre-wrap">{item.content}</p>
@@ -369,61 +448,26 @@ export const StageSubmissionWorkspace: React.FC<{
           )}
         </Card>
       ) : (
-        <EmptyState title="هنوز گزارشی در این مرحله ثبت نشده است" />
-      )}
-
-      {canEdit && (
-        <Card variant="default">
-          <form onSubmit={submit} className="space-y-3 text-right">
-            <label className="block text-xs font-medium text-[#162F48]">
-              ملاحظات کارورز
-              <textarea
-                required
-                minLength={5}
-                rows={4}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#087674]/20 bg-[#FFFFFF] p-3 text-sm text-[#162F48]"
-                placeholder="ملاحظات مربوط به فایل و تغییرات این ارسال را بنویسید..."
-              />
-            </label>
-            <label className="block text-xs font-medium text-[#162F48]">
-              فایل سند (پی‌دی‌اف یا ورد)
-              <input
-                type="file"
-                required={!uploaded}
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null);
-                  setUploaded(null);
-                }}
-                className="mt-2 block w-full text-xs text-[#162F48] file:ml-3 file:rounded-xl file:border-0 file:bg-[#087674] file:px-3 file:py-2 file:text-[#FFFFFF]"
-              />
-            </label>
-            {uploaded?.scanStatus === "QUARANTINED" && (
-              <div className="flex items-center justify-between rounded-xl border border-[#B43A31]/30 bg-[#B43A31]/10 p-2.5 text-xs text-[#B83B2B]">
-                <span>فایل تا تکمیل اسکن امنیتی قرنطینه است.</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  loading={busy}
-                  onClick={() => void retryScan()}
-                >
-                  بررسی دوباره
-                </Button>
-              </div>
-            )}
-            <div className="flex justify-end">
-              <Button type="submit" variant="primary" loading={busy}>
-                {stageStatus === "APPROVED"
-                  ? "ارسال فایل جدید برای بررسی"
-                  : "ارسال برای بررسی"}
-              </Button>
-            </div>
-          </form>
+        <Card variant="default" className="maktab-stage-report">
+          <header className="maktab-stage-heading">
+            <h2>{label}</h2>
+            <ResearchStatus status={researchStageStatus[stageStatus]} />
+          </header>
+          <p>هنوز گزارشی در این مرحله ثبت نشده است.</p>
         </Card>
       )}
+
+      {canEdit &&
+        (latest && isRevision ? (
+          <details className="maktab-stage-edit">
+            <summary>
+              اصلاح نسخه <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            {editForm}
+          </details>
+        ) : (
+          editForm
+        ))}
 
       {canReview &&
         latest?.status === "SUBMITTED" &&
