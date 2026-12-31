@@ -7,6 +7,8 @@ import { AppModule } from "../src/app.module.js";
 import { PrismaService } from "@tstaff/database";
 import { TRANSACTION_RUNNER } from "../src/platform/transactions/transaction-runner.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 
 import { APPLICANT_REPOSITORY } from "../src/modules/applicants/application/applicants.service.js";
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
@@ -633,6 +635,8 @@ describe("E2E System Integration: M1 to M6 Complete Flow & Pre-UI Readiness", ()
         assertReadyForUse: async () => {},
         isAvailable: async () => true,
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
 
     app = moduleRef.createNestApplication();

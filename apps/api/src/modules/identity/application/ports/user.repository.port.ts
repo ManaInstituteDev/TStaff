@@ -76,6 +76,7 @@ export interface UserRepositoryPort {
     expiresAt: Date;
   }): Promise<void>;
   revokeSession?(tokenHash: string): Promise<void>;
+  revokeAllSessionsForUser?(userId: string): Promise<void>;
 
   // Apprentice Study Evaluations
   createStudyEvaluation(

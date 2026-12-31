@@ -1,5 +1,7 @@
 import { z, ZodError } from "zod";
 export * from "./workflow.js";
+export * from "./scenario-execution.js";
+export * from "./magazine.js";
 import { ResearchCaseSnapshotSchema } from "./workflow.js";
 export * from "./resource-bank.js";
 export * from "./provinces.js";

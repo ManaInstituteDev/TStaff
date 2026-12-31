@@ -8,6 +8,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface ExecutiveScenarioItem {
   id: string;
@@ -31,6 +32,7 @@ export function ExecutiveScenarioQueue({ onNotify, embedded = false }: {
   const [error, setError] = useState<string>();
   const [selection, setSelection] = useState<ExecutiveScenarioItem>();
   const [reason, setReason] = useState("");
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (background = false) => {
@@ -55,6 +57,11 @@ export function ExecutiveScenarioQueue({ onNotify, embedded = false }: {
 
   async function approve() {
     if (!selection || reason.trim().length < 5) return;
+    const confirmed = await confirm({
+      title: "تأیید اجرایی و انتشار سناریو",
+      message: `آیا از تأیید اجرایی و انتشار سناریوی «${selection.title}» در بانک داخلی مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const body: ApproveScenarioExecutiveDto = {

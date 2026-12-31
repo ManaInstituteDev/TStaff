@@ -1,6 +1,7 @@
 import {
   Activity,
   Archive,
+  BookOpen,
   ClipboardCheck,
   FolderGit2,
   FolderOpen,
@@ -20,6 +21,7 @@ const icons = {
   resources: FolderOpen,
   scenarios: ClipboardCheck,
   library: Library,
+  magazine: BookOpen,
   messages: MessagesSquare,
   settings: Settings,
   archive: Archive,

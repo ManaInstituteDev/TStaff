@@ -8,11 +8,13 @@ import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
 export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const [searchParams] = useSearchParams();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const preselectedResearcherId = searchParams.get("researcherId") ?? "";
 
@@ -65,6 +67,11 @@ export const ProjectCreatePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) 
       return;
     }
 
+    const confirmed = await confirm({
+      title: "ایجاد پرونده پژوهش",
+      message: `آیا از ایجاد پرونده پژوهشی «${title.trim()}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const payload: CreateResearchCaseDto = {

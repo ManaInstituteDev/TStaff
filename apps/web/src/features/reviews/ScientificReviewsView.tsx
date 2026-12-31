@@ -12,6 +12,7 @@ import { Card } from "../../shared/ui/Card.js";
 import { Modal } from "../../shared/ui/Modal.js";
 import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { EmptyState, LoadingState } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -57,6 +58,7 @@ function scenarioMetadata(content?: string) {
 }
 
 export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
+  const confirm = useConfirm();
   const [items, setItems] = useState<PendingReview[]>([]);
   const [scenarios, setScenarios] = useState<ScenarioReview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,6 +129,15 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       onNotify("warning", "دلیل اصلاح را بنویسید", "برای درخواست اصلاح، دست‌کم ۵ نویسه لازم است.");
       return;
     }
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید مرحله پژوهش" : "درخواست اصلاح مرحله",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید مرحله «${activeReview.stageName}» برای پرونده «${activeReview.caseTitle}» مطمئن هستید؟`
+          : `آیا از ثبت درخواست اصلاح برای مرحله «${activeReview.stageName}» در پرونده «${activeReview.caseTitle}» مطمئن هستید؟`,
+      variant: decision === "REVISION_REQUIRED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       if (activeReview.kind === "SOURCE_STAGE") {
@@ -172,6 +183,15 @@ export const ScientificReviewsView: React.FC<{ onNotify: Notice }> = ({ onNotify
       onNotify("warning", "دلیل بررسی را بنویسید", "حداقل ۵ نویسه لازم است.");
       return;
     }
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید علمی سناریو" : "درخواست اصلاح سناریو",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید علمی سناریوی «${activeScenario.title}» و ارسال آن به کارتابل اجرایی مطمئن هستید؟`
+          : `آیا از ثبت درخواست اصلاح برای سناریوی «${activeScenario.title}» مطمئن هستید؟`,
+      variant: decision === "CHANGES_REQUESTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(`/scenarios/${activeScenario.id}/review`, {

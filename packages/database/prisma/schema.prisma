@@ -115,6 +115,8 @@ model User {
   researchCases         ResearchCase[]
   uploadedLibraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentUploader")
   documentReadProgress DocumentReadProgress[] @relation("DocumentReadUser")
+  scenarioExecutions    ScenarioExecution[] @relation("ScenarioExecutionActivist")
+  magazineArticles      MagazineArticle[]   @relation("MagazineAuthor")
 
   @@map("users")
 }
@@ -549,6 +551,7 @@ model Scenario {
   researchCase ResearchCase     @relation(fields: [researchCaseId], references: [id], onDelete: Cascade)
   decisions    ReviewDecision[]
   versions     ScenarioVersion[]
+  executions   ScenarioExecution[]
 
   @@index([researchCaseId])
   @@index([status])
@@ -577,6 +580,9 @@ model StoredObject {
   interviewReports InterviewReport[] @relation("InterviewReportObject")
   libraryDocumentVersions LibraryDocumentVersion[] @relation("LibraryDocumentObject")
   applicantResume Applicant? @relation("ApplicantResume")
+  scenarioExecutionFiles ScenarioExecutionStage[] @relation("ScenarioExecutionFile")
+  scenarioExecutionVisualReports ScenarioExecutionStage[] @relation("ScenarioExecutionVisualReport")
+  magazineBanners MagazineArticle[] @relation("MagazineBanner")
 
   @@map("stored_objects")
 }
@@ -866,4 +872,154 @@ model ResearchChangeRequest {
   decidedAt DateTime? @map("decided_at")
   @@index([researchCaseId, status])
   @@map("research_change_requests")
+}
+
+// ----------------------------------------------------------------------------
+// 8. Phase 2: Scenario Execution Workflow (Activist 3-Stage Process)
+// ----------------------------------------------------------------------------
+
+enum ScenarioExecutionOrigin {
+  MANAGER_ASSIGNED
+  ACTIVIST_REQUESTED
+}
+
+enum ScenarioExecutionStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  REJECTED
+  COMPLETED
+}
+
+enum ScenarioExecutionStageType {
+  EXECUTIVE_PLANNING
+  EXECUTIVE_REPORT
+  EXPERIENCE_RECORD
+}
+
+enum ScenarioExecutionStageStatus {
+  LOCKED
+  OPEN
+  SUBMITTED
+  REVISION_REQUIRED
+  APPROVED
+}
+
+enum ScenarioExecutionReviewerRole {
+  EXECUTIVE_DIRECTOR
+  SCIENTIFIC_SUPERVISOR
+}
+
+enum ScenarioExecutionReviewDecisionType {
+  APPROVED
+  REVISION_REQUIRED
+}
+
+model ScenarioExecution {
+  id             String                  @id @default(uuid())
+  code           String                  @unique
+  scenarioId     String                  @map("scenario_id")
+  activistId     String                  @map("activist_id")
+  supervisorId   String?                 @map("supervisor_id")
+  origin         ScenarioExecutionOrigin
+  status         ScenarioExecutionStatus @default(PENDING_APPROVAL)
+  assignedById   String?                 @map("assigned_by_id")
+  approvedById   String?                 @map("approved_by_id")
+  requestNote    String?                 @map("request_note") @db.Text
+  decisionReason String?                 @map("decision_reason") @db.Text
+  decidedAt      DateTime?               @map("decided_at")
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  scenario Scenario                 @relation(fields: [scenarioId], references: [id], onDelete: Restrict)
+  activist User                     @relation("ScenarioExecutionActivist", fields: [activistId], references: [id], onDelete: Restrict)
+  stages   ScenarioExecutionStage[]
+
+  @@index([scenarioId])
+  @@index([activistId])
+  @@index([supervisorId])
+  @@index([status])
+  @@map("scenario_executions")
+}
+
+model ScenarioExecutionStage {
+  id                 String                       @id @default(uuid())
+  executionId        String                       @map("execution_id")
+  stageType          ScenarioExecutionStageType   @map("stage_type")
+  status             ScenarioExecutionStageStatus @default(LOCKED)
+  version            Int                          @default(1)
+  fileId             String?                      @map("file_id")
+  visualReportFileId String?                      @map("visual_report_file_id")
+  questionAnswers    Json?                        @map("question_answers")
+  executiveApproved  Boolean                      @default(false) @map("executive_approved")
+  scientificApproved Boolean                      @default(false) @map("scientific_approved")
+  submittedAt        DateTime?                    @map("submitted_at")
+  createdAt          DateTime                     @default(now()) @map("created_at")
+  updatedAt          DateTime                     @updatedAt @map("updated_at")
+
+  execution        ScenarioExecution         @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  file             StoredObject?             @relation("ScenarioExecutionFile", fields: [fileId], references: [id], onDelete: Restrict)
+  visualReportFile StoredObject?             @relation("ScenarioExecutionVisualReport", fields: [visualReportFileId], references: [id], onDelete: Restrict)
+  reviews          ScenarioExecutionReview[]
+
+  @@unique([executionId, stageType])
+  @@index([status])
+  @@map("scenario_execution_stages")
+}
+
+model ScenarioExecutionReview {
+  id                String                              @id @default(uuid())
+  stageId           String                              @map("stage_id")
+  submissionVersion Int                                 @map("submission_version")
+  reviewerId        String                              @map("reviewer_id")
+  reviewerRole      ScenarioExecutionReviewerRole       @map("reviewer_role")
+  decision          ScenarioExecutionReviewDecisionType
+  reason            String?                             @db.Text
+  createdAt         DateTime                            @default(now()) @map("created_at")
+
+  stage ScenarioExecutionStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  @@unique([stageId, submissionVersion, reviewerRole])
+  @@index([stageId])
+  @@map("scenario_execution_reviews")
+}
+
+// ----------------------------------------------------------------------------
+// 9. Magazine Articles (Researcher write -> Scientific -> Tracking -> Publish)
+// ----------------------------------------------------------------------------
+
+enum MagazineArticleStatus {
+  DRAFT
+  PENDING_SCIENTIFIC
+  PENDING_TRACKING
+  REVISION_REQUIRED
+  PUBLISHED
+}
+
+model MagazineArticle {
+  id                   String                @id @default(uuid())
+  authorId             String                @map("author_id")
+  supervisorId         String?               @map("supervisor_id")
+  title                String
+  topic                String
+  contentHtml          String                @map("content_html") @db.Text
+  bannerFileId         String?               @map("banner_file_id")
+  status               MagazineArticleStatus @default(DRAFT)
+  scientificReviewerId String?               @map("scientific_reviewer_id")
+  scientificNote       String?               @map("scientific_note") @db.Text
+  scientificReviewedAt DateTime?             @map("scientific_reviewed_at")
+  trackingReviewerId   String?               @map("tracking_reviewer_id")
+  trackingNote         String?               @map("tracking_note") @db.Text
+  trackingReviewedAt   DateTime?             @map("tracking_reviewed_at")
+  publishedAt          DateTime?             @map("published_at")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+
+  author     User          @relation("MagazineAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  bannerFile StoredObject? @relation("MagazineBanner", fields: [bannerFileId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+  @@index([supervisorId])
+  @@index([topic])
+  @@map("magazine_articles")
 }

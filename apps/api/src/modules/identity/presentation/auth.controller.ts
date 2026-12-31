@@ -1,9 +1,10 @@
-import { Controller, Post, Get, Patch, Body, HttpCode, HttpStatus, Inject, Req, Res, UseGuards } from "@nestjs/common";
+import { Controller, Post, Get, Patch, Body, HttpCode, HttpException, HttpStatus, Inject, Optional, Req, Res, UseGuards } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
 import { AccountProfileDetailsSchema, ChangePasswordDtoSchema, LoginDtoSchema, ProfileAvatarDtoSchema } from "@tstaff/contracts";
 import { IdentityService } from "../application/identity.service.js";
+import { LoginRateLimiter } from "../infrastructure/login-rate-limiter.js";
 import { StageGuard } from "../../../platform/security/stage.guard.js";
 
 @ApiTags("Auth (احراز هویت و ورود)")
@@ -12,6 +13,9 @@ export class AuthController {
   constructor(
     @Inject(IdentityService)
     private readonly identityService: IdentityService,
+    @Optional()
+    @Inject(LoginRateLimiter)
+    private readonly loginRateLimiter?: LoginRateLimiter,
   ) {}
 
   @Post("login")
@@ -21,9 +25,36 @@ export class AuthController {
       "ورود به سامانه با شماره همراه و گذرواژه (فاز ۱ - OTP موکول به فاز بعد)",
   })
   @ApiResponse({ status: 200, description: "ورود موفق و صدور توکن نشست" })
-  async login(@Body() body: unknown, @Res({ passthrough: true }) response: Response) {
+  async login(
+    @Body() body: unknown,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
     const validated = LoginDtoSchema.parse(body);
-    const { user, token } = await this.identityService.login(validated);
+    const clientIp = request.ip || request.socket?.remoteAddress || "unknown";
+    if (this.loginRateLimiter) {
+      const check = this.loginRateLimiter.check(clientIp, validated.phoneNumber);
+      if (!check.allowed) {
+        response.setHeader("Retry-After", String(check.retryAfterSeconds));
+        throw new HttpException(
+          {
+            code: "TOO_MANY_REQUESTS",
+            message: "تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.",
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      this.loginRateLimiter.recordAttempt(clientIp);
+    }
+    let result: Awaited<ReturnType<IdentityService["login"]>>;
+    try {
+      result = await this.identityService.login(validated);
+    } catch (error) {
+      this.loginRateLimiter?.recordFailure(validated.phoneNumber);
+      throw error;
+    }
+    this.loginRateLimiter?.resetPhone(validated.phoneNumber);
+    const { user, token } = result;
     const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
     const common = `Path=/; HttpOnly; SameSite=Lax; Max-Age=28800${secure}`;
     const csrf = randomBytes(24).toString("base64url");
@@ -89,7 +120,15 @@ export class AuthController {
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const cookie = request.headers.cookie ?? "";
     const token = cookie.match(/(?:^|;\s*)tstaff_session=([^;]+)/)?.[1];
-    if (token) await this.identityService.revokeSession(decodeURIComponent(token));
+    if (token) {
+      let decoded = token;
+      try {
+        decoded = decodeURIComponent(token);
+      } catch {
+        // Ignore malformed cookie encoding
+      }
+      await this.identityService.revokeSession(decoded);
+    }
     const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
     response.setHeader("Set-Cookie", [
       `tstaff_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,

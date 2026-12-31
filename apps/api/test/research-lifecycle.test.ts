@@ -9,6 +9,8 @@ import { TRANSACTION_RUNNER } from "../src/platform/transactions/transaction-run
 import { NOTIFICATION_REPOSITORY } from "../src/modules/notifications/application/notifications.service.js";
 import { ORGANIZATION_REPOSITORY } from "../src/modules/organization/application/ports/organization.repository.port.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 import { ASSIGNMENT_REPOSITORY } from "../src/modules/assignments/application/assignments.service.js";
 import { RESOURCE_REPOSITORY } from "../src/modules/resources/application/resources.service.js";
 import { RESEARCH_REPOSITORY } from "../src/modules/research/application/research.service.js";
@@ -355,6 +357,8 @@ describe("Research workflow acceptance (D-02, D-05, D-07, D-09, FR-045, FR-058, 
         assertReadyForUse: async () => {},
         isAvailable: async () => true,
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalFilters(new ProblemDetailsFilter());

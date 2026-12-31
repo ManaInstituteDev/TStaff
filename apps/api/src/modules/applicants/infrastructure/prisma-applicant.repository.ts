@@ -80,6 +80,7 @@ export class PrismaApplicantRepository implements ApplicantRepositoryPort {
         rejectionReason: data.rejectionReason ?? null,
         archivedAt: data.archivedAt ?? null,
         studyDocumentIds: [...(data.studyDocumentIds ?? [])],
+        resumeFileId: data.resumeFileId ?? null,
       },
     });
     return result.count === 1;

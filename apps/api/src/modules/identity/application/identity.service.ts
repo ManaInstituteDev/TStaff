@@ -57,6 +57,10 @@ export class IdentityService {
     return this.userRepo.findProvinceIdByUserId?.(userId) ?? null;
   }
 
+  async isUserInProvincialScope(userId: string, managerId: string): Promise<boolean> {
+    return (await this.userRepo.isUserInProvincialScope?.(userId, managerId)) ?? false;
+  }
+
   async getUserApplicantDetails(userId: string) {
     return (await this.userRepo.findApplicantDetailsByUserId?.(userId)) ?? null;
   }
@@ -212,7 +216,10 @@ export class IdentityService {
     }
 
     let currentUser = user;
-    if (isScryptPasswordHash(user.passwordHash) || !user.initialPasswordEncrypted) {
+    if (
+      user.mustChangePassword &&
+      (isScryptPasswordHash(user.passwordHash) || !user.initialPasswordEncrypted)
+    ) {
       const updatedPassword = await this.passwordHasher.hash(dto.password);
       currentUser = user.syncReadablePassword(
         updatedPassword,
@@ -266,10 +273,8 @@ export class IdentityService {
       }
     }
     const newPasswordHash = await this.passwordHasher.hash(dto.newPassword);
-    const updated = user.changePassword(
-      newPasswordHash,
-      encryptInitialPassword(dto.newPassword),
-    );
+    // C-2: Clear any reversible onboarding credential once the user sets their own password
+    const updated = user.changePassword(newPasswordHash, null);
     await this.userRepo.save(updated);
     await this.auditService?.recordEvent({
       aggregateType: "User",
@@ -321,11 +326,11 @@ export class IdentityService {
       actorId,
       payload: {},
     });
-    const resolvedPassword =
-      decryptInitialPassword(user.initialPasswordEncrypted) ??
-      (user.passwordHash && !isScryptPasswordHash(user.passwordHash)
-        ? user.passwordHash
-        : null);
+    // C-2: Never expose a user's personal chosen password or raw passwordHash.
+    // Only temporary initial onboarding credentials (while mustChangePassword is true) are viewable.
+    const resolvedPassword = user.mustChangePassword
+      ? decryptInitialPassword(user.initialPasswordEncrypted)
+      : null;
     return {
       id: user.id,
       fullName: user.fullName ?? "کاربر",
@@ -382,6 +387,7 @@ export class IdentityService {
 
     const updated = user.suspend();
     await this.userRepo.save(updated);
+    await this.userRepo.revokeAllSessionsForUser?.(userId);
     await this.auditService?.recordEvent({
       aggregateType: "User",
       aggregateId: userId,
@@ -507,6 +513,12 @@ export class IdentityService {
     const persist = async () => {
       await this.userRepo.save(updated);
       await this.userRepo.replaceRole?.(managerId, dto.role);
+      const existingRoles = existing.toJSON().roles ?? (existing.role ? [existing.role] : []);
+      const roleChanged =
+        existingRoles.length !== 1 || existingRoles[0] !== dto.role;
+      if (dto.password || roleChanged) {
+        await this.userRepo.revokeAllSessionsForUser?.(managerId);
+      }
       await this.auditService?.recordEvent({
         aggregateType: "User",
         aggregateId: managerId,
@@ -584,9 +596,21 @@ export class IdentityService {
     );
   }
 
-  async getStudyExamArchive() {
+  async getStudyExamArchive(actorId?: string, roles: string[] = []) {
     if (!this.userRepo.getStudyExamArchive) return [];
-    return this.userRepo.getStudyExamArchive();
+    const archive = await this.userRepo.getStudyExamArchive();
+    if (hasEffectiveRole(roles, "TRACKING_DIRECTOR")) {
+      return archive;
+    }
+    if (!actorId || !this.assignmentsService) {
+      return [];
+    }
+    const assigned = new Set(
+      (await this.assignmentsService.getUsersForSupervisor(actorId)).map(
+        (user) => user.id,
+      ),
+    );
+    return archive.filter((item) => assigned.has(item.userId));
   }
 
   async getStudyEvaluationForSupervisor(userId: string) {

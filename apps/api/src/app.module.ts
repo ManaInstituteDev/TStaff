@@ -18,6 +18,7 @@ import { AuditModule } from "./modules/audit/audit.module.js";
 import { ArchivalModule } from "./modules/archival/archival.module.js";
 import { ReportingModule } from "./modules/reporting/reporting.module.js";
 import { SettingsModule } from "./modules/settings/settings.module.js";
+import { MagazineModule } from "./modules/magazine/magazine.module.js";
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { SettingsModule } from "./modules/settings/settings.module.js";
     ArchivalModule,
     ReportingModule,
     SettingsModule,
+    MagazineModule,
   ],
   controllers: [],
   providers: [],

@@ -1,13 +1,27 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 const PREFIX = "v1";
+const HKDF_SALT = "tstaff-credential-cipher-v1";
+const HKDF_INFO = "initial-password-encryption";
+
+let ephemeralTestKey: Buffer | undefined;
 
 function getKey(): Buffer {
   const secret =
-    process.env.CREDENTIAL_ENCRYPTION_KEY ||
-    process.env.SESSION_SECRET ||
-    "tstaff-dev-initial-credential-key";
-  return createHash("sha256").update(secret).digest();
+    process.env.CREDENTIAL_ENCRYPTION_KEY?.trim() ||
+    process.env.SESSION_SECRET?.trim();
+  if (!secret) {
+    if (process.env.NODE_ENV === "test") {
+      ephemeralTestKey ??= randomBytes(32);
+      return ephemeralTestKey;
+    }
+    throw new Error(
+      "CREDENTIAL_ENCRYPTION_KEY or SESSION_SECRET must be configured",
+    );
+  }
+  return Buffer.from(
+    hkdfSync("sha256", secret, HKDF_SALT, HKDF_INFO, 32),
+  );
 }
 
 export function encryptInitialPassword(plaintext: string): string {

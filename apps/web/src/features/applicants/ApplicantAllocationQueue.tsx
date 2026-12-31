@@ -12,6 +12,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -138,6 +139,7 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingCha
   const [supervisors, setSupervisors] = useState<SupervisorOption[]>([]);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const confirm = useConfirm();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const hasPending = items.length > 0;
@@ -184,6 +186,12 @@ export const ApplicantAllocationQueue: React.FC<{ onNotify: Notice; onPendingCha
   const allocate = async (item: QueueItem) => {
     const supervisorId = selected[item.id];
     if (!supervisorId) return;
+    const supervisorName = supervisors.find((s) => s.id === supervisorId)?.fullName || "مدیر علمی انتخاب‌شده";
+    const confirmed = await confirm({
+      title: "تخصیص مدیر علمی",
+      message: `آیا از تخصیص «${supervisorName}» به «${item.fullName}» و ایجاد حساب کارآموز مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyId(item.id);
     try {
       await apiClient.post(

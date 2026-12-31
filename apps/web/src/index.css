@@ -341,3 +341,22 @@ button:disabled {
   :root { --motion-control: 0ms; --motion-panel: 0ms; --motion-switch: 0ms; }
   :is(.motion-fade, .motion-pop, .motion-notice) { animation: none; }
 }
+
+dialog.confirm-dialog {
+  margin: auto;
+  direction: rtl;
+}
+
+dialog.confirm-dialog:modal {
+  overscroll-behavior: contain;
+  animation: motion-pop-in var(--motion-panel) var(--motion-ease) backwards;
+}
+
+dialog.confirm-dialog::backdrop {
+  background: rgba(17, 42, 67, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  animation: motion-fade-in var(--motion-panel) var(--motion-ease) both;
+}

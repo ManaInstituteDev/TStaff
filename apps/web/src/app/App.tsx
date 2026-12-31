@@ -24,9 +24,12 @@ import { ApplicantCreatePage } from "../features/applicants/ApplicantCreatePage.
 import { ApplicantDetailPage } from "../features/applicants/ApplicantDetailPage.js";
 import { ResourceBankView } from "../features/resources/ResourceBankView.js";
 import { DirectChatView } from "../features/messaging/DirectChatView.js";
+import { ScenarioExecutionsManagerView } from "../features/activist/ScenarioExecutionsManagerView.js";
+import { MagazinePage } from "../features/magazine/MagazinePage.js";
 import { ScientificDashboardProvider } from "../features/supervision/ScientificDashboardContext.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
+import { ConfirmProvider } from "../shared/ui/ConfirmDialog.js";
 import type { ToastMessage } from "../shared/types.js";
 import "../shared/ui/maktab-green.css";
 import {
@@ -97,6 +100,10 @@ function RouteContent() {
     );
   }
 
+  if (pathname.startsWith("/magazine"))
+    return <MagazinePage onNotify={notify} />;
+  if (pathname.startsWith("/scenario-executions"))
+    return <ScenarioExecutionsManagerView onNotify={notify} />;
   if (pathname.startsWith("/messages"))
     return <DirectChatView onNotify={notify} />;
   if (pathname.startsWith("/resource-bank"))
@@ -289,7 +296,9 @@ function AppContent() {
     </div>
   );
   return (
-    <NoticeContext.Provider value={addToast}>{shell}</NoticeContext.Provider>
+    <NoticeContext.Provider value={addToast}>
+      <ConfirmProvider>{shell}</ConfirmProvider>
+    </NoticeContext.Provider>
   );
 }
 
@@ -316,6 +325,8 @@ const paths = [
   "/resource-bank/:resourceId",
   "/apprentice/dashboard",
   "/activist/:section",
+  "/scenario-executions",
+  "/magazine",
   "/library",
   "/library/:documentId",
   "/messages",

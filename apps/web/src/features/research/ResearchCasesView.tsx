@@ -31,6 +31,7 @@ import {
 import { StageSubmissionWorkspace } from "./StageSubmissionWorkspace.js";
 import { ScenarioWorkspace } from "./ScenarioWorkspace.js";
 import { isDemoMode } from "../demo/demo-mode.js";
+import { isManagerRole, useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -108,6 +109,7 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [rollbackTarget, setRollbackTarget] = useState<StageType>("SOURCES");
   const [rollbackReason, setRollbackReason] = useState("");
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
   const loadCases = useCallback(async () => {
@@ -159,6 +161,13 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
   const submitRollback = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedCase) return;
+    const targetLabel = stages.find((s) => s.type === rollbackTarget)?.label ?? rollbackTarget;
+    const confirmed = await confirm({
+      title: "بازگشت مرحله پژوهش",
+      message: `آیا از بازگشت پرونده «${selectedCase.title}» به مرحله «${targetLabel}» مطمئن هستید؟ مراحل وابسته به وضعیت نیازمند بازبینی می‌روند.`,
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -217,6 +226,15 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
       );
       return;
     }
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید درخواست بازگشایی مرحله" : "رد درخواست بازگشایی مرحله",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید بازگشایی مرحله برای پرونده «${selectedCase.title}» مطمئن هستید؟ مراحل وابسته به وضعیت نیازمند بازبینی می‌روند.`
+          : `آیا از رد درخواست بازگشایی مرحله برای پرونده «${selectedCase.title}» مطمئن هستید؟`,
+      variant: decision === "REJECTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -621,6 +639,13 @@ export const ResearchCasesView: React.FC<ResearchCasesViewProps> = ({
             className="space-y-4 text-right"
             onSubmit={async (event) => {
               event.preventDefault();
+              if (isManagerRole(currentUser?.role)) {
+                const confirmed = await confirm({
+                  title: "ثبت درخواست بازگشایی مرحله",
+                  message: `آیا از ثبت درخواست بازگشایی مرحله برای پرونده «${selectedCase.title}» مطمئن هستید؟`,
+                });
+                if (!confirmed) return;
+              }
               setBusy(true);
               try {
                 await apiClient.post(

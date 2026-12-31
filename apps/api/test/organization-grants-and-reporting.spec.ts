@@ -6,6 +6,8 @@ import request from "supertest";
 import { IRAN_PROVINCES } from "@tstaff/contracts";
 import { AppModule } from "../src/app.module.js";
 import { ProblemDetailsFilter } from "../src/platform/errors/problem-details.filter.js";
+import { StageGuard } from "../src/platform/security/stage.guard.js";
+import { TestStageGuard } from "./test-stage.guard.js";
 import { ORGANIZATION_REPOSITORY } from "../src/modules/organization/application/ports/organization.repository.port.js";
 import { USER_REPOSITORY } from "../src/modules/identity/application/identity.service.js";
 import { AUDIT_REPOSITORY } from "../src/modules/audit/application/audit.service.js";
@@ -269,6 +271,8 @@ describe("Organization User Grants, Provincial Scopes & Reporting Boundaries", (
           issues: [],
         }),
       })
+      .overrideGuard(StageGuard)
+      .useClass(TestStageGuard)
       .compile();
 
     app = moduleRef.createNestApplication();

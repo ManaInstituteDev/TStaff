@@ -171,7 +171,9 @@ describe("FilesService (FR-016, FR-058, AT-05, AT-30)", () => {
     expect(uploaded.scanStatus).toBe("QUARANTINED");
     await expect(service.getDownload(uploaded.id, "trainee-1", [])).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(service.rescan(uploaded.id, "other-trainee", ["INTERN"])).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(service.rescan(uploaded.id, "supervisor-2", ["SCIENTIFIC_SUPERVISOR"])).resolves.toMatchObject({ scanStatus: "AVAILABLE" });
+    await expect(service.rescan(uploaded.id, "supervisor-2", ["SCIENTIFIC_SUPERVISOR"])).rejects.toMatchObject({ code: "FORBIDDEN" });
+    vi.mocked(access.canDownload).mockResolvedValueOnce(true);
+    await expect(service.rescan(uploaded.id, "assigned-supervisor", ["SCIENTIFIC_SUPERVISOR"])).resolves.toMatchObject({ scanStatus: "AVAILABLE" });
   });
 
   it("CHG-FILES cleans up a private write that failed after partially storing bytes", async () => {
