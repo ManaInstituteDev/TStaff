@@ -58,5 +58,6 @@ export const auditActionLabelFa = (action: string) => ({
   MAGAZINE_ARTICLE_SCIENTIFIC_APPROVED: "تأیید علمی مقاله مجله",
   MAGAZINE_ARTICLE_REVISION_REQUIRED: "درخواست اصلاح مقاله مجله",
   MAGAZINE_ARTICLE_PUBLISHED: "تأیید و انتشار مقاله مجله",
+  MAGAZINE_ARTICLE_DELETED: "حذف مقاله مجله",
   USER_SUSPENDED: "تعلیق حساب",
 }[action] ?? "رویداد سامانه");

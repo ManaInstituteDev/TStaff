@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -106,5 +107,14 @@ export class MagazineController {
   async trackingReview(@Param("id") id: string, @Req() request: any, @Body() body: unknown) {
     const dto = ReviewMagazineArticleDtoSchema.parse(body);
     return this.magazine.trackingReview(id, request.user.id, dto);
+  }
+
+  @Delete(":id")
+  @RequireRoles("TRACKING_DIRECTOR", "SYSTEM_ADMIN")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "حذف مقاله مجله توسط مدیر پیگیری یا مدیر سامانه" })
+  async remove(@Param("id") id: string, @Req() request: any) {
+    const roles: string[] = request.user.roles ?? (request.user.role ? [request.user.role] : []);
+    return this.magazine.remove(id, request.user.id, roles);
   }
 }

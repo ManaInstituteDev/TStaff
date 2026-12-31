@@ -393,6 +393,42 @@ export class MagazineService {
     return mapped!;
   }
 
+  async remove(
+    id: string,
+    actorId: string,
+    roles: string[],
+  ): Promise<{ deleted: true; id: string }> {
+    const authorized =
+      hasEffectiveRole(roles, "TRACKING_DIRECTOR") ||
+      hasEffectiveRole(roles, "SYSTEM_ADMIN");
+    if (!authorized) {
+      throw new ForbiddenException(
+        "فقط مدیر پیگیری یا مدیر سامانه مجاز به حذف مقاله مجله است",
+      );
+    }
+    const existing = await this.prisma.magazineArticle.findUnique({
+      where: { id },
+    });
+    if (!existing) throw new NotFoundException("مقاله یافت نشد");
+
+    await this.prisma.magazineArticle.delete({ where: { id } });
+    await this.audit?.recordEvent({
+      aggregateType: "MagazineArticle",
+      aggregateId: id,
+      actorId,
+      action: "MAGAZINE_ARTICLE_DELETED",
+      payload: {
+        title: existing.title,
+        topic: existing.topic,
+        authorId: existing.authorId,
+        status: existing.status,
+        bannerFileId: existing.bannerFileId,
+      },
+    });
+
+    return { deleted: true, id };
+  }
+
   private async assertBannerOwned(fileId: string, authorId: string) {
     const file = await this.prisma.storedObject.findUnique({
       where: { id: fileId },
