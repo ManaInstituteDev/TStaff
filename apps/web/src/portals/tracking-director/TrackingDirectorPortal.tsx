@@ -37,6 +37,7 @@ import {
 import { TrackingAssignmentsTab } from "./TrackingAssignmentsTab.js";
 import { WorkQueue } from "../../features/supervision/ScientificSupervisorDashboard.js";
 import { SupervisorPeopleView } from "../../features/supervision/SupervisorPeopleView.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface TrackingDirectorPortalProps {
   onNotify: (
@@ -112,6 +113,7 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const [newMgrRole, setNewMgrRole] = useState("SCIENTIFIC_SUPERVISOR");
   const [newMgrProvinceId, setNewMgrProvinceId] = useState("");
   const [newMgrPassword, setNewMgrPassword] = useState("");
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
   const [scopePickByManager, setScopePickByManager] = useState<
@@ -203,6 +205,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       );
       return;
     }
+    const confirmed = await confirm({
+      title: "تعریف مدیر جدید",
+      message: `آیا از ایجاد حساب کاربری برای «${newMgrName.trim()}» با نقش «${getRoleLabel(newMgrRole)}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const created = await apiClient.post<{ id: string }>("/users/managers", {
@@ -260,6 +267,11 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
       onNotify("error", "شماره همراه معتبر نیست", "شماره همراه باید ۱۱ رقم بوده و با 09 آغاز شود.");
       return;
     }
+    const confirmed = await confirm({
+      title: "ذخیره تغییرات مدیر",
+      message: `آیا از به‌روزرسانی مشخصات «${editingMgr.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.patch(`/users/managers/${encodeURIComponent(editingMgr.id)}`, {
@@ -281,6 +293,13 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const handleAssignProvinceScope = async (managerId: string) => {
     const provinceId = scopePickByManager[managerId];
     if (!provinceId) return;
+    const managerName = managers.find((m) => m.id === managerId)?.fullName ?? "مدیر";
+    const provinceName = provinceNameFromId(provinceId) ?? provinceId;
+    const confirmed = await confirm({
+      title: "افزودن قلمرو استان",
+      message: `آیا از افزودن قلمرو «${provinceName}» به «${managerName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post("/organization/provincial-scopes", {
@@ -305,6 +324,14 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
     managerId: string,
     provinceId: string,
   ) => {
+    const managerName = managers.find((m) => m.id === managerId)?.fullName ?? "مدیر";
+    const provinceName = provinceNameFromId(provinceId) ?? provinceId;
+    const confirmed = await confirm({
+      title: "لغو قلمرو استان",
+      message: `آیا از لغو قلمرو «${provinceName}» برای «${managerName}» مطمئن هستید؟`,
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.delete(
@@ -326,6 +353,14 @@ export const TrackingDirectorPortal: React.FC<TrackingDirectorPortalProps> = ({
   const handleToggleManagerActive = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!suspendTarget || suspendReason.trim().length < 5) return;
+    const confirmed = await confirm({
+      title: suspendTarget.isActive ? "تعلیق حساب مدیر" : "فعال‌سازی مجدد مدیر",
+      message: suspendTarget.isActive
+        ? `آیا از تعلیق حساب «${suspendTarget.fullName}» مطمئن هستید؟`
+        : `آیا از فعال‌سازی مجدد حساب «${suspendTarget.fullName}» مطمئن هستید؟`,
+      variant: suspendTarget.isActive ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       if (suspendTarget.isActive) {

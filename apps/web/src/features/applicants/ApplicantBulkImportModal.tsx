@@ -4,6 +4,7 @@ import { BulkApplicantIntakeSchema, CreateApplicantDtoSchema } from "@tstaff/con
 import { apiClient } from "../../shared/api-client.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 type Row = { sourceRow: number; fullName: string; validData?: unknown; error?: string; result?: string };
@@ -23,6 +24,7 @@ const aliases: Record<string, string[]> = {
 };
 
 export const ApplicantBulkImportModal: React.FC<{ isOpen: boolean; onClose: () => void; onNotify: Notice; onComplete: () => void }> = ({ isOpen, onClose, onNotify, onComplete }) => {
+  const confirm = useConfirm();
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [filename, setFilename] = useState("");
@@ -76,6 +78,11 @@ export const ApplicantBulkImportModal: React.FC<{ isOpen: boolean; onClose: () =
   const submit = async () => {
     const request = BulkApplicantIntakeSchema.safeParse({ rows: validRows.map(({ validData, sourceRow }) => ({ rowNumber: sourceRow, applicant: validData })) });
     if (!request.success) { onNotify("warning", "ردیفی برای ثبت وجود ندارد"); return; }
+    const confirmed = await confirm({
+      title: "ثبت گروهی متقاضیان",
+      message: `آیا از ثبت ${validRows.length.toLocaleString("fa-IR")} پرونده متقاضی معتبر مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const result = await apiClient.post<{ results: Array<{ row: number; success: boolean; message: string }>; createdCount: number }>("/applicants/bulk", request.data);

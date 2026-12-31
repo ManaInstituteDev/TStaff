@@ -26,6 +26,7 @@ import {
 import { MagazineBannerImage } from "./MagazineBannerImage.js";
 import { RichTextEditor } from "./RichTextEditor.js";
 import { sanitizeRichHtml } from "./sanitize-html.js";
+import { isManagerRole, useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -49,6 +50,7 @@ const ARTICLE_HTML_CLASSES =
 
 export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const roles = useMemo(
     () =>
       currentUser?.roles?.length
@@ -177,6 +179,16 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
       return;
     }
 
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: submit ? "ارسال مقاله برای تأیید" : "ذخیره پیش‌نویس مقاله",
+        message: submit
+          ? `آیا از ارسال مقاله «${title.trim()}» برای بررسی و تأیید مطمئن هستید؟`
+          : `آیا از ذخیره پیش‌نویس مقاله «${title.trim()}» مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
+    }
+
     setBusy(true);
     try {
       const payload = {
@@ -210,6 +222,13 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
   };
 
   const handleSubmitExisting = async (id: string) => {
+    if (isManagerRole(currentUser?.role)) {
+      const confirmed = await confirm({
+        title: "ارسال مقاله برای تأیید",
+        message: "آیا از ارسال این مقاله برای بررسی مدیر علمی مطمئن هستید؟",
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     try {
       await apiClient.post(`/magazine/${encodeURIComponent(id)}/submit`, {});
@@ -232,6 +251,22 @@ export const MagazinePage: React.FC<{ onNotify: Notice }> = ({ onNotify }) => {
       onNotify("warning", "برای درخواست اصلاح، ثبت توضیح الزامی است");
       return;
     }
+    const confirmed = await confirm({
+      title:
+        decision === "APPROVED"
+          ? phase === "scientific"
+            ? "تأیید علمی مقاله"
+            : "تأیید نهایی و انتشار مقاله"
+          : "درخواست اصلاح مقاله",
+      message:
+        decision === "APPROVED"
+          ? phase === "scientific"
+            ? `آیا از تأیید علمی مقاله «${article.title}» و ارسال آن به مدیر پیگیری مطمئن هستید؟`
+            : `آیا از تأیید نهایی و انتشار مقاله «${article.title}» در مجله مطمئن هستید؟`
+          : `آیا از ثبت درخواست اصلاح برای مقاله «${article.title}» مطمئن هستید؟`,
+      variant: decision === "REVISION_REQUIRED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const endpoint =

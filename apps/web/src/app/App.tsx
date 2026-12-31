@@ -29,6 +29,7 @@ import { MagazinePage } from "../features/magazine/MagazinePage.js";
 import { ScientificDashboardProvider } from "../features/supervision/ScientificDashboardContext.js";
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
+import { ConfirmProvider } from "../shared/ui/ConfirmDialog.js";
 import type { ToastMessage } from "../shared/types.js";
 import {
   getHomePath,
@@ -287,7 +288,9 @@ function AppContent() {
     </div>
   );
   return (
-    <NoticeContext.Provider value={addToast}>{shell}</NoticeContext.Provider>
+    <NoticeContext.Provider value={addToast}>
+      <ConfirmProvider>{shell}</ConfirmProvider>
+    </NoticeContext.Provider>
   );
 }
 

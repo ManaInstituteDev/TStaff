@@ -17,6 +17,7 @@ import { PageHeader } from "../../shared/ui/PageHeader.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
 import { ProvincialScopeNotice } from "../supervision/ProvincialScopeNotice.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -33,6 +34,7 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   onNotify,
 }) => {
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const fromResourceId = searchParams.get("fromResourceId");
@@ -141,6 +143,11 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (minimal) {
+      const confirmed = await confirm({
+        title: "ثبت معرفی متقاضی",
+        message: `آیا از ثبت معرفی «${fullName.trim()} ${lastName.trim()}» برای مدیر پیگیری مطمئن هستید؟`,
+      });
+      if (!confirmed) return;
       setBusy(true);
       try {
         const created = await apiClient.post<{ id: string }>("/applicants", {
@@ -191,6 +198,11 @@ export const ApplicantCreatePage: React.FC<{ onNotify: Notice }> = ({
       return;
     }
 
+    const confirmed = await confirm({
+      title: "ثبت پرونده متقاضی",
+      message: `آیا از ثبت پرونده متقاضی برای «${fullName.trim()}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const payload: CreateApplicantDto = {

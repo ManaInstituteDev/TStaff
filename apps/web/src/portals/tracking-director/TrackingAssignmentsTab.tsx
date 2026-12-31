@@ -11,6 +11,7 @@ import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { LoadingState } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface TrackingAssignmentsTabProps {
   embedded?: boolean;
@@ -90,6 +91,7 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
   const [grantManagerId, setGrantManagerId] = useState("");
   const [grantUserId, setGrantUserId] = useState("");
 
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
   const loadBase = useCallback(async (background = false) => {
@@ -211,6 +213,11 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
 
   const addUserSupervisor = async () => {
     if (!selectedTraineeId || !newUserSupId) return;
+    const confirmed = await confirm({
+      title: "تخصیص مدیر علمی یکتا",
+      message: `آیا از تخصیص «${findName(newUserSupId)}» به عنوان مدیر علمی یکتا برای «${findName(selectedTraineeId)}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post(
@@ -235,6 +242,12 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
 
   const assignProvincialManager = async () => {
     if (!selectedTraineeId || !newProvincialManagerId) return;
+    const managerName = provincialManagerOptions.find((m) => m.id === newProvincialManagerId)?.fullName ?? "مدیر انتخاب‌شده";
+    const confirmed = await confirm({
+      title: "تغییر مدیر استانی",
+      message: `آیا از تغییر مدیر استانی «${findName(selectedTraineeId)}» به «${managerName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.put("/organization/provincial-manager", {
@@ -253,6 +266,11 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
 
   const assignUserGrant = async () => {
     if (!grantManagerId || !grantUserId) return;
+    const confirmed = await confirm({
+      title: "اعطای مجوز دسترسی",
+      message: `آیا از اعطای دسترسی مستقیم «${findName(grantManagerId)}» به «${findName(grantUserId)}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.post("/organization/user-grants", {
@@ -277,6 +295,12 @@ export const TrackingAssignmentsTab: React.FC<TrackingAssignmentsTabProps> = ({
   };
 
   const revokeUserGrant = async (managerId: string, userId: string) => {
+    const confirmed = await confirm({
+      title: "لغو مجوز دسترسی",
+      message: `آیا از لغو دسترسی مستقیم «${findName(managerId)}» به «${findName(userId)}» مطمئن هستید؟`,
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiClient.delete(

@@ -45,6 +45,7 @@ import {
 } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
 import { MetricStrip } from "../../shared/ui/MetricStrip.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface SystemAdminPortalProps {
   onNotify: (
@@ -123,6 +124,7 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
     ...deadlines,
   });
   const [extraSettings, setExtraSettings] = useState<SystemSetting[]>([]);
+  const confirm = useConfirm();
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [archiveJobs, setArchiveJobs] = useState<ArchiveJobDto[]>([]);
@@ -234,6 +236,11 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
 
   const handleSaveDeadlines = async (event: React.FormEvent) => {
     event.preventDefault();
+    const confirmed = await confirm({
+      title: "ذخیره تنظیمات سامانه",
+      message: "آیا از ذخیره تغییرات مهلت استاندارد مراحل پژوهش مطمئن هستید؟",
+    });
+    if (!confirmed) return;
     setSavingSettings(true);
     try {
       await Promise.all(
@@ -264,6 +271,12 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   const handleRunArchive = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!archiveTargetId.trim()) return;
+    const confirmed = await confirm({
+      title: "ثبت کار آرشیو",
+      message: "آیا از انجماد و آرشیو کردن رکورد انتخاب‌شده مطمئن هستید؟",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setRunningArchive(true);
     try {
       await apiClient.post("/archives/jobs", {
@@ -290,6 +303,11 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   const handleCreateManager = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!newMgrName.trim() || !newMgrPhone.trim()) return;
+    const confirmed = await confirm({
+      title: "تعریف مدیر جدید",
+      message: `آیا از ایجاد حساب کاربری برای «${newMgrName.trim()}» با نقش «${getRoleLabel(newMgrRole)}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setCreatingMgr(true);
     try {
       await apiClient.post("/users/managers", {
@@ -330,6 +348,11 @@ export const SystemAdminPortal: React.FC<SystemAdminPortalProps> = ({
   const handleEditManager = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingMgr) return;
+    const confirmed = await confirm({
+      title: "ذخیره تغییرات مدیر",
+      message: `آیا از به‌روزرسانی مشخصات «${editingMgr.fullName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setSavingEditMgr(true);
     try {
       await apiClient.patch(`/users/managers/${encodeURIComponent(editingMgr.id)}`, {

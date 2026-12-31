@@ -10,6 +10,7 @@ import { Modal } from "../../shared/ui/Modal.js";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import { LibraryFilePreviewModal, type LibraryPreviewTarget } from "./LibraryFilePreviewModal.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface LibraryManagementViewProps {
   onNotify: (
@@ -29,6 +30,7 @@ const emptyMetadata: DocumentMetadata = { title: "", description: "", category: 
 
 export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ onNotify }) => {
   const demoMode = isDemoMode();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const [documents, setDocuments] = useState<LibraryDocumentDto[]>([]);
@@ -85,6 +87,11 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!file) return;
+    const confirmed = await confirm({
+      title: "افزودن سند به کتابخانه",
+      message: `آیا از بارگذاری سند «${metadata.title.trim() || file.name}» در کتابخانه مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyKey("create");
     try {
       await upload("/documents", file, metadata);
@@ -102,6 +109,11 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   const handleCreateVersion = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!versionDraft?.file) return;
+    const confirmed = await confirm({
+      title: "بارگذاری نسخه جدید سند",
+      message: `آیا از ثبت نسخه جدید برای «${versionDraft.title.trim() || versionDraft.file.name}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyKey(`version:${versionDraft.documentId}`);
     try {
       await upload(`/documents/${versionDraft.documentId}/versions`, versionDraft.file, {
@@ -119,6 +131,11 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   };
 
   const publishVersion = async (documentId: string, versionId: string) => {
+    const confirmed = await confirm({
+      title: "انتشار نسخه سند",
+      message: "آیا از انتشار این نسخه در کتابخانه مطمئن هستید؟ پس از انتشار، کاربران نسخه جدید را دریافت می‌کنند.",
+    });
+    if (!confirmed) return;
     setBusyKey(`publish:${versionId}`);
     try {
       await apiClient.post(`/documents/${documentId}/versions/${versionId}/publish`, {
@@ -134,6 +151,12 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   };
 
   const archiveDocument = async (documentId: string) => {
+    const confirmed = await confirm({
+      title: "بایگانی سند کتابخانه",
+      message: "آیا از بایگانی کردن این سند مطمئن هستید؟ این سند دیگر در کتابخانه نمایش داده نمی‌شود.",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setBusyKey(`archive:${documentId}`);
     try {
       await apiClient.post(`/documents/${documentId}/archive`);
@@ -147,6 +170,11 @@ export const LibraryManagementView: React.FC<LibraryManagementViewProps> = ({ on
   };
 
   const rescanVersion = async (fileId: string) => {
+    const confirmed = await confirm({
+      title: "اسکن مجدد امنیتی فایل",
+      message: "آیا از اجرای دوباره اسکن امنیتی روی این فایل مطمئن هستید؟",
+    });
+    if (!confirmed) return;
     setBusyKey(`rescan:${fileId}`);
     try {
       const result = await apiClient.post<{ scanStatus: "AVAILABLE" | "QUARANTINED" | "REJECTED" }>(`/files/${fileId}/rescan`);

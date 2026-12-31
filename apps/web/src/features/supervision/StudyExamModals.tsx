@@ -9,6 +9,7 @@ import { apiClient } from "../../shared/api-client.js";
 import { Badge } from "../../shared/ui/Badge.js";
 import { Button } from "../../shared/ui/Button.js";
 import { Modal } from "../../shared/ui/Modal.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (type: "success" | "error" | "info" | "warning", title: string, message?: string) => void;
 
@@ -28,6 +29,7 @@ export const SendStudyExamModal: React.FC<{
   onSent: () => Promise<void>;
   onNotify: Notice;
 }> = ({ evaluationId, apprenticeName, archivedExams = [], onClose, onSent, onNotify }) => {
+  const confirm = useConfirm();
   const [title, setTitle] = useState("آزمون ارزیابی مطالعه شیوه‌نامه‌ها");
   const [instructions, setInstructions] = useState("");
   const [passingScore, setPassingScore] = useState("60");
@@ -73,6 +75,11 @@ export const SendStudyExamModal: React.FC<{
       setError(parsed.error.issues[0]?.message || "اطلاعات آزمون را بررسی کنید.");
       return;
     }
+    const confirmed = await confirm({
+      title: "ارسال آزمون برای کارآموز",
+      message: `آیا از ارسال آزمون «${parsed.data.title}» برای «${apprenticeName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setSubmitting(true);
     try {
       await apiClient.post(`/users/study-evaluations/${evaluationId}/exam`, parsed.data);
@@ -294,6 +301,7 @@ export const ViewStudyExamResultModal: React.FC<{
   onReviewed,
   onNotify,
 }) => {
+  const confirm = useConfirm();
   const [reviewScore, setReviewScore] = useState("");
   const [reviewing, setReviewing] = useState(false);
 
@@ -303,6 +311,14 @@ export const ViewStudyExamResultModal: React.FC<{
 
   const submitReview = async (passed: boolean) => {
     if (!evaluationId || reviewing) return;
+    const confirmed = await confirm({
+      title: passed ? "ثبت قبولی در آزمون" : "ثبت عدم قبولی در آزمون",
+      message: passed
+        ? `آیا از ثبت قبولی «${apprenticeName}» در این آزمون مطمئن هستید؟`
+        : `آیا از ثبت عدم قبولی «${apprenticeName}» در این آزمون مطمئن هستید؟`,
+      variant: passed ? "default" : "danger",
+    });
+    if (!confirmed) return;
     setReviewing(true);
     try {
       await apiClient.post(`/users/study-evaluations/${evaluationId}/exam/review`, {

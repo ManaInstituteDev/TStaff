@@ -26,6 +26,7 @@ import {
   ErrorState,
   LoadingState,
 } from "../../shared/ui/StateFeedback.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 type Notice = (
   type: "success" | "error" | "info" | "warning",
@@ -58,6 +59,7 @@ export const ScenarioExecutionsManagerView: React.FC<{ onNotify: Notice }> = ({
   onNotify,
 }) => {
   const { currentUser } = useAuth();
+  const confirm = useConfirm();
   const userRoles = useMemo(
     () => (currentUser?.roles?.length ? currentUser.roles : currentUser?.role ? [currentUser.role] : []),
     [currentUser],
@@ -126,6 +128,13 @@ export const ScenarioExecutionsManagerView: React.FC<{ onNotify: Notice }> = ({
   const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedScenarioId || !selectedActivistId) return;
+    const scenarioTitle = bankOptions.find((s) => s.id === selectedScenarioId)?.title ?? "سناریوی انتخاب‌شده";
+    const activistName = activistOptions.find((a) => a.id === selectedActivistId)?.fullName ?? "کنشگر انتخاب‌شده";
+    const confirmed = await confirm({
+      title: "تخصیص سناریو به کنشگر",
+      message: `آیا از تخصیص سناریوی «${scenarioTitle}» به «${activistName}» مطمئن هستید؟`,
+    });
+    if (!confirmed) return;
     setBusyKey("assign");
     try {
       await apiClient.post("/scenario-executions/assign", {
@@ -156,6 +165,15 @@ export const ScenarioExecutionsManagerView: React.FC<{ onNotify: Notice }> = ({
     executionId: string,
     decision: "APPROVED" | "REJECTED",
   ) => {
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید درخواست تخصیص سناریو" : "رد درخواست تخصیص سناریو",
+      message:
+        decision === "APPROVED"
+          ? "آیا از تأیید این درخواست و تخصیص سناریو به کنشگر مطمئن هستید؟"
+          : "آیا از رد این درخواست انتخاب سناریو مطمئن هستید؟",
+      variant: decision === "REJECTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusyKey(`req-${executionId}`);
     try {
       await apiClient.post(
@@ -194,6 +212,16 @@ export const ScenarioExecutionsManagerView: React.FC<{ onNotify: Notice }> = ({
       onNotify("warning", "ثبت دلیل اصلاح الزامی است");
       return;
     }
+    const stageLabel = SCENARIO_EXECUTION_STAGE_LABELS[stage.stageType] ?? stage.stageType;
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید مرحله اجرای سناریو" : "درخواست اصلاح مرحله",
+      message:
+        decision === "APPROVED"
+          ? `آیا از تأیید مرحله «${stageLabel}» مطمئن هستید؟`
+          : `آیا از ثبت درخواست اصلاح برای مرحله «${stageLabel}» مطمئن هستید؟`,
+      variant: decision === "REVISION_REQUIRED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusyKey(`${stage.id}-${reviewerRole}`);
     try {
       await apiClient.post(

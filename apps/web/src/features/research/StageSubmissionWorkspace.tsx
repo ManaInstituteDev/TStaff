@@ -10,6 +10,7 @@ import { Button } from "../../shared/ui/Button.js";
 import { Card } from "../../shared/ui/Card.js";
 import { EmptyState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { UnsavedChangesDialog } from "../../shared/ui/UnsavedChangesDialog.js";
+import { useConfirm } from "../../shared/ui/ConfirmDialog.js";
 
 interface StageSubmission {
   id: string;
@@ -59,6 +60,7 @@ export const StageSubmissionWorkspace: React.FC<{
   onWorkflowChanged,
   onNotify,
 }) => {
+  const confirm = useConfirm();
   const [items, setItems] = useState<StageSubmission[]>([]);
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -151,6 +153,15 @@ export const StageSubmissionWorkspace: React.FC<{
 
   const review = async (decision: "APPROVED" | "CHANGES_REQUESTED") => {
     if (!latest || reviewReason.trim().length < 5) return;
+    const confirmed = await confirm({
+      title: decision === "APPROVED" ? "تأیید گزارش مرحله" : "درخواست اصلاح گزارش",
+      message:
+        decision === "APPROVED"
+          ? "آیا از تأیید این نسخه از گزارش مرحله مطمئن هستید؟"
+          : "آیا از ثبت درخواست اصلاح برای این نسخه از گزارش مطمئن هستید؟",
+      variant: decision === "CHANGES_REQUESTED" ? "danger" : "default",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       let feedbackFileId: string | undefined;
