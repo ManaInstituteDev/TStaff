@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 export interface PasswordInputProps
@@ -15,11 +15,13 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   ...props
 }) => {
   const [visible, setVisible] = useState(false);
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
 
   const input = (
     <div className={`relative ${label ? "mt-1.5" : ""}`}>
       <input
-        id={id}
+        id={inputId}
         type={visible ? "text" : "password"}
         dir="ltr"
         {...props}
@@ -43,9 +45,9 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   if (!label) return input;
 
   return (
-    <label className={`block text-xs font-medium text-[#162F48] ${className}`}>
-      {label}
+    <div className={`block text-xs font-medium text-[#162F48] ${className}`}>
+      <label htmlFor={inputId}>{label}</label>
       {input}
-    </label>
+    </div>
   );
 };

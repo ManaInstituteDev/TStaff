@@ -1,46 +1,63 @@
 import { getRoleLabel } from "../../app/navigation.js";
 import React, { useState } from "react";
-import { Phone, ArrowLeft } from "../../shared/icons/index.js";
+import { AlertCircle, Phone } from "../../shared/icons/index.js";
 import maktabLogo from "../../shared/assets/maktab-logo.png";
 import { Card } from "../../shared/ui/Card.js";
 import { Input } from "../../shared/ui/Input.js";
 import { PasswordInput } from "../../shared/ui/PasswordInput.js";
 import { Button } from "../../shared/ui/Button.js";
 import { useAuth } from "./AuthContext.js";
-import { getLocalQuickLoginConfig, type LocalQuickLoginUser } from "./local-quick-login.js";
+import {
+  getLocalQuickLoginConfig,
+  type LocalQuickLoginUser,
+} from "./local-quick-login.js";
 import { isDemoMode } from "../demo/demo-mode.js";
 import { getDemoPersonas } from "../demo/demo-store.js";
+import "./maktab-login.css";
+
+type LoginError = { message: string; field?: "phoneNumber" | "password" };
 
 export const LoginForm: React.FC = () => {
   const { login, loginDemo } = useAuth();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoginError | null>(null);
   const [loading, setLoading] = useState(false);
-  const localHostname = typeof window === "undefined" ? "" : window.location.hostname;
+  const localHostname =
+    typeof window === "undefined" ? "" : window.location.hostname;
   const demoMode = isDemoMode();
   const demoPersonas = demoMode ? getDemoPersonas() : [];
-  const isLoopbackHost = ["localhost", "127.0.0.1", "::1"].includes(localHostname.toLowerCase());
-  const quickLoginConfig = import.meta.env.DEV && isLoopbackHost
-    ? getLocalQuickLoginConfig({
-        isDevelopment: true,
-        enabled: import.meta.env.VITE_LOCAL_TEST_LOGIN,
-        hostname: localHostname,
-        password: import.meta.env.VITE_LOCAL_TEST_PASSWORD,
-        usersJson: import.meta.env.VITE_LOCAL_TEST_USERS,
-      })
-    : null;
+  const isLoopbackHost = ["localhost", "127.0.0.1", "::1"].includes(
+    localHostname.toLowerCase(),
+  );
+  const quickLoginConfig =
+    import.meta.env.DEV && isLoopbackHost
+      ? getLocalQuickLoginConfig({
+          isDevelopment: true,
+          enabled: import.meta.env.VITE_LOCAL_TEST_LOGIN,
+          hostname: localHostname,
+          password: import.meta.env.VITE_LOCAL_TEST_PASSWORD,
+          usersJson: import.meta.env.VITE_LOCAL_TEST_USERS,
+        })
+      : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
 
     if (!/^09\d{9}$/.test(phone)) {
-      setError("شماره همراه باید با 09 آغاز شده و ۱۱ رقم باشد.");
+      setError({
+        field: "phoneNumber",
+        message: "شماره همراه باید با 09 آغاز شده و ۱۱ رقم باشد.",
+      });
       return;
     }
     if (password.length < 6) {
-      setError("گذرواژه باید حداقل ۶ کاراکتر باشد.");
+      setError({
+        field: "password",
+        message: "گذرواژه باید حداقل ۶ کاراکتر باشد.",
+      });
       return;
     }
 
@@ -48,7 +65,12 @@ export const LoginForm: React.FC = () => {
     try {
       await login(phone, password);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "شماره همراه یا گذرواژه واردشده نادرست است");
+      setError({
+        message:
+          err instanceof Error
+            ? err.message
+            : "شماره همراه یا گذرواژه واردشده نادرست است",
+      });
     } finally {
       setLoading(false);
     }
@@ -61,7 +83,10 @@ export const LoginForm: React.FC = () => {
     try {
       await login(user.phoneNumber, quickLoginConfig.password);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "ورود سریع محلی انجام نشد");
+      setError({
+        message:
+          err instanceof Error ? err.message : "ورود سریع محلی انجام نشد",
+      });
     } finally {
       setLoading(false);
     }
@@ -74,120 +99,138 @@ export const LoginForm: React.FC = () => {
     try {
       await loginDemo(personaId);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "ورود به حساب نمایشی انجام نشد");
+      setError({
+        message:
+          err instanceof Error ? err.message : "ورود به حساب نمایشی انجام نشد",
+      });
     } finally {
       setLoading(false);
     }
   };
 
+  const errorMessage = error && (
+    <p id="login-error" role="alert" className="maktab-login__error">
+      <AlertCircle size={17} aria-hidden="true" />
+      <span>{error.message}</span>
+    </p>
+  );
+
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#F3EBDD] px-3 py-5 sm:px-6 sm:py-8">
-      <div className="w-full min-w-0 max-w-md space-y-6">
-        <Card variant="elevated" className="w-full animate-scale-up">
-          <div className="text-center mb-6">
-            <h1 className="mb-3">
-              <img
-                src={maktabLogo}
-                alt="مکتب"
-                width={512}
-                height={238}
-                className="mx-auto h-auto w-36 sm:w-40"
-              />
-            </h1>
-            <p className="text-xs text-[#4F6659] mt-1.5 leading-relaxed">
-              {demoMode ? "برای مشاهده‌ی پنل‌ها، یکی از حساب‌های ساختگی را انتخاب کنید." : "جهت ورود به پنل، اطلاعات حساب کاربری خود را وارد فرمایید"}
-            </p>
-          </div>
+    <main className="maktab-green maktab-login">
+      <Card variant="solid" padding="none" className="maktab-login__card">
+        <header className="maktab-login__heading">
+          <img src={maktabLogo} alt="مکتب" width={512} height={238} />
+          <h1>ورود به سامانه</h1>
+        </header>
 
-          {demoMode ? (
-            <section className="space-y-3" aria-label="حساب‌های نمایشی">
-              <div className="rounded-xl border border-[#214E3A]/20 bg-[#214E3A]/[0.06] px-3 py-2.5 text-[11px] leading-relaxed text-[#214031]">
-                داده‌ها ساختگی‌اند. هر حساب فقط وضعیت نمایشی را باز می‌کند؛ تغییرات این مرورگر با seed محلی مشترک ذخیره می‌شوند.
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {demoPersonas.map((persona) => (
-                  <button
-                    key={persona.id}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleDemoLogin(persona.id)}
-                    className="rounded-xl border border-[#214E3A]/20 bg-[#F3EBDD]/60 px-3 py-3 text-right transition-colors hover:border-[#214E3A] hover:bg-[#214E3A]/10 disabled:cursor-wait disabled:opacity-50"
-                  >
-                    <span className="block text-xs font-semibold text-[#214031]">{persona.label}</span>
-                    <span className="mt-1 block text-[10px] font-medium text-[#214E3A]">{persona.status}</span>
-                    <span className="mt-1 block text-[10px] leading-relaxed text-[#4F6659]">{persona.summary}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 text-right">
-              <Input
-                label="شماره تلفن همراه"
-                type="tel"
-                dir="ltr"
-                placeholder="09121111111"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                icon={<Phone className="w-4 h-4" />}
-                required
-              />
+        {demoMode ? (
+          <section className="space-y-3" aria-label="حساب‌های نمایشی">
+            <div className="maktab-login__demo-note">
+              یک حساب نمایشی انتخاب کنید. داده‌ها ساختگی‌اند و تغییرات در همین
+              مرورگر ذخیره می‌شوند.
+            </div>
+            {errorMessage}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {demoPersonas.map((persona) => (
+                <button
+                  key={persona.id}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleDemoLogin(persona.id)}
+                  className="maktab-login__test-account"
+                >
+                  <span className="block text-sm font-semibold">
+                    {persona.label}
+                  </span>
+                  <span className="mt-1 block text-xs font-medium">
+                    {persona.status}
+                  </span>
+                  <span className="mt-1 block text-xs text-[var(--maktab-muted)]">
+                    {persona.summary}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="maktab-login__form"
+            aria-busy={loading}
+          >
+            <Input
+              label="شماره همراه"
+              name="phoneNumber"
+              type="tel"
+              dir="ltr"
+              autoComplete="username"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              aria-invalid={error?.field === "phoneNumber" || undefined}
+              aria-describedby={
+                error?.field === "phoneNumber" ? "login-error" : undefined
+              }
+              icon={<Phone size={18} aria-hidden="true" />}
+              required
+            />
 
-              <PasswordInput
-                label="رمز عبور"
-                placeholder="••••••••"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+            <PasswordInput
+              label="گذرواژه"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error?.field === "password" || undefined}
+              aria-describedby={
+                error?.field === "password" ? "login-error" : undefined
+              }
+              required
+            />
 
-              {error && (
-                <div role="alert" className="p-3 rounded-xl bg-[#D94F3D]/10 border border-[#D94F3D]/30 text-[#B83B2B] text-xs font-medium leading-relaxed">
-                  {error}
-                </div>
-              )}
+            {errorMessage}
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                className="w-full mt-3 font-semibold"
-                loading={loading}
-                icon={<ArrowLeft className="w-4 h-4" />}
-              >
-                ورود به حساب کاربری
-              </Button>
-            </form>
-          )}
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="maktab-login__submit"
+              loading={loading}
+            >
+              {loading ? "در حال ورود…" : "ورود"}
+            </Button>
+          </form>
+        )}
 
-          {!demoMode && quickLoginConfig && (
-            <section className="mt-5 border-t border-[#214E3A]/15 pt-4" aria-label="ورود سریع محلی">
-              <h2 className="mb-3 text-sm font-semibold text-[#214031]">ورود سریع برای تست محلی</h2>
-              <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-                {quickLoginConfig.users.map((user) => (
-                  <button
-                    key={`${user.phoneNumber}-${user.role}`}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleQuickLogin(user)}
-                    className="rounded-xl border border-[#214E3A]/15 bg-[#F3EBDD]/55 px-3 py-2 text-right transition-colors hover:border-[#214E3A] hover:bg-[#214E3A]/10 disabled:cursor-wait disabled:opacity-50"
-                  >
-                    <span className="block text-xs font-semibold text-[#214031]">{user.label}</span>
-                    <span className="mt-1 block text-[10px] text-[#4F6659]">{getRoleLabel(user.role)} · {user.phoneNumber}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <div className="mt-4 pt-4 border-t border-[#214E3A]/10 text-center">
-            <p className="text-[11px] text-[#4F6659]">
-              {demoMode ? "نسخهٔ نمایشی از داده‌های نمونه استفاده می‌کند." : "ورود با شمارهٔ همراه و گذرواژه"}
-            </p>
-          </div>
-        </Card>
-      </div>
-    </div>
+        {!demoMode && quickLoginConfig && (
+          <section
+            className="mt-5 border-t border-[#214E3A]/15 pt-4"
+            aria-label="ورود سریع محلی"
+          >
+            <h2 className="mb-3 text-sm font-semibold text-[#214031]">
+              ورود سریع برای تست محلی
+            </h2>
+            <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+              {quickLoginConfig.users.map((user) => (
+                <button
+                  key={`${user.phoneNumber}-${user.role}`}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleQuickLogin(user)}
+                  className="maktab-login__test-account"
+                >
+                  <span className="block text-xs font-semibold text-[#214031]">
+                    {user.label}
+                  </span>
+                  <span className="mt-1 block text-xs text-[var(--maktab-muted)]">
+                    {getRoleLabel(user.role)} ·{" "}
+                    <bdi dir="ltr">{user.phoneNumber}</bdi>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </Card>
+    </main>
   );
 };

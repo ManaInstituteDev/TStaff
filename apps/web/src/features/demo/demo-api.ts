@@ -62,6 +62,7 @@ import {
   getDemoSupervisorReviews,
   getDemoSupervisorScenarios,
   getDemoSupervisorTraineeProfile,
+  promoteDemoUserToActivist,
   getDemoSupervisorWorkspace,
   getDemoTrainees,
   loginDemoPersona,
@@ -319,6 +320,7 @@ export async function requestDemo<T>(
     const traineeProfileMatch = path.match(
       /^\/scientific-supervisors\/me\/trainees\/([^/]+)$/,
     );
+    const activistPromotionMatch = path.match(/^\/users\/([^/]+)\/promote-activist$/);
     const decisionMatch = path.match(
       /^\/users\/study-evaluations\/([^/]+)\/decide$/,
     );
@@ -401,6 +403,8 @@ export async function requestDemo<T>(
         status,
         String(body.response ?? ""),
       );
+    } else if (method === "POST" && activistPromotionMatch) {
+      result = promoteDemoUserToActivist(decodeURIComponent(activistPromotionMatch[1]!));
     } else if (method === "POST" && applicantSubmitMatch) {
       updateDemoApplicantStatus(applicantSubmitMatch[1]!, "IN_REVIEW");
       result = {};

@@ -31,6 +31,7 @@ import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
 import { ConfirmProvider } from "../shared/ui/ConfirmDialog.js";
 import type { ToastMessage } from "../shared/types.js";
+import "../shared/ui/maktab-green.css";
 import {
   getHomePath,
   getNavigation,
@@ -210,10 +211,10 @@ function AppContent() {
       );
     }
     return (
-      <div className="flex min-h-screen flex-col justify-center bg-[#F3EBDD]">
+      <>
         <LoginForm />
         {notices}
-      </div>
+      </>
     );
   }
 
@@ -257,12 +258,19 @@ function AppContent() {
   const home =
     currentUser &&
     location.pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
+  const maktabHome = home && currentUser.role === "SCIENTIFIC_SUPERVISOR";
+  const workspacePath = location.pathname.replace(/\/$/, "");
+  const isResearchWorkspace = currentUser &&
+    routeAccess(currentUser.role, location.pathname) === "allowed" &&
+    (workspacePath === "/supervision/research" || workspacePath === "/projects" ||
+      (workspacePath.startsWith("/projects/") && workspacePath !== "/projects/new"));
+  const maktabWorkspace = Boolean(maktabHome || isResearchWorkspace);
   const shell = (
     <div
       data-workspace-role={currentUser?.role}
-      className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}`}
+      className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}${maktabWorkspace ? " maktab-green maktab-workspace" : ""}${maktabHome ? " maktab-dashboard" : ""}`}
     >
-      <AppHeader />
+      <AppHeader maktabWorkspace={maktabWorkspace} />
       <main ref={mainRef} id="main-content" className="app-main flex-1">
         {currentUser && <ChangePasswordBanner onNotify={addToast} />}
         {currentUser &&
@@ -275,7 +283,7 @@ function AppContent() {
           <ScientificDashboardProvider
             key={currentUser.id}
             supervisorId={currentUser.id}
-            onError={notifyDashboardError}
+            onError={maktabHome ? undefined : notifyDashboardError}
           >
             <Outlet />
           </ScientificDashboardProvider>

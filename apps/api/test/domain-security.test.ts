@@ -1,9 +1,9 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
-import { ApplicantsController } from "../../applicants/presentation/applicants.controller.js";
-import { ScientificAssignmentsController } from "../../assignments/presentation/scientific-assignments.controller.js";
-import { MagazineService } from "../../magazine/application/magazine.service.js";
-import { ScenarioExecutionsService } from "../../scenarios/application/scenario-executions.service.js";
+import { ApplicantsController } from "../src/modules/applicants/presentation/applicants.controller.js";
+import { ScientificAssignmentsController } from "../src/modules/assignments/presentation/scientific-assignments.controller.js";
+import { MagazineService } from "../src/modules/magazine/application/magazine.service.js";
+import { ScenarioExecutionsService } from "../src/modules/scenarios/application/scenario-executions.service.js";
 
 describe("Applicants referral write isolation (H-1)", () => {
   it("blocks resume attach, resume download, and reopen for read-only referral scope", async () => {

@@ -1,0 +1,236 @@
+.maktab-scientific-home {
+  gap: 1.25rem;
+}
+
+.maktab-scientific-home__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  min-block-size: clamp(7rem, 13vw, 10rem);
+  padding: clamp(1rem, 3vw, 2.375rem);
+  border-radius: var(--maktab-radius);
+  background:
+    linear-gradient(105deg, #064f56fb 5%, #075f60c9 50%, #064f56fc 92%),
+    var(--maktab-dark) url("../../shared/assets/maktab-landscape.webp") 50%
+      100% / cover;
+  color: #fffdf8;
+}
+
+.maktab-scientific-home__hero h1 {
+  font-size: clamp(1.3rem, 3vw, 2.25rem);
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.maktab-scientific-home__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 0;
+}
+
+.maktab-scientific-home__metrics > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  min-inline-size: clamp(6rem, 12vw, 9rem);
+  padding-inline: clamp(0.75rem, 1.5vw, 1.25rem);
+  text-align: center;
+}
+
+.maktab-scientific-home__metrics > div + div {
+  border-inline-start: 1px solid #e7f3e687;
+}
+
+.maktab-scientific-home__metrics dt {
+  color: #f1f5e9;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.maktab-scientific-home__metrics dd {
+  font-size: clamp(1.65rem, 3.1vw, 2.65rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.maktab-review-queue .scientific-dashboard__heading {
+  margin-block-end: 0.625rem;
+}
+
+.maktab-review-queue .scientific-dashboard__heading h2 {
+  font-size: clamp(1.1rem, 2.1vw, 1.5rem);
+  font-weight: 800;
+}
+
+.maktab-review-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--maktab-radius);
+  background: var(--surface);
+}
+
+.maktab-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(
+      0,
+      0.85fr
+    ) minmax(8.5rem, auto);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-block-size: 4.5rem;
+  padding: 0.75rem clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.maktab-review-row + .maktab-review-row {
+  border-block-start: 1px solid var(--line);
+}
+
+.maktab-review-row:focus-within {
+  background: #f5f8f1;
+}
+
+.maktab-review-row__name {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.maktab-review-row__name > span {
+  inline-size: 2.375rem;
+  block-size: 2.375rem;
+  background: var(--maktab-soft);
+  color: var(--maktab-dark);
+}
+
+.maktab-review-row__context {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 0.875rem;
+}
+
+.maktab-review-row__context > span + span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.maktab-review-row__status {
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid #e3bd86;
+  border-radius: 999px;
+  background: var(--maktab-amber-soft);
+  color: var(--maktab-amber);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.maktab-review-row__action {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  justify-self: end;
+  gap: 0.25rem;
+  border-radius: 0.25rem;
+  color: var(--maktab-dark);
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.maktab-review-row__action:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.maktab-review-queue .scientific-dashboard__empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--maktab-radius);
+  background: var(--surface);
+}
+
+.maktab-review-queue .scientific-dashboard__pagination button {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+.maktab-review-queue
+  .scientific-dashboard__pagination
+  button[aria-current="page"] {
+  border-color: var(--maktab-dark);
+  background: var(--maktab-dark);
+}
+
+.maktab-scientific-home__breakdown > summary {
+  display: flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--maktab-dark);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.maktab-scientific-home__breakdown > summary::-webkit-details-marker {
+  display: none;
+}
+
+.maktab-scientific-home__breakdown[open] > summary svg {
+  rotate: 180deg;
+}
+
+.maktab-scientific-home__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+}
+
+@container (max-width: 40rem) {
+  .maktab-scientific-home__hero {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .maktab-scientific-home__metrics > div:first-child {
+    padding-inline-start: 0;
+  }
+
+  .maktab-review-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: "name status" "context action";
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .maktab-review-row__name {
+    grid-area: name;
+  }
+  .maktab-review-row__status {
+    grid-area: status;
+    justify-self: end;
+  }
+  .maktab-review-row__context {
+    grid-area: context;
+    padding-inline-start: 2.375rem;
+  }
+  .maktab-review-row__action {
+    grid-area: action;
+    font-size: 0.8125rem;
+  }
+
+  .maktab-review-row__name > span {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+}

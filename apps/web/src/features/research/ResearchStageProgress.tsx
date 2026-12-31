@@ -36,7 +36,7 @@ export function ResearchStageProgress({ stages, className = "" }: {
         const status = rawStatus && rawStatus in statusColor ? rawStatus as StageStatus : "PENDING";
         const description = `${label}: ${statusLabel[status]}`;
         return (
-          <span key={type} role="listitem" title={description} className={`h-1.5 rounded-full ${statusColor[status]}`}>
+          <span key={type} role="listitem" title={description} data-status={status} className={`h-1.5 rounded-full ${statusColor[status]}`}>
             <span className="sr-only">{description}</span>
           </span>
         );

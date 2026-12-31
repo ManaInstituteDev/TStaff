@@ -1,0 +1,289 @@
+.maktab-research-list {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1.25rem;
+}
+
+.maktab-research-list__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1.5rem;
+  min-block-size: 7.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: var(--maktab-radius);
+  background:
+    linear-gradient(105deg, #064f56fa 10%, #075f60c9 50%, #064f56fb 95%),
+    var(--maktab-dark) url("../../shared/assets/maktab-landscape.webp") 50%
+      100% / cover;
+  color: var(--maktab-surface);
+}
+
+.maktab-research-list__hero h1 {
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.maktab-research-list__heading-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+}
+
+.maktab-research-list__heading-tools > span {
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid #e7f3e687;
+}
+
+.maktab-research-list__create {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--maktab-surface);
+  color: var(--maktab-dark);
+  font-weight: 750;
+}
+
+.maktab-research-list__create:hover {
+  background: var(--maktab-soft);
+}
+
+.maktab-green .maktab-research-list__create:focus-visible {
+  outline-color: var(--maktab-surface);
+}
+
+.maktab-research-list__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.maktab-research-list__filters label {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.25rem;
+  color: var(--maktab-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.maktab-research-list__filters :is(input, select) {
+  inline-size: 100%;
+  min-block-size: 2.875rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--maktab-field);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.maktab-workspace .maktab-research-list__filters :is(input[type="search"], select) {
+  border-color: var(--maktab-field);
+}
+
+.maktab-research-list__search {
+  position: relative;
+}
+
+.maktab-research-list__search svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.75rem;
+  translate: 0 -50%;
+  color: var(--maktab-muted);
+  pointer-events: none;
+}
+
+.maktab-research-list__search input {
+  padding-inline-start: 2.375rem;
+}
+
+.maktab-research-list__table {
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-spacing: 0;
+  border-collapse: separate;
+  border-radius: var(--maktab-radius);
+  background: var(--surface);
+  text-align: start;
+}
+
+.maktab-research-list__table :is(th, td) {
+  padding: 0.75rem clamp(0.75rem, 1.6vw, 1.25rem);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.maktab-research-list__table thead th {
+  color: var(--maktab-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.maktab-research-list__table tbody tr > * {
+  border-block-start: 1px solid var(--line);
+}
+
+.maktab-research-list__table tbody :is(tr:focus-within, tr:hover) {
+  background: #f6f9f1;
+}
+
+.maktab-research-list__item-title {
+  inline-size: 50%;
+}
+
+.maktab-research-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  margin-block-start: 0.125rem;
+  color: var(--maktab-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.maktab-research-list__meta:empty {
+  display: none;
+}
+
+.maktab-research-list__pending {
+  color: var(--maktab-amber);
+}
+
+.maktab-research-list__stage-tag,
+.maktab-research-status {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--maktab-soft);
+  color: var(--maktab-dark);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.maktab-research-status[data-tone="warning"] {
+  border-color: #e3bd86;
+  background: var(--maktab-amber-soft);
+  color: var(--maktab-amber);
+}
+
+.maktab-research-status[data-tone="success"] {
+  border-color: #b5cfaf;
+  background: #e4f0df;
+  color: #285932;
+}
+
+.maktab-research-status[data-tone="neutral"] {
+  background: #eeeee9;
+  color: #4c5c55;
+}
+
+.maktab-research-status[data-tone="danger"] {
+  border-color: #e6b7af;
+  background: #fff0ec;
+  color: #862c22;
+}
+
+.maktab-research-list__item-action a {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--maktab-dark);
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.maktab-research-list__item-action a:hover {
+  text-decoration: underline;
+}
+
+.maktab-research-list__history h2 {
+  margin-block-end: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .maktab-research-list {
+    gap: 1rem;
+  }
+
+  .maktab-research-list__hero {
+    align-content: center;
+    min-block-size: 6rem;
+  }
+
+  .maktab-research-list__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .maktab-research-list__filters label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .maktab-research-list__table,
+  .maktab-research-list__table tbody {
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .maktab-research-list__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .maktab-research-list__table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+    grid-template-areas: "title title title" "stage status action";
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+    padding: 0.75rem 0.75rem 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .maktab-research-list__table tbody tr + tr {
+    margin-block-start: 0.5rem;
+  }
+
+  .maktab-research-list__table tbody tr > * {
+    inline-size: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .maktab-research-list__item-title {
+    grid-area: title;
+  }
+  .maktab-research-list__item-stage {
+    grid-area: stage;
+  }
+  .maktab-research-list__item-status {
+    grid-area: status;
+  }
+  .maktab-research-list__item-action {
+    grid-area: action;
+  }
+}

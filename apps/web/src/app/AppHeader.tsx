@@ -1,9 +1,9 @@
 import { NotificationBell } from "./NotificationBell.js";
 import { MyAccount } from "../features/auth/MyAccount.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Ellipsis } from "lucide-react";
 import {
   Menu,
-  Settings,
   UserRound,
   X,
 } from "../shared/icons/index.js";
@@ -22,8 +22,11 @@ import {
 } from "./navigation.js";
 import "./atlas.css";
 import "./workspace-sidebar.css";
+import "./maktab-workspace.css";
 
-export function AppHeader() {
+const bottomNavSize = 4;
+
+export function AppHeader({ maktabWorkspace = false }: { maktabWorkspace?: boolean }) {
   const { currentUser, chooseRole } = useAuth();
   const [mobile, setMobile] = useState(
     () => window.matchMedia("(max-width: 899px)").matches,
@@ -38,7 +41,15 @@ export function AppHeader() {
   const drawer = useRef<HTMLDivElement | null>(null);
   const role = currentUser?.role;
   const items = role ? getNavigation(role) : [];
-  const hasMenu = mobile || visibleCount < items.length;
+  const canToggleActivist = Boolean(
+    currentUser?.roles?.includes("INTERN") &&
+      currentUser.roles.includes("ACTIVIST") &&
+      (role === "INTERN" || role === "ACTIVIST"),
+  );
+  const hasBottomNav = mobile && maktabWorkspace;
+  const hasMenu = hasBottomNav
+    ? items.length > bottomNavSize || canToggleActivist
+    : mobile || visibleCount < items.length;
   const drawerOpen = menuOpen && hasMenu;
 
   useLayoutEffect(() => {
@@ -114,14 +125,6 @@ export function AppHeader() {
   }, [drawerOpen, mobile]);
 
   if (!currentUser) return null;
-  const scientific = currentUser.role === "SCIENTIFIC_SUPERVISOR";
-  const isScientificHome =
-    scientific && pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
-  const canToggleActivist = Boolean(
-    currentUser.roles?.includes("INTERN") &&
-      currentUser.roles?.includes("ACTIVIST") &&
-      (currentUser.role === "INTERN" || currentUser.role === "ACTIVIST"),
-  );
 
   function openProfile() {
     setMenuOpen(false);
@@ -139,7 +142,8 @@ export function AppHeader() {
     menuButton.current?.focus();
   }
 
-  function renderLink(item: NavigationItem, overflow = false, hidden = false) {
+  function renderLink(item: NavigationItem, overflow = false, hidden = false, compact = false) {
+    const label = compact && item.to === "/supervision/research" ? "پژوهش‌ها" : item.label;
     return (
       <Link
         key={item.to}
@@ -155,10 +159,27 @@ export function AppHeader() {
         onClick={overflow ? closeDrawer : undefined}
       >
         <NavIcon icon={item.icon} />
-        <span className="workspace-sidebar__link-label">{item.label}</span>
+        <span className="workspace-sidebar__link-label">{label}</span>
       </Link>
     );
   }
+
+  const menuTrigger = (
+    <button
+      type="button"
+      className={hasBottomNav ? "workspace-sidebar__link" : "workspace-sidebar__menu workspace-sidebar__icon-button"}
+      aria-label={hasBottomNav ? undefined : mobile ? "فهرست بخش‌ها" : "بخش‌های بیشتر"}
+      aria-expanded={drawerOpen}
+      aria-controls="workspace-menu-panel"
+      ref={menuButton}
+      data-empty={!hasMenu || undefined}
+      onClick={() => setMenuOpen((previous) => !previous)}
+    >
+      {hasBottomNav ? (
+        <><Ellipsis size={21} aria-hidden="true" /><span>بیشتر</span></>
+      ) : drawerOpen ? <X size={21} /> : <Menu size={21} />}
+    </button>
+  );
 
   return (
     <>
@@ -214,18 +235,12 @@ export function AppHeader() {
           />
         </div>
 
-        <button
-          type="button"
-          className="workspace-sidebar__menu workspace-sidebar__icon-button"
-          aria-label={mobile ? "فهرست بخش‌ها" : "بخش‌های بیشتر"}
-          aria-expanded={drawerOpen}
-          aria-controls="workspace-menu-panel"
-          ref={menuButton}
-          data-empty={!hasMenu || undefined}
-          onClick={() => setMenuOpen((previous) => !previous)}
-        >
-          {drawerOpen ? <X size={21} /> : <Menu size={21} />}
-        </button>
+        {hasBottomNav ? (
+          <nav className="maktab-bottom-nav" aria-label="منوی اصلی">
+            {items.slice(0, bottomNavSize).map((item) => renderLink(item, false, false, true))}
+            {hasMenu && menuTrigger}
+          </nav>
+        ) : menuTrigger}
 
         <div
           className="workspace-sidebar__backdrop"
@@ -247,7 +262,7 @@ export function AppHeader() {
         >
           {mobile && (
             <div className="workspace-sidebar__drawer-heading">
-              <h2 id="workspace-menu-title">فهرست بخش‌ها</h2>
+              <h2 id="workspace-menu-title">{hasBottomNav ? "بخش‌های بیشتر" : "فهرست بخش‌ها"}</h2>
               <button
                 type="button"
                 className="workspace-sidebar__icon-button"
@@ -259,7 +274,7 @@ export function AppHeader() {
             </div>
           )}
           <nav
-            aria-label={mobile ? "منوی اصلی" : "بخش‌های بیشتر"}
+            aria-label={mobile && !hasBottomNav ? "منوی اصلی" : "بخش‌های بیشتر"}
             className="workspace-sidebar__navigation"
           >
             {mobile && canToggleActivist && (
@@ -286,22 +301,18 @@ export function AppHeader() {
                 </button>
               </div>
             )}
-            {(mobile ? items : items.slice(visibleCount)).map((item) =>
+            {(hasBottomNav ? items.slice(bottomNavSize) : mobile ? items : items.slice(visibleCount)).map((item) =>
               renderLink(item, true),
             )}
-            {mobile && (
+            {mobile && !hasBottomNav && (
               <button
                 type="button"
                 className="workspace-sidebar__link"
                 aria-haspopup="dialog"
                 onClick={openProfile}
               >
-                {isScientificHome ? (
-                  <Settings size={19} />
-                ) : (
-                  <UserRound size={17} />
-                )}
-                <span>{isScientificHome ? "تنظیمات" : "حساب من"}</span>
+                <UserRound size={17} />
+                <span>حساب من</span>
               </button>
             )}
           </nav>

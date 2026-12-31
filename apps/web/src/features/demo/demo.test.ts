@@ -20,6 +20,25 @@ describe("Demo Mode Store & Contract Parity", () => {
     installMemoryStorage();
   });
 
+  it("persists activist access for a researcher without replacing their researcher role", async () => {
+    const login = (personaId: string) => requestDemo("/demo/login", {
+      method: "POST",
+      body: JSON.stringify({ personaId }),
+    });
+    const user = DEMO_PERSONAS.find(({ id }) => id === "intern-active")!.user;
+    const promote = () => requestDemo(`/users/${user.id}/promote-activist`, { method: "POST" });
+
+    await login("intern-active");
+    await expect(promote()).rejects.toThrow();
+    await login("tracking-director");
+    await expect(promote()).resolves.toMatchObject({ role: "INTERN", roles: ["INTERN", "ACTIVIST"] });
+    await expect(requestDemo(`/scientific-supervisors/me/trainees/${user.id}`)).resolves.toMatchObject({ isActivist: true });
+    await expect(promote()).rejects.toThrow();
+    await expect(login("intern-active")).resolves.toMatchObject({
+      user: { role: "INTERN", roles: ["INTERN", "ACTIVIST"] },
+    });
+  });
+
   it("allows executive and tracking directors to use the management library and contact each other (FR-024, FR-048, AT-10, AT-35)", async () => {
     const login = (personaId: string) => requestDemo("/demo/login", {
       method: "POST", body: JSON.stringify({ personaId }),

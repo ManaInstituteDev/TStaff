@@ -34,7 +34,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   it("orders the provincial workspace and lets tracking and support reply (FR-026, AT-09, FR-024, AT-10)", () => {
     expect(
       getNavigation("PROVINCIAL_DIRECTOR").map((item) => item.label),
-    ).toEqual(["کارنما", "کاربران", "گپ", "بانک منابع"]);
+    ).toEqual(["کارنما", "کاربران", "مجله", "گپ", "بانک منابع"]);
     for (const role of [
       "PROVINCIAL_DIRECTOR",
       "TRACKING_DIRECTOR",
@@ -50,6 +50,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
     expect(getHomePath("APPRENTICE")).toBe("/apprentice/dashboard");
     expect(getNavigation("APPRENTICE").map(({ label }) => label)).toEqual([
       "کارنما",
+      "مجله",
       "گپ",
     ]);
     expect(routeAccess("INTERN", "/apprentice/dashboard")).toBe("forbidden");
@@ -96,7 +97,7 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
   it("groups scientific people and keeps apprentice evaluations within their tab", () => {
     expect(
       getNavigation("SCIENTIFIC_SUPERVISOR").map(({ label }) => label),
-    ).toEqual(["کارنما", "مسئله‌پژوهی‌ها", "کاربران", "کتابخانه", "گپ"]);
+    ).toEqual(["کارنما", "مسئله‌پژوهی‌ها", "تخصیص سناریو", "کاربران", "کتابخانه", "مجله", "گپ"]);
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/research")).toBe("allowed");
     expect(routeAccess("SCIENTIFIC_SUPERVISOR", "/supervision/dashboard")).toBe(
       "allowed",
@@ -138,8 +139,8 @@ describe("CHG-NAV-01 / FR-048 URL navigation and negative authorization", () => 
 
   it("shows a single users workspace and opens the executive dashboard first (FR-048, AT-40)", () => {
     expect(getNavigation("EXECUTIVE_DIRECTOR").map(({ label }) => label)).toEqual([
-      "کارنما", "بانک سناریو", "مدیران", "مسئله‌پژوهی‌ها", "کاربران",
-      "کتابخانه", "بانک منابع", "گپ",
+      "کارنما", "بانک سناریو", "تخصیص سناریو", "مدیران", "مسئله‌پژوهی‌ها", "کاربران",
+      "کتابخانه", "بانک منابع", "مجله", "گپ",
     ]);
   });
 
