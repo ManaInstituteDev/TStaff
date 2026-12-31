@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getLocalQuickLoginConfig } from "./local-quick-login.js";
 
-describe("local test login visibility", () => {
+describe("local test login visibility (FR-049, AT-01)", () => {
   const user = { label: "مدیر علمی آزمایشی", phoneNumber: "09129011005", role: "SCIENTIFIC_SUPERVISOR" };
 
   it("exposes quick logins only in enabled development on a loopback host", () => {

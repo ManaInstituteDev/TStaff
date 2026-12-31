@@ -28,6 +28,7 @@ import { ScientificDashboardProvider } from "../features/supervision/ScientificD
 import { LoadingState } from "../shared/ui/StateFeedback.js";
 import { Toast } from "../shared/ui/Toast.js";
 import type { ToastMessage } from "../shared/types.js";
+import "../shared/ui/maktab-green.css";
 import {
   getHomePath,
   getNavigation,
@@ -203,10 +204,10 @@ function AppContent() {
       );
     }
     return (
-      <div className="flex min-h-screen flex-col justify-center bg-[#F3EBDD]">
+      <>
         <LoginForm />
         {notices}
-      </div>
+      </>
     );
   }
 
@@ -250,10 +251,11 @@ function AppContent() {
   const home =
     currentUser &&
     location.pathname.replace(/\/$/, "") === getHomePath(currentUser.role);
+  const maktabHome = home && currentUser.role === "SCIENTIFIC_SUPERVISOR";
   const shell = (
     <div
       data-workspace-role={currentUser?.role}
-      className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}`}
+      className={`app-shell atlas figma-workspace ${home ? "atlas-home" : ""}${maktabHome ? " maktab-green maktab-dashboard" : ""}`}
     >
       <AppHeader />
       <main ref={mainRef} id="main-content" className="app-main flex-1">
@@ -268,7 +270,7 @@ function AppContent() {
           <ScientificDashboardProvider
             key={currentUser.id}
             supervisorId={currentUser.id}
-            onError={notifyDashboardError}
+            onError={maktabHome ? undefined : notifyDashboardError}
           >
             <Outlet />
           </ScientificDashboardProvider>

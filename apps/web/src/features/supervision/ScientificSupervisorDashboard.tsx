@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { DailyCalendar } from "../../shared/ui/DailyCalendar.js";
+import { ChevronDown } from "lucide-react";
 import { ChevronLeft, ChevronRight } from "../../shared/icons/index.js";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../shared/ui/StateFeedback.js";
 import { ProfileAvatar } from "../auth/ProfileAvatar.js";
 import { useScientificDashboard } from "./ScientificDashboardContext.js";
+import { ScientificReviewRows } from "./ScientificReviewRows.js";
 import {
   dashboardNumber,
   formatDashboardFollowUp,
@@ -12,6 +13,7 @@ import {
   type ScientificDashboardData,
 } from "./scientific-dashboard.js";
 import "./scientific-dashboard.css";
+import "./maktab-dashboard.css";
 
 type WorkQueueRow = ScientificDashboardData["rows"][number] & {
   managers?: { scientific: string | null; provincial: string | null };
@@ -19,8 +21,8 @@ type WorkQueueRow = ScientificDashboardData["rows"][number] & {
   searchText?: string;
 };
 
-export function WorkQueue({ rows, action, tracking = false }: {
-  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean;
+export function WorkQueue({ rows, action, tracking = false, scientific = false }: {
+  rows: WorkQueueRow[]; action?: ReactNode; tracking?: boolean; scientific?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -65,14 +67,15 @@ export function WorkQueue({ rows, action, tracking = false }: {
     { length: pagination.totalPages },
     (_, index) => index + 1,
   );
+  const title = tracking ? "نیازمند اقدام" : scientific ? "نیازمند بررسی" : "کاربران نیازمند اقدام";
   return (
     <section
-      className="scientific-dashboard__card scientific-dashboard__queue"
-      aria-label={tracking ? "نیازمند اقدام" : "کاربران نیازمند اقدام"}
+      className={scientific ? "maktab-review-queue" : "scientific-dashboard__card scientific-dashboard__queue"}
+      aria-label={title}
     >
       <header className="scientific-dashboard__heading flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2>{tracking ? "نیازمند اقدام" : "کاربران نیازمند اقدام"}</h2>
+          <h2>{title}</h2>
         </div>
         {action}
       </header>
@@ -93,7 +96,9 @@ export function WorkQueue({ rows, action, tracking = false }: {
           ))}
         </div>
       )}
-      {filtered.length ? (
+      {filtered.length && scientific ? (
+        <ScientificReviewRows rows={pagination.rows} returnTo={returnTo} />
+      ) : filtered.length ? (
         <>
         <ul className="scientific-dashboard__mobile-queue space-y-3">
           {pagination.rows.map((row) => {
@@ -460,14 +465,37 @@ export function ScientificSupervisorDashboard() {
   const { state, retry } = dashboard;
 
   return (
-    <div className="scientific-dashboard">
-      <DailyCalendar title="کارنما مدیر علمی" />
+    <div className="scientific-dashboard maktab-scientific-home">
+      <header className="maktab-scientific-home__hero">
+        <h1>کارنمای مدیر علمی</h1>
+        {state.status === "ready" && (
+          <dl className="maktab-scientific-home__metrics">
+            <div>
+              <dt>پژوهش فعال</dt>
+              <dd>{dashboardNumber.format(state.data.researchTotal)}</dd>
+            </div>
+            <div>
+              <dt>کاربر نیازمند اقدام</dt>
+              <dd>{dashboardNumber.format(state.data.rows.length)}</dd>
+            </div>
+          </dl>
+        )}
+      </header>
       {state.status === "loading" ? (
         <LoadingState message="در حال دریافت آمار و کارهای نیازمند اقدام…" />
       ) : state.status === "error" ? (
         <ErrorState message={state.message} onRetry={retry} />
       ) : (
-        <ManagementDashboardPanels data={state.data} />
+        <>
+          <WorkQueue rows={state.data.rows} scientific />
+          <details className="maktab-scientific-home__breakdown">
+            <summary>آمار پژوهش‌ها و کاربران <ChevronDown size={18} aria-hidden="true" /></summary>
+            <div className="maktab-scientific-home__charts">
+              <ResearchChart research={state.data.research} researchTotal={state.data.researchTotal} />
+              <PeopleChart groups={state.data.groups} />
+            </div>
+          </details>
+        </>
       )}
     </div>
   );

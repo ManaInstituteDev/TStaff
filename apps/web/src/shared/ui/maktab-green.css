@@ -1,0 +1,19 @@
+.maktab-green {
+  --maktab-primary: #087674;
+  --maktab-dark: #064f56;
+  --maktab-paper: #f9f7f2;
+  --maktab-surface: #fffdf8;
+  --maktab-soft: #e9f1e7;
+  --maktab-ink: #1a302c;
+  --maktab-muted: #51645b;
+  --maktab-line: #dce3da;
+  --maktab-field: #83968c;
+  --maktab-amber: #854709;
+  --maktab-amber-soft: #fcf0dd;
+  --maktab-radius: 1rem;
+}
+
+.maktab-green :is(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--maktab-dark);
+  outline-offset: 3px;
+}

@@ -22,6 +22,16 @@ const activeStageStatuses = new Set([
 
 export const dashboardNumber = new Intl.NumberFormat("fa-IR");
 
+type ScientificDashboardRow = {
+  to: string;
+  name: string;
+  phoneNumber: string;
+  group: string;
+  count: number;
+  date: string | null | undefined;
+  reviewStage?: string;
+};
+
 export function paginateDashboardRows<T>(
   rows: T[],
   requestedPage: number,
@@ -97,9 +107,9 @@ export function summarizeScientificDashboard(
     (stage): stage is NonNullable<typeof stage> => stage !== null,
   );
 
-  const actionPath = (user: (typeof users)[number]) => {
+  const userAction = (user: (typeof users)[number]) => {
     const memberId = encodeURIComponent(user.id);
-    if (provincial) return `/admissions/people/${memberId}`;
+    if (provincial) return { to: `/admissions/people/${memberId}` };
     const actionable = user.cases
       .filter((project) => project.canReview && !["SUSPENDED", "ARCHIVED"].includes(project.status))
       .flatMap((project) => project.stages
@@ -107,29 +117,34 @@ export function summarizeScientificDashboard(
         .map((stage) => ({ project, stage })))
       .sort((left, right) => (left.stage.updatedAt ?? "9999").localeCompare(right.stage.updatedAt ?? "9999"))[0];
     return actionable
-      ? `/projects/${encodeURIComponent(actionable.project.id)}/stages/${actionable.stage.stageType}?researcherId=${memberId}`
-      : `/supervision/users/${memberId}`;
+      ? {
+          to: `/projects/${encodeURIComponent(actionable.project.id)}/stages/${actionable.stage.stageType}?researcherId=${memberId}`,
+          reviewStage: actionable.stage.stageType,
+        }
+      : { to: `/supervision/users/${memberId}` };
   };
 
+  const rows: ScientificDashboardRow[] = [
+    ...admissions.map((item) => ({
+      to: `/admissions/people/${encodeURIComponent(item.id)}`,
+      name: item.fullName,
+      phoneNumber: item.phoneNumber,
+      group: "پذیرش علمی",
+      count: 1,
+      date: item.createdAt,
+    })),
+    ...pendingUsers.map((user) => ({
+      ...userAction(user),
+      name: user.fullName,
+      phoneNumber: user.phoneNumber,
+      group: user.stage === "INTERN" ? "کارورز" : "کارآموز",
+      count: user.pendingCount,
+      date: user.oldestPendingAt,
+    })),
+  ];
+
   return {
-    rows: [
-      ...admissions.map((item) => ({
-        to: `/admissions/${provincial ? "people/" : ""}${encodeURIComponent(item.id)}`,
-        name: item.fullName,
-        phoneNumber: item.phoneNumber,
-        group: "پذیرش علمی",
-        count: 1,
-        date: item.createdAt,
-      })),
-      ...pendingUsers.map((user) => ({
-        to: actionPath(user),
-        name: user.fullName,
-        phoneNumber: user.phoneNumber,
-        group: user.stage === "INTERN" ? "کارورز" : "کارآموز",
-        count: user.pendingCount,
-        date: user.oldestPendingAt,
-      })),
-    ],
+    rows,
     research: researchStages.map((stage) => ({
       ...stage,
       count: activeProjects.filter((key) => key === stage.key).length,

@@ -78,7 +78,20 @@ describe("کاربرد کارتابل و آمار مدیر علمی (FR-027, FR-
       id: "pending-case", code: "R-1", title: "پژوهش", status: "IN_PROGRESS",
       canReview: true, stages: [{ stageType: "SCENARIO", status: "SUBMITTED" }],
     }] }], []);
-    expect(data.rows[0]?.to).toBe("/projects/pending-case/stages/SCENARIO?researcherId=assigned%2Fuser");
+    expect(data.rows[0]).toMatchObject({
+      to: "/projects/pending-case/stages/SCENARIO?researcherId=assigned%2Fuser",
+      reviewStage: "SCENARIO",
+    });
+  });
+
+  it("keeps follow-up on the assigned user's profile if the submitted stage is read-only (FR-045, FR-048, AT-39, AT-40)", () => {
+    const data = summarizeScientificDashboard([{ ...user, cases: [{
+      id: "read-only", code: "R-2", title: "پژوهش", status: "IN_PROGRESS",
+      canReview: false, stages: [{ stageType: "SCENARIO", status: "SUBMITTED" }],
+    }] }], []);
+    expect(data.rows[0]?.to).toBe("/supervision/users/assigned%2Fuser");
+    expect(data.rows[0]?.reviewStage).toBeUndefined();
+    expect(data.researchTotal).toBe(0);
   });
 
   it("counts each authorized research case once and represents an empty dashboard", () => {

@@ -32,7 +32,7 @@ export function ScientificDashboardProvider({
   children,
 }: {
   supervisorId: string;
-  onError: (message: string) => void;
+  onError?: ((message: string) => void) | undefined;
   children: ReactNode;
 }) {
   const [state, setState] = useState<DashboardState>({ status: "loading" });
@@ -57,7 +57,7 @@ export function ScientificDashboardProvider({
           const message =
             error instanceof Error ? error.message : "دریافت آمار ناموفق بود.";
           setState({ status: "error", message });
-          onError(message);
+          onError?.(message);
         }
       }
     }

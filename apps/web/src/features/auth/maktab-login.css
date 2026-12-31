@@ -1,0 +1,140 @@
+.maktab-login {
+  display: grid;
+  min-block-size: 100svh;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: var(--maktab-dark)
+    url("../../shared/assets/maktab-landscape.webp") center / cover no-repeat;
+  color: var(--maktab-ink);
+}
+
+.maktab-login .maktab-login__card {
+  inline-size: min(100%, 27rem);
+  padding: clamp(1.4rem, 4vw, 2.5rem);
+  border: 1px solid #fff9;
+  border-radius: 1.5rem;
+  background: var(--maktab-surface);
+  box-shadow: 0 1.25rem 4rem #123a393f;
+}
+
+.maktab-login__heading {
+  margin-block-end: 1.625rem;
+  text-align: center;
+}
+
+.maktab-login__heading img {
+  inline-size: clamp(9.5rem, 40vw, 12rem);
+  block-size: auto;
+  margin-inline: auto;
+}
+
+.maktab-login__heading h1 {
+  margin-block-start: 0.625rem;
+  font-size: clamp(1.45rem, 5vw, 1.875rem);
+  font-weight: 850;
+  line-height: 1.45;
+}
+
+.maktab-login__form {
+  display: grid;
+  gap: 1rem;
+}
+
+.maktab-login__form label {
+  color: var(--maktab-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.maktab-login__form input {
+  min-block-size: 3.125rem;
+  border-color: var(--maktab-field);
+  border-radius: 0.7rem;
+  background: white;
+  color: var(--maktab-ink);
+  font-size: 1rem;
+  box-shadow: none;
+}
+
+.maktab-login__form input[aria-invalid="true"] {
+  border-color: #a1362d;
+}
+
+.maktab-login__form input[name="password"] {
+  padding-inline-start: 3.25rem;
+}
+
+.maktab-login__form button[aria-label] {
+  display: grid;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  place-items: center;
+  left: 0.2rem;
+  color: var(--maktab-muted);
+}
+
+.maktab-login__form .maktab-login__submit {
+  min-block-size: 3.125rem;
+  margin-block-start: 0.25rem;
+  border-color: var(--maktab-primary);
+  border-radius: 0.7rem;
+  background: var(--maktab-primary);
+  font-weight: 750;
+}
+
+.maktab-login__submit:enabled:hover {
+  background: var(--maktab-dark);
+}
+
+.maktab-login__submit:disabled {
+  opacity: 1;
+}
+
+.maktab-login__error,
+.maktab-login__demo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--maktab-line);
+  border-radius: 0.65rem;
+  background: var(--maktab-soft);
+  font-size: 0.8125rem;
+}
+
+.maktab-login__error {
+  border-color: #e6b7af;
+  background: #fff0ec;
+  color: #862c22;
+}
+
+.maktab-login__error svg {
+  flex: none;
+  margin-block-start: 0.125rem;
+}
+
+.maktab-login__test-account {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--maktab-line);
+  border-radius: 0.65rem;
+  text-align: start;
+}
+
+.maktab-login__test-account:enabled:hover {
+  border-color: var(--maktab-primary);
+  background: var(--maktab-soft);
+}
+
+.maktab-login__test-account:disabled {
+  opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+  .maktab-login {
+    padding: max(1.25rem, env(safe-area-inset-top))
+      max(1rem, env(safe-area-inset-right))
+      max(1.25rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
+    background-position: 72% center;
+  }
+}
